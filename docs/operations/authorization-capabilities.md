@@ -63,3 +63,23 @@ Observation records registry keys and coarse allow/deny counts; request observat
 success and failure. No identity, arrays, context, receipt contents, target or contact values enter
 policy metrics. Local build/test results are evidence of implementation only. Human release owners
 retain authenticated planning, artifact publication, apply and live-provider verification.
+
+## PR #3 recovery corrections
+
+An observed authorization denial invalidates the session's capability hints until an authoritative
+context read succeeds. Parent creation checks this in both the submit handler and the control.
+Credential renewal alone does not restore the denied hint, and Retry remains available. Sign-out
+clears the invalidation along with private session state and discards late refresh results.
+
+Child removal and password-reset recovery report refreshed actions only when the directory read
+loads current data. A failed read keeps the error and Try again action. Retrying refresh reads
+current state without replaying the mutation.
+
+The synthetic HTTP browser suite exercises denial followed by a failed context or directory
+read, verifies no stale repeat submission or false success message, and checks explicit retry
+and accessibility. Session unit tests cover credential renewal and sign-out during refresh.
+
+Verification passed: 599 unit tests, 46 integration tests, both build targets, all 290 browser
+tests, and 45 accessibility tests. Compact and wide recovery screenshots were reviewed;
+the decompressed artifact canary scan and strict OpenSpec validation passed. Both review tasks
+are complete (23/23 total), with no implementation task blocked or deferred.

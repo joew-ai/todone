@@ -128,6 +128,7 @@ const canCreate = computed(() => {
   const state = session.state.value;
   return (
     state.kind === 'ready' &&
+    !session.capabilitiesStale.value &&
     state.context.kind !== 'unattached' &&
     hasCapability(state.context.membership.capabilities, Capability.parentCreate)
   );

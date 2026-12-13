@@ -268,3 +268,121 @@ test('a denial followed by refresh failure disables stale actions until explicit
   await expect(page.getByRole('heading', { name: 'Edit my profile', exact: true })).toBeFocused();
   expect(writes).toBe(1);
 });
+
+test('denied parent creation stays blocked through failed refresh until authoritative Retry succeeds', async ({
+  page,
+  context,
+}, info) => {
+  await installSessionHttpFixture(context);
+  let denied = false,
+    allowRefresh = false,
+    writes = 0;
+  await context.route('**/api/v1/memberships/current', async (route) => {
+    if (denied && !allowRefresh)
+      return route.fulfill({ status: 503, json: { error: { code: 'INTERNAL_ERROR' } } });
+    await route.fallback();
+  });
+  await context.route('**/api/v1/family-members/parents', async (route) => {
+    writes++;
+    if (!denied) {
+      denied = true;
+      return route.fulfill({
+        status: 403,
+        json: { error: { code: 'CAPABILITY_DENIED', message: 'That action is unavailable.' } },
+      });
+    }
+    return route.fulfill({ status: 201, json: {} });
+  });
+  await signInSynthetic(page);
+  await page.getByRole('link', { name: 'Add a parent', exact: true }).click();
+  await page.getByLabel('Username', { exact: true }).fill('new-parent');
+  await page.getByLabel('Recovery email', { exact: true }).fill('synthetic@example.test');
+  await page.getByRole('button', { name: 'Send welcome email', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Send welcome email', exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole('alert')).toContainText('That action is unavailable.');
+  // Submit events must be blocked by the handler as well as by the disabled control.
+  await page
+    .locator('form')
+    .evaluate((form) =>
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
+  expect(writes).toBe(1);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // Clear the private contact field before recording a representative recovery screenshot.
+  await page.getByLabel('Recovery email', { exact: true }).fill('');
+  await page.screenshot({
+    path: info.outputPath('parent-create-refresh-failed.png'),
+    fullPage: true,
+  });
+  allowRefresh = true;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Send welcome email', exact: true })).toBeEnabled();
+  await page.getByLabel('Recovery email', { exact: true }).fill('synthetic@example.test');
+  await page.getByRole('button', { name: 'Send welcome email', exact: true }).click();
+  await expect(page).toHaveURL(/\/family$/);
+  expect(writes).toBe(2);
+});
+
+for (const action of ['remove', 'password'] as const) {
+  test(`denied child ${action} preserves directory reload failure without a success announcement`, async ({
+    page,
+    context,
+  }, info) => {
+    await installSessionHttpFixture(context);
+    let denied = false,
+      allowRefresh = false,
+      writes = 0;
+    await context.route('**/api/v1/family-members', (route) => {
+      if (denied && !allowRefresh)
+        return route.fulfill({ status: 503, json: { error: { code: 'INTERNAL_ERROR' } } });
+      return route.fulfill({
+        json: { members: [{ ...child, allowedActions: denied ? [] : childAllowedActions }] },
+      });
+    });
+    await context.route(
+      `**/api/v1/family-members/child-target${action === 'password' ? '/password' : ''}`,
+      (route) => {
+        denied = true;
+        writes++;
+        return route.fulfill({
+          status: 403,
+          json: {
+            error: { code: 'TARGET_NOT_MANAGEABLE', message: 'That action is unavailable.' },
+          },
+        });
+      },
+    );
+    await signInSynthetic(page);
+    if (action === 'remove') {
+      await page.getByRole('button', { name: 'Remove child account', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+    } else {
+      await page.getByRole('link', { name: 'Reset child password', exact: true }).click();
+      await page.getByLabel('New password', { exact: true }).fill('SyntheticReplacement123!');
+      await page.getByRole('button', { name: 'Reset password', exact: true }).click();
+    }
+    await expect(page.locator('main [role="status"]')).toContainText(
+      'We could not load your family',
+    );
+    await expect(
+      page.getByText('Available actions have been refreshed', { exact: false }),
+    ).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({
+      path: info.outputPath(`child-${action}-directory-refresh-failed.png`),
+      fullPage: true,
+    });
+    allowRefresh = true;
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(page).toHaveURL(/\/family$/);
+    await expect(
+      page.getByRole('button', { name: 'Remove child account', exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Reset child password', exact: true })).toHaveCount(
+      0,
+    );
+    expect(writes).toBe(1);
+  });
+}

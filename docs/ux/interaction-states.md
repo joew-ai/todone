@@ -137,7 +137,7 @@ down the pending page or automatically looping mutations. Generation checks disc
 | Unavailable | Hide actions with no useful prerequisite explanation. Keep a disabled action only when persistent context explains a temporary prerequisite. |
 | Stale after render | Never replay a mutation. Refresh current Membership plus affected resource after safe denial; clear unavailable target controls. |
 | Denied/refreshed | Announce safe outcome in the existing status region; retain safe profile draft, clear passwords/codes, and focus the refreshed section heading when the invoking action disappears. |
-| Refresh failure | Preserve permitted non-secret input with retry/error feedback; do not present old actions as current. |
+| Refresh failure | Keep parent creation disabled after a denial until a successful context read returns the capability. For a failed family-directory reload after child removal or password-reset denial, retain the error and Try again action. Announce refreshed actions only after a successful read. |
 | Session loss | SessionRoot clears private content and drafts; sign-in receives focus and a safe session-ended announcement. |
 
 The shell stays continuous at compact width and uses existing design tokens and breakpoints. Role

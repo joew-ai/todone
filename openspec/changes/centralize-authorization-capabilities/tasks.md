@@ -33,3 +33,8 @@
 - [x] 5.4 Capture and manually review capability-resolving, allowed, unavailable, stale-denied, refreshed, and session-loss states at compact, medium, wide, 320-pixel reflow, and 200-percent zoom; completion: geometry remains stable, role-priority navigation is intact, explanations do not leak policy context, and focus returns to a useful valid target.
 - [x] 5.5 Run format, lint, typecheck, unit, integration, production build, relevant Playwright/accessibility suites, artifact secret scan, Terraform validation where affected, and OpenSpec validation; completion: all checks pass, no authorization branch or action vocabulary remains duplicated in migrated scope, and no deploy/apply is performed.
 - [x] 5.6 Update operations and next-agent handoff with the registry, extension checklist, migrated endpoints, verification evidence, compatibility/rollback boundary, and remaining downstream migrations; completion: a future implementer can add an operation without recreating role/state policy and the handoff does not claim deployment authorization.
+
+## 6. PR recovery regressions
+
+- [x] 6.1 Keep parent creation blocked after denial and failed capability refresh until authoritative context succeeds; preserve denial invalidation across credential renewal and cover failed-refresh/retry and session-loss behavior.
+- [x] 6.2 Return explicit family-directory reload outcomes and announce refreshed actions only after successful reads; cover denied child removal/password reset followed by refresh failure and explicit retry.

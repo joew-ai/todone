@@ -213,7 +213,9 @@ watch(
       transientScreen.value === null &&
       session.state.value.kind === 'ready'
     ) {
-      void run(async () => loadFamilyManagement(session.requestContext()));
+      void run(async () => {
+        await loadFamilyManagement(session.requestContext());
+      });
     }
     if (routeName !== AppRouteName.newChild) clearChildForm();
     replacementChildPassword.value = '';
@@ -418,28 +420,28 @@ async function showResolvedProfile(idToken: CredentialSource): Promise<void> {
 async function loadFamilyManagement(
   idToken: CredentialSource,
   preserveRoute = false,
-): Promise<void> {
+): Promise<boolean> {
   const requestedRoute = route.fullPath;
   const readingCurrentFamilyRoute =
     route.name === AppRouteName.family || route.name === AppRouteName.resetChildPassword;
   transientScreen.value = 'family-loading';
   const result = await fetchFamilyMembers(idToken);
-  if (!isPageCurrent()) return;
+  if (!isPageCurrent()) return false;
   // An existing Family read must not override Back/Forward. Onboarding can
   // deliberately resolve into Family while its first directory read is pending.
   if (readingCurrentFamilyRoute && route.fullPath !== requestedRoute) {
     transientScreen.value = null;
-    return;
+    return false;
   }
   if (result.kind === 'error') {
     if (!result.recoverable) {
       signOut(result.message);
-      return;
+      return false;
     }
     status.value = familyCopy.loadFailed;
     statusIsError.value = true;
     transientScreen.value = 'family-load-error';
-    return;
+    return false;
   }
   familyMembers.value = result.data.members;
   transientScreen.value = null;
@@ -447,18 +449,19 @@ async function loadFamilyManagement(
     status.value = messages.membershipApi.targetNotFound;
     statusIsError.value = true;
     await navigate(AppRouteName.family, true);
-    return;
+    return true;
   }
   if (!preserveRoute && route.name !== AppRouteName.family) {
     await navigate(AppRouteName.family, true);
   }
+  return true;
 }
 
 async function refreshFamilyActions(): Promise<void> {
   familyMembers.value = [];
   await run(async () => {
-    await loadFamilyManagement(session.requestContext());
-    if (!isPageCurrent()) return;
+    const loaded = await loadFamilyManagement(session.requestContext());
+    if (!loaded || !isPageCurrent()) return;
     status.value = familyCopy.capabilitiesRefreshed;
     statusIsError.value = false;
     await focusRouteHeading();
@@ -504,9 +507,12 @@ async function showChildResetError(
   childResetBlocked.value = !result.recoverable;
   if (result.denied) {
     familyMembers.value = [];
-    await loadFamilyManagement(session.requestContext());
+    const loaded = await loadFamilyManagement(session.requestContext());
+    if (!loaded || !isPageCurrent()) return;
     status.value = familyCopy.capabilitiesRefreshed;
+    statusIsError.value = false;
     await focusRouteHeading();
+    return;
   }
   statusIsError.value = true;
   if (fieldError.value.password) {
@@ -625,9 +631,12 @@ function prepareProfileEdit(): void {
 }
 
 async function retryFamilyManagement(): Promise<void> {
-  await run(async () =>
-    loadFamilyManagement(session.requestContext(), route.name === AppRouteName.resetChildPassword),
-  );
+  await run(async () => {
+    await loadFamilyManagement(
+      session.requestContext(),
+      route.name === AppRouteName.resetChildPassword,
+    );
+  });
 }
 
 async function submitChild(): Promise<void> {

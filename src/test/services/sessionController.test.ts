@@ -161,3 +161,45 @@ describe('app session controller initialization', () => {
     expect(context).toHaveBeenCalledTimes(2);
   });
 });
+
+it('retains denial-invalidated capabilities through failed refresh and credential renewal until context succeeds', async () => {
+  const f = fixture();
+  await f.controller.initialize();
+  f.context.mockResolvedValue({ kind: 'error', failure: 'context-unavailable' });
+  const request = f.controller.requestContext();
+  const response = request.onResponse?.({
+    status: 403,
+    code: 'CAPABILITY_DENIED',
+    url: '/api/v1/family-members/parents',
+  });
+  expect(f.controller.capabilitiesStale.value).toBe(true);
+  await response;
+  expect(f.controller.capabilitiesStale.value).toBe(true);
+  expect(isReadonly(f.controller.capabilitiesStale)).toBe(true);
+  await f.controller.ensureUsableCredentials(true);
+  expect(f.controller.capabilitiesStale.value).toBe(true);
+  f.context.mockResolvedValue({ kind: 'success', context: active });
+  await f.controller.refreshContext(true);
+  expect(f.controller.capabilitiesStale.value).toBe(false);
+  f.controller.dispose();
+});
+
+it('clears denial-invalidated capabilities on sign-out and rejects late refresh results', async () => {
+  const f = fixture();
+  await f.controller.initialize();
+  const pending = deferred<SessionContextResult>();
+  f.context.mockReturnValue(pending.promise);
+  const denied = f.controller.requestContext().onResponse?.({
+    status: 403,
+    code: 'CAPABILITY_DENIED',
+    url: '/api/v1/family-members/parents',
+  });
+  expect(f.controller.capabilitiesStale.value).toBe(true);
+  await vi.waitFor(() => expect(f.context).toHaveBeenCalledTimes(2));
+  f.controller.signOut();
+  pending.resolve({ kind: 'success', context: active });
+  await denied;
+  expect(f.controller.capabilitiesStale.value).toBe(false);
+  expect(f.controller.state.value.kind).toBe('signed-out');
+  f.controller.dispose();
+});

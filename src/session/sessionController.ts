@@ -1,3 +1,4 @@
+import type { CapabilityKey } from '../../shared/authorizationCapabilities';
 import { readonly, shallowRef } from 'vue';
 import { AuthSessionUnavailableError, type AuthClient } from '../services/authClient';
 import type { MembershipFailure } from '../../shared/membershipContract';
@@ -5,7 +6,7 @@ import type { AuthActionResult, AuthSession, SignInResult } from '../services/au
 import type { CurrentMembership } from '../services/householdClient';
 import type { Profile } from '../services/profileClient';
 import type { AuthenticatedRequestSession } from '../services/apiClient';
-import { CurrentMembershipApi, SessionApiFailureCode } from '../../shared/membershipContract';
+import { CurrentMembershipApi } from '../../shared/membershipContract';
 import { messages } from '../i18n/messages';
 import { AuthStorageUnavailableError } from '../services/authSessionErrors';
 import {
@@ -27,8 +28,12 @@ import {
 } from './timing';
 
 export type SessionContext =
-  | { kind: 'unattached' }
-  | { kind: 'profile-required'; membership: CurrentMembership }
+  | { kind: 'unattached'; capabilities?: readonly CapabilityKey[] }
+  | {
+      kind: 'profile-required';
+      membership: CurrentMembership;
+      allowedActions?: readonly CapabilityKey[];
+    }
   | { kind: 'active'; membership: CurrentMembership; profile: Profile };
 
 export type SessionFailure =
@@ -103,6 +108,7 @@ export function createSessionController(dependencies: SessionDependencies) {
   let credentials: AuthSession | null = null;
   const identityVersion = shallowRef(0);
   const backgroundFailure = shallowRef<SessionFailure | null>(null);
+  const capabilitiesStale = shallowRef(false);
   let pendingRenewal: Promise<string> | null = null;
   let renewalTimer: ReturnType<typeof setTimeout> | undefined;
   let automaticRetries = 0;
@@ -196,6 +202,7 @@ export function createSessionController(dependencies: SessionDependencies) {
     credentials = null;
     pendingRenewal = null;
     backgroundFailure.value = null;
+    capabilitiesStale.value = false;
     clearTimeout(renewalTimer);
     automaticRetries = 0;
     pendingContextRefresh = null;
@@ -230,6 +237,7 @@ export function createSessionController(dependencies: SessionDependencies) {
         return;
       }
       state.value = { kind: 'ready', context: result.context, resolvedAt: clock.now() };
+      capabilitiesStale.value = false;
       scheduleRenewal();
       scheduleContextRefresh();
     } catch {
@@ -549,6 +557,7 @@ export function createSessionController(dependencies: SessionDependencies) {
           clearPrivateState();
         }
         state.value = { kind: 'ready', context: next, resolvedAt: clock.now() };
+        capabilitiesStale.value = false;
         backgroundFailure.value = null;
       } catch (error) {
         if (isCurrent(captured))
@@ -602,8 +611,10 @@ export function createSessionController(dependencies: SessionDependencies) {
                 );
                 return;
               }
-              if (status === 403 && code === SessionApiFailureCode.accessUnavailable)
+              if (status === 403) {
+                capabilitiesStale.value = true;
                 await refreshContext(true);
+              }
             },
           }
         : {}),
@@ -660,6 +671,7 @@ export function createSessionController(dependencies: SessionDependencies) {
     verifyEmailAttribute,
     state: readonly(state),
     backgroundFailure: readonly(backgroundFailure),
+    capabilitiesStale: readonly(capabilitiesStale),
     identityVersion: readonly(identityVersion),
     account: dependencies.account,
     initialize,

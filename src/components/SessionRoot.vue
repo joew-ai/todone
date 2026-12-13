@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
   >
     <App :key="session.identityVersion.value" />
     <aside
-      v-if="session.backgroundFailure.value"
+      v-if="session.backgroundFailure.value || session.capabilitiesStale.value"
       class="mx-auto max-w-5xl border-l-4 border-danger px-5 py-4"
       :aria-label="copy.backgroundHeading"
     >

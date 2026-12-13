@@ -1,4 +1,10 @@
-## ADDED Requirements
+# capability-authorization Specification
+
+## Purpose
+
+Define consistent server-authoritative authorization for household operations and safe client presentation hints, preserving tenant isolation and denying unauthorized side effects.
+
+## Requirements
 
 ### Requirement: Derived Authorization Principal
 The application SHALL resolve a typed authorization principal from verified authentication claims and current server-owned Membership data. Authorization capabilities SHALL be derived from that principal and trusted resource context and SHALL NOT be persisted as independent grants or accepted from a client as authority. Pending, inactive, inconsistent, and credential-invalid Memberships SHALL fail closed for protected household operations.

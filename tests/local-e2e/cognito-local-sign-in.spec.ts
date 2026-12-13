@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Run after setup:local-cognito and dev:full. No mocked auth or API responses. */
@@ -26,10 +27,12 @@ test('creates a usable child and refuses an unsupported local reset before chang
   await page.getByLabel('Username', { exact: true }).fill(childUsername);
   await page.getByLabel('Password', { exact: true }).fill(childPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/todos$/);
-  await expect(page.getByRole('heading', { name: 'Todos', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === app.child.path && !url.search && !url.hash,
+  );
+  await expect(page.getByRole('heading', { name: app.child.title, exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Todos', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.title, exact: true })).toBeVisible();
   const peer = await context.newPage();
   await peer.goto('/profile');
   await expect(peer.getByLabel('Display name', { exact: true })).toHaveValue('Local Child');
@@ -76,10 +79,10 @@ test('renews through the real emulator and shares the return visit and sign-out 
   });
   // Expire only the cached SDK expiry metadata, never a token claim or server
   // authorization gate, so restoration must call the actual refresh API.
-  await page.evaluate(() => {
+  await page.evaluate((id) => {
     const key = Object.keys(localStorage).find(
       (key) =>
-        key.startsWith('todone.auth.v1.') &&
+        key.startsWith(`${id}.auth.v1.`) &&
         key.includes('.credentials.') &&
         key.endsWith('.localSession'),
     );
@@ -87,7 +90,7 @@ test('renews through the real emulator and shares the return visit and sign-out 
     const saved = JSON.parse(localStorage.getItem(key)!);
     saved.expiresAt = new Date(Date.now() - 1000).toISOString();
     localStorage.setItem(key, JSON.stringify(saved));
-  });
+  }, app.id);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
   expect(renewals).toBe(1);

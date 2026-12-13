@@ -1,3 +1,4 @@
+import { localCredentialKey } from '../session/authStorageContract';
 import {
   AuthenticationDetails,
   CognitoUser,
@@ -629,7 +630,7 @@ export class AuthClient {
   }
 
   private localSessionKey(): string {
-    return `todone.auth.${this.config.clientId}.localSession`;
+    return localCredentialKey(this.config.clientId);
   }
 
   private clearStoredSession(): void {

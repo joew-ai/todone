@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { app } from '../../app.config';
 import { nextTick, onActivated, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { messages } from '../i18n/messages';
@@ -22,8 +23,8 @@ onActivated(async () => {
 
 <template>
   <section class="surface-card mx-auto max-w-xl border-profile-mid bg-profile-light p-5 sm:p-8">
-    <h2 ref="heading" tabindex="-1" class="page-heading text-xl">Todos</h2>
-    <p class="body-secondary mt-2">Work in progress</p>
+    <h2 ref="heading" tabindex="-1" class="page-heading text-xl">{{ app.child.title }}</h2>
+    <p class="body-secondary mt-2">{{ messages.navigation.workInProgress }}</p>
     <div class="form-actions mt-4">
       <button type="button" class="secondary" @click="signOut">
         {{ messages.bootstrap.signOut }}

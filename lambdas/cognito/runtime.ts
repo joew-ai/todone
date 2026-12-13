@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import type { CognitoAdministration } from './administration';
 import { AwsCognitoAdministration } from './administration';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -6,7 +7,7 @@ let administration: CognitoAdministration | null = null;
 const EnvironmentVariable = {
   cognitoUserPoolId: 'COGNITO_USER_POOL_ID',
   cognitoLocalEndpoint: 'COGNITO_LOCAL_ENDPOINT',
-  localDevelopment: 'TODONE_LOCAL_DEVELOPMENT',
+  localDevelopment: app.localDevelopmentKey,
 } as const;
 
 export function getCognitoAdministration(): CognitoAdministration {

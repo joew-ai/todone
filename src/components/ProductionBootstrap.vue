@@ -397,7 +397,7 @@ async function showResolvedProfile(idToken: CredentialSource): Promise<void> {
   if (!profile.value) return;
   applyProfileTone(profile.value.color);
   if (!can(Capability.childManage) && route.name !== AppRouteName.profile) {
-    await clearTransientScreenAndNavigate(AppRouteName.todos);
+    await clearTransientScreenAndNavigate(AppRouteName.childHome);
     return;
   }
   if (route.name === AppRouteName.newChild) {
@@ -603,7 +603,7 @@ async function submitProfile(): Promise<void> {
       route.name === AppRouteName.profile ? familyCopy.profileSaved : profileCopy.saved;
     statusIsError.value = false;
     if (!can(Capability.childManage)) {
-      await navigate(AppRouteName.todos, true);
+      await navigate(AppRouteName.childHome, true);
       return;
     }
     await loadFamilyManagement(token);
@@ -1175,7 +1175,7 @@ async function focusRouteHeading(): Promise<void> {
         </button>
         <RouterLink
           v-if="screen === 'profile-edit'"
-          :to="{ name: can(Capability.childManage) ? AppRouteName.family : AppRouteName.todos }"
+          :to="{ name: can(Capability.childManage) ? AppRouteName.family : AppRouteName.childHome }"
           class="link inline-flex items-center"
           :aria-disabled="busy"
           :tabindex="busy ? -1 : undefined"

@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import { childCapabilities } from '../../../tests/helpers/capabilityFixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
@@ -43,17 +44,17 @@ describe('controller-owned route access', () => {
     await router.push('/family');
     expect(router.currentRoute.value.fullPath).toBe('/sign-in');
   });
-  it('routes active children to Todos and keeps parent-only pages unavailable', async () => {
+  it('routes active children home and keeps parent-only pages unavailable', async () => {
     const { router } = fixture();
     for (const destination of ['/', '/family/children/new', '/family/children/peer/password']) {
       await router.push(destination);
-      expect(router.currentRoute.value.fullPath).toBe('/todos');
+      expect(router.currentRoute.value.fullPath).toBe(app.child.path);
     }
   });
   it('reuses ready context across links, Back/Forward, and deep-link initialization', async () => {
     const { router, restore, readContext } = fixture();
     await router.push('/profile');
-    await router.push('/todos');
+    await router.push(app.child.path);
     await router.push('/profile');
     const back = new Promise<void>((resolve) => {
       const remove = router.afterEach(() => {
@@ -63,7 +64,7 @@ describe('controller-owned route access', () => {
     });
     router.back();
     await back;
-    expect(router.currentRoute.value.fullPath).toBe('/todos');
+    expect(router.currentRoute.value.fullPath).toBe(app.child.path);
     const forward = new Promise<void>((resolve) => {
       const remove = router.afterEach(() => {
         remove();

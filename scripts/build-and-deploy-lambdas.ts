@@ -16,6 +16,7 @@
  *   npm run deploy:lambdas -- session       # build/publish a subset by name
  *   npm run build:lambdas                   # build locally; never publish
  */
+import { app } from '../app.config';
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -51,7 +52,7 @@ const DEPLOYABLE_LAMBDAS = {
 } as const;
 
 // Matches terraform/main.tf `locals.app_name` / `locals.environment`.
-const APP_NAME = 'todone';
+const APP_NAME = app.id;
 const ENVIRONMENT = 'prod';
 
 // Matches family-paas's `shared` stack output `lambda_deployments_bucket`

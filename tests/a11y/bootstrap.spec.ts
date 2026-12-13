@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { Capability } from '../../shared/authorizationCapabilities';
 import {
   parentCapabilities,
@@ -191,12 +192,12 @@ for (const screen of ['sign in', 'registration'] as const) {
   });
 }
 
-test('the child Todo work-in-progress route has no detectable WCAG A/AA violations', async ({
+test('the child home work-in-progress route has no detectable WCAG A/AA violations', async ({
   page,
 }) => {
   await page.goto('/');
   await signInAsChild(page);
-  await expect(page.getByRole('heading', { name: 'Todos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.title })).toBeVisible();
 
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])

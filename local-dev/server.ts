@@ -1,3 +1,4 @@
+import { app } from '../app.config';
 import dotenv from 'dotenv';
 
 // Load .env.local FIRST so COGNITO_* server-side env vars (written by
@@ -165,7 +166,7 @@ app.delete('/api/v1/family-members/:memberId', async (req, res) =>
   ),
 );
 const server = app.listen(PORT, () => {
-  console.log(`Todone local API simulator running on http://localhost:${PORT}`);
+  console.log(`${app.name} local API simulator running on http://localhost:${PORT}`);
   console.log('Endpoints:');
   console.log('  GET /api/v1/health');
   console.log('  GET /api/v1/session');

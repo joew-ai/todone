@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { test, expect, type Page } from '@playwright/test';
 import { localFixtureAccounts } from '../../local-dev/fixtures';
 
@@ -107,12 +108,16 @@ test('both seeded parents share a household, preserve self-only profiles and can
     expect(restore.status()).toBe(200);
     const child = await childContext.newPage();
     const childHeaders = await signIn(child, localFixtureAccounts[2]);
-    await expect(child).toHaveURL(/\/todos$/);
+    await expect(child).toHaveURL(
+      (url) => url.pathname === app.child.path && !url.search && !url.hash,
+    );
     expect((await request.get('/api/v1/family-members', { headers: childHeaders })).status()).toBe(
       200,
     );
     await child.goto('/security');
-    await expect(child).toHaveURL(/\/todos$/);
+    await expect(child).toHaveURL(
+      (url) => url.pathname === app.child.path && !url.search && !url.hash,
+    );
     expect(
       (
         await request.put('/api/v1/security/recovery-email', {

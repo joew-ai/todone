@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import {
   AuthProviderUnavailableError,
   AuthSessionEndedError,
@@ -482,7 +483,7 @@ describe('AuthClient', () => {
       'CognitoIdentityServiceProvider.client-id.parent1.accessToken',
       'private-token',
     );
-    sessionStorage.setItem('todone.auth.client-id.localSession', '{"idToken":"private"}');
+    sessionStorage.setItem(`${app.id}.auth.client-id.localSession`, '{"idToken":"private"}');
     sessionStorage.setItem('unrelated', 'keep-me');
     getCurrentUserMock.mockReturnValue({ signOut: signOutMock });
 
@@ -599,7 +600,7 @@ describe('AuthClient (LOCAL DEVELOPMENT ONLY, localEndpoint set)', () => {
 
   it('restores an expired local session using the retained refresh credential', async () => {
     sessionStorage.setItem(
-      'todone.auth.local-client-id.localSession',
+      `${app.id}.auth.local-client-id.localSession`,
       JSON.stringify({
         idToken: 'expired-id',
         accessToken: 'expired-access',
@@ -625,7 +626,8 @@ describe('AuthClient (LOCAL DEVELOPMENT ONLY, localEndpoint set)', () => {
       }),
     );
     expect(
-      JSON.parse(sessionStorage.getItem('todone.auth.local-client-id.localSession')!).refreshToken,
+      JSON.parse(sessionStorage.getItem(`${app.id}.auth.local-client-id.localSession`)!)
+        .refreshToken,
     ).toBe('synthetic-refresh');
   });
 
@@ -646,7 +648,7 @@ describe('AuthClient (LOCAL DEVELOPMENT ONLY, localEndpoint set)', () => {
   it('recognizes a known-expired JWT despite a later saved expiry value', async () => {
     const expired = `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 1 }))}.signature`;
     sessionStorage.setItem(
-      'todone.auth.local-client-id.localSession',
+      `${app.id}.auth.local-client-id.localSession`,
       JSON.stringify({
         idToken: expired,
         accessToken: expired,
@@ -659,7 +661,7 @@ describe('AuthClient (LOCAL DEVELOPMENT ONLY, localEndpoint set)', () => {
 
   it('rejects and removes an expired local session', async () => {
     sessionStorage.setItem(
-      'todone.auth.local-client-id.localSession',
+      `${app.id}.auth.local-client-id.localSession`,
       JSON.stringify({
         idToken: 'expired-id-token',
         accessToken: 'expired-access-token',
@@ -668,6 +670,6 @@ describe('AuthClient (LOCAL DEVELOPMENT ONLY, localEndpoint set)', () => {
     );
 
     expect(await buildLocalClient().restoreSession()).toBeNull();
-    expect(sessionStorage.getItem('todone.auth.local-client-id.localSession')).toBeNull();
+    expect(sessionStorage.getItem(`${app.id}.auth.local-client-id.localSession`)).toBeNull();
   });
 });

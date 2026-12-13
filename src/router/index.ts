@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import {
   Capability,
   hasCapability,
@@ -7,8 +8,7 @@ import { createRouter, createWebHistory, type RouterHistory } from 'vue-router';
 import RecoveryEmailPage from '../components/RecoveryEmailPage.vue';
 import ParentAccountPage from '../components/ParentAccountPage.vue';
 import ProductionBootstrap from '../components/ProductionBootstrap.vue';
-import TodoPlaceholder from '../components/TodoPlaceholder.vue';
-import { messages } from '../i18n/messages';
+import ChildHome from '../components/ChildHome.vue';
 import type { SessionController, SessionState } from '../session/sessionController';
 import {
   appRouteDefinitions,
@@ -43,7 +43,7 @@ export function sessionRouteDestination(
     return AppRouteName.profileSetup;
   }
   const capabilities = context.membership.capabilities;
-  let home: RouteName = AppRouteName.todos;
+  let home: RouteName = AppRouteName.childHome;
   if (hasCapability(capabilities, Capability.childManage)) home = AppRouteName.family;
   const required: Partial<Record<RouteName, CapabilityKey>> = {
     [AppRouteName.family]: Capability.childManage,
@@ -80,8 +80,8 @@ export function createAppRouter(
             ? RecoveryEmailPage
             : route.name === AppRouteName.activateParent || route.name === AppRouteName.newParent
               ? ParentAccountPage
-              : route.todoPlaceholder
-                ? TodoPlaceholder
+              : route.childHome
+                ? ChildHome
                 : ProductionBootstrap,
       })),
       { path: '/:pathMatch(.*)*', redirect: { name: AppRouteName.root } },
@@ -97,7 +97,7 @@ export function createAppRouter(
     return { name: destination, replace: true };
   });
   router.afterEach((to) => {
-    document.title = `${appRouteDefinitions[to.name as RouteName].title} · ${messages.navigation.appName}`;
+    document.title = `${appRouteDefinitions[to.name as RouteName].title} · ${app.name}`;
   });
   return router;
 }

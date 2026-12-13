@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { app } from '../../app.config';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import App from '../App.vue';
@@ -170,7 +171,7 @@ onBeforeUnmount(() => {
   </div>
   <div v-else>
     <header class="bg-action-deep px-5 py-4 text-xl font-semibold text-profile-on">
-      {{ messages.navigation.appName }}
+      {{ app.name }}
     </header>
     <main id="main-content" class="mx-auto max-w-xl px-5 py-8">
       <template v-if="session.state.value.kind === 'recoverable-error' || retrying">

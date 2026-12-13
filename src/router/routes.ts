@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { messages } from '../i18n/messages';
 
 export const AppRouteName = {
@@ -8,7 +9,7 @@ export const AppRouteName = {
   forgotPassword: 'forgot-password',
   resetPassword: 'reset-password',
   activateParent: 'activate-parent',
-  todos: 'todos',
+  childHome: 'child-home',
   householdSetup: 'household-setup',
   profileSetup: 'profile-setup',
   family: 'family',
@@ -41,7 +42,7 @@ type AppRouteDefinition = {
   bootstrapScreen: BootstrapPageScreen | null;
   public?: true;
   unavailable?: true;
-  todoPlaceholder?: true;
+  childHome?: true;
 };
 
 /**
@@ -97,12 +98,12 @@ export const appRouteDefinitions: Record<AppRouteName, AppRouteDefinition> = {
     bootstrapScreen: 'signin',
     public: true,
   },
-  [AppRouteName.todos]: {
-    name: AppRouteName.todos,
-    path: '/todos',
-    title: messages.navigation.todosTitle,
+  [AppRouteName.childHome]: {
+    name: AppRouteName.childHome,
+    path: app.child.path,
+    title: app.child.title,
     bootstrapScreen: null,
-    todoPlaceholder: true,
+    childHome: true,
   },
   [AppRouteName.householdSetup]: {
     name: AppRouteName.householdSetup,

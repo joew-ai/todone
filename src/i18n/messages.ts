@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import rawEnglishCatalog from './en.yml?raw';
 import { parse } from 'yaml';
 
@@ -113,7 +114,6 @@ interface EnglishMessages {
   };
   generic: { unexpectedError: string; networkError: string };
   navigation: {
-    appName: string;
     homeTitle: string;
     signInTitle: string;
     registerTitle: string;
@@ -121,7 +121,7 @@ interface EnglishMessages {
     forgotPasswordTitle: string;
     resetPasswordTitle: string;
     activateParentTitle: string;
-    todosTitle: string;
+    workInProgress: string;
     householdSetupTitle: string;
     profileSetupTitle: string;
     familyTitle: string;
@@ -206,3 +206,4 @@ interface EnglishMessages {
 }
 
 export const messages = parse(rawEnglishCatalog) as EnglishMessages;
+messages.session.upgradeHelp = messages.session.upgradeHelp.replace('{appName}', () => app.name);

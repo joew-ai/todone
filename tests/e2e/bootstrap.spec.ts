@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { Capability } from '../../shared/authorizationCapabilities';
 import {
   parentCapabilities,
@@ -372,15 +373,19 @@ test('restores the shared browser account after reload and clears owned credenti
   await expect(page).toHaveURL(/\/family$/);
   await expect(page.getByRole('heading', { name: 'Family management' })).toBeVisible();
   expect(
-    await page.evaluate(() =>
-      Object.keys(sessionStorage).some((key) => key === 'todone.auth.test-client.localSession'),
+    await page.evaluate(
+      (id) =>
+        Object.keys(sessionStorage).some((key) => key === `${id}.auth.test-client.localSession`),
+      app.id,
     ),
   ).toBe(false);
   expect(
-    await page.evaluate(() =>
-      Object.keys(localStorage).some((key) =>
-        key.startsWith('todone.auth.v1.test-client.credentials.'),
-      ),
+    await page.evaluate(
+      (id) =>
+        Object.keys(localStorage).some((key) =>
+          key.startsWith(`${id}.auth.v1.test-client.credentials.`),
+        ),
+      app.id,
     ),
   ).toBe(true);
   expect(page.url()).not.toContain(jwt('id'));
@@ -403,10 +408,12 @@ test('restores the shared browser account after reload and clears owned credenti
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByText('River House')).toHaveCount(0);
   expect(
-    await page.evaluate(() =>
-      Object.keys(sessionStorage).filter(
-        (key) => key.includes('CognitoIdentityServiceProvider') || key.startsWith('todone.auth.'),
-      ),
+    await page.evaluate(
+      (id) =>
+        Object.keys(sessionStorage).filter(
+          (key) => key.includes('CognitoIdentityServiceProvider') || key.startsWith(`${id}.auth.`),
+        ),
+      app.id,
     ),
   ).toEqual([]);
 });
@@ -568,19 +575,19 @@ test('keeps verification identity out of the URL while allowing direct route ent
   const heading = page.getByRole('heading', { name: 'Verify your recovery email' });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
-  await expect(page).toHaveTitle('Verify email · Todone');
+  await expect(page).toHaveTitle(`Verify email · ${app.name}`);
   await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByLabel('Verification code')).toBeVisible();
   expect(page.url()).not.toContain('?');
   expect(page.url()).not.toContain('#');
 });
 
-test('routes an active child to the Todo work-in-progress page without Todo traffic', async ({
+test('routes an active child to the child home work-in-progress page without feature traffic', async ({
   page,
 }, testInfo) => {
-  let todoRequests = 0;
-  await page.route('**/api/v1/todos**', async (route) => {
-    todoRequests += 1;
+  let featureRequests = 0;
+  await page.route(`**/api/v1${app.child.path}**`, async (route) => {
+    featureRequests += 1;
     await route.abort();
   });
   await page.route('**/api/v1/memberships/current', (route) =>
@@ -601,15 +608,17 @@ test('routes an active child to the Todo work-in-progress page without Todo traf
   await page.getByLabel('Password').fill('StrongPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/todos$/);
-  const heading = page.getByRole('heading', { name: 'Todos' });
+  await expect(page).toHaveURL(
+    (url) => url.pathname === app.child.path && !url.search && !url.hash,
+  );
+  const heading = page.getByRole('heading', { name: app.child.title });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
-  await expect(page).toHaveTitle('Todos · Todone');
+  await expect(page).toHaveTitle(`${app.child.title} · ${app.name}`);
   await expect(page.getByText('Work in progress')).toBeVisible();
-  await captureFoundationSurface(page, testInfo, 'child-todos');
+  await captureFoundationSurface(page, testInfo, 'child-home');
   await expect(page.getByRole('button', { name: /complete|create/i })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Application' })).toContainText('My Todos');
+  await expect(page.getByRole('navigation', { name: 'Application' })).toContainText(app.child.link);
   await expect(page.getByRole('navigation', { name: 'Application' })).toContainText('My profile');
   await expect(page.locator('html')).toHaveAttribute('data-profile-color', 'PINE');
   await page.evaluate(() => {
@@ -640,7 +649,9 @@ test('routes an active child to the Todo work-in-progress page without Todo traf
   expect(profileReads).toBe(0);
   await page.getByLabel('Display name').fill('Unsaved child profile');
   await page.goBack();
-  await expect(page).toHaveURL(/\/todos$/);
+  await expect(page).toHaveURL(
+    (url) => url.pathname === app.child.path && !url.search && !url.hash,
+  );
   await expect(heading).toBeFocused();
   expect(profileReads).toBe(0);
   await page.goForward();
@@ -650,11 +661,11 @@ test('routes an active child to the Todo work-in-progress page without Todo traf
   await expect(heading).toBeFocused();
   expect(profileReads).toBe(0);
   expect(await page.evaluate(() => Reflect.get(window, 'foundationNavigationScreens'))).toEqual([]);
-  expect(todoRequests).toBe(0);
+  expect(featureRequests).toBe(0);
   // Leave a protected page behind sign-in in history so Back exercises its guard.
   await page.getByRole('link', { name: 'My profile', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
-  await page.getByRole('link', { name: 'My Todos', exact: true }).click();
+  await page.getByRole('link', { name: app.child.link, exact: true }).click();
   await expect(heading).toBeFocused();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -662,10 +673,12 @@ test('routes an active child to the Todo work-in-progress page without Todo traf
   await expect(page.getByRole('navigation', { name: 'Application' })).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-profile-color');
   expect(
-    await page.evaluate(() =>
-      Object.keys(sessionStorage).filter(
-        (key) => key.startsWith('todone.auth.') || key.includes('CognitoIdentityServiceProvider'),
-      ),
+    await page.evaluate(
+      (id) =>
+        Object.keys(sessionStorage).filter(
+          (key) => key.startsWith(`${id}.auth.`) || key.includes('CognitoIdentityServiceProvider'),
+        ),
+      app.id,
     ),
   ).toEqual([]);
   await page.goBack();

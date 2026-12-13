@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +28,7 @@ const seed = {
 };
 const directories: string[] = [];
 function workspace() {
-  const root = mkdtempSync(join(tmpdir(), 'todone-seed-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'family-seed-test-'));
   directories.push(root);
   mkdirSync(join(root, '.cognito/db'), { recursive: true });
   writeFileSync(
@@ -121,8 +122,8 @@ describe('explicit local seed initialization', () => {
     const repository = new InMemoryHouseholdRepository();
     for (const env of [
       {},
-      { TODONE_LOCAL_DEVELOPMENT: 'true', NODE_ENV: 'production' },
-      { TODONE_LOCAL_DEVELOPMENT: 'true', COGNITO_LOCAL_ENDPOINT: 'https://remote.test' },
+      { [app.localDevelopmentKey]: 'true', NODE_ENV: 'production' },
+      { [app.localDevelopmentKey]: 'true', COGNITO_LOCAL_ENDPOINT: 'https://remote.test' },
     ])
       await expect(loadLocalSeed(repository, root, env)).rejects.toThrow();
     expect((await repository.resolveMembership(seed.accounts.localdev)).kind).toBe('unattached');

@@ -6,7 +6,7 @@
     },
   'session':
     {
-      'upgradeHelp': 'Sign in once more after this update. Your account will then be shared across Todone tabs in this browser and stay signed in while your session remains valid. Signing out will sign you out of those tabs too.',
+      'upgradeHelp': 'Sign in once more after this update. Your account will then be shared across {appName} tabs in this browser and stay signed in while your session remains valid. Signing out will sign you out of those tabs too.',
       'signOutIncomplete': 'Your private information has been cleared from this page. We couldn’t clear the saved browser session or confirm sign-out in other tabs. Close those tabs, allow browser storage, and sign out again.',
       'backgroundHeading': 'We couldn’t refresh your account details',
       'backgroundHelp': 'Your changes stay on this page. Check your connection and retry before trying an action that needs an updated session.',
@@ -19,7 +19,6 @@
     },
   'navigation':
     {
-      'appName': 'Todone',
       'homeTitle': 'Home',
       'signInTitle': 'Sign in',
       'registerTitle': 'Create account',
@@ -27,7 +26,7 @@
       'forgotPasswordTitle': 'Reset password',
       'resetPasswordTitle': 'Choose a new password',
       'activateParentTitle': 'Activate parent account',
-      'todosTitle': 'Todos',
+      'workInProgress': 'Work in progress',
       'householdSetupTitle': 'Create your household',
       'profileSetupTitle': 'Set up your profile',
       'familyTitle': 'Family management',

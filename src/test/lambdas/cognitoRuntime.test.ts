@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import { describe, expect, it } from 'vitest';
 import { localCognitoClient } from '../../../lambdas/cognito/runtime';
 
@@ -7,12 +8,12 @@ describe('local Cognito administration runtime', () => {
   });
 
   it('requires an explicit local-development flag and a loopback endpoint', () => {
-    expect(() => localCognitoClient({ TODONE_LOCAL_DEVELOPMENT: 'true' })).toThrow(
+    expect(() => localCognitoClient({ [app.localDevelopmentKey]: 'true' })).toThrow(
       'COGNITO_LOCAL_ENDPOINT is required',
     );
     expect(() =>
       localCognitoClient({
-        TODONE_LOCAL_DEVELOPMENT: 'true',
+        [app.localDevelopmentKey]: 'true',
         COGNITO_LOCAL_ENDPOINT: 'https://cognito.example.test',
       }),
     ).toThrow('loopback host');
@@ -21,7 +22,7 @@ describe('local Cognito administration runtime', () => {
   it('creates a local-only client for an explicit loopback endpoint', () => {
     expect(
       localCognitoClient({
-        TODONE_LOCAL_DEVELOPMENT: 'true',
+        [app.localDevelopmentKey]: 'true',
         COGNITO_LOCAL_ENDPOINT: 'http://127.0.0.1:9229',
       }),
     ).toBeDefined();

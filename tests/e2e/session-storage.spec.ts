@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { expect, test, chromium, firefox, webkit, type BrowserContext } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import {
@@ -93,7 +94,9 @@ test('account replacement reauthorizes context and never mixes the prior account
     window.dispatchEvent(new PageTransitionEvent('pageshow'));
   });
   for (const tab of [page, peer]) {
-    await expect(tab.getByRole('navigation', { name: 'Application' })).toContainText('My Todos');
+    await expect(tab.getByRole('navigation', { name: 'Application' })).toContainText(
+      app.child.link,
+    );
     await expect(tab.getByText('Parent private home')).toHaveCount(0);
     expect(
       (await tab.getByLabel('Display name').count()) === 0 ||
@@ -152,20 +155,20 @@ test('blocked or corrupt storage has explicit recovery and preserves unrelated o
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('unrelated-session-test'))).toBe('keep');
-  await page.addInitScript(() => {
+  await page.addInitScript((id) => {
     const getItem = Storage.prototype.getItem;
     const setItem = Storage.prototype.setItem;
     Storage.prototype.getItem = function (key: string) {
-      if (key.startsWith('todone.auth.v1.'))
+      if (key.startsWith(`${id}.auth.v1.`))
         throw new DOMException('synthetic auth-storage denial', 'SecurityError');
       return getItem.call(this, key);
     };
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key.startsWith('todone.auth.v1.'))
+      if (key.startsWith(`${id}.auth.v1.`))
         throw new DOMException('synthetic auth-storage denial', 'SecurityError');
       return setItem.call(this, key, value);
     };
-  });
+  }, app.id);
   await page.reload();
   await expect(
     page.getByRole('heading', { name: 'We couldn’t access your saved session' }),
@@ -311,7 +314,10 @@ test('duplicate and reordered hints cannot change identity or refetch ready cont
       monitor.close();
       sender.close();
     },
-    { markerKey: authMarkerKey('test-client'), channelName: 'todone.auth.v1.test-client.changes' },
+    {
+      markerKey: authMarkerKey('test-client'),
+      channelName: `${app.id}.auth.v1.test-client.changes`,
+    },
   );
   await expect(peer.getByLabel('Display name')).toHaveValue('Parent private profile');
   expect(prerequisites).toBe(0);

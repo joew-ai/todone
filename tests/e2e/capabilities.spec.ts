@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { Capability } from '../../shared/authorizationCapabilities';
@@ -57,13 +58,15 @@ test('navigation follows returned capabilities even when role says parent; unkno
   await page.getByLabel('Username').fill('parentone');
   await page.getByLabel('Password').fill('SyntheticPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Todos', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.title, exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Application' });
   await expect(nav.getByRole('link', { name: 'Family', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Security', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
   await page.goto('/family/children/new');
-  await expect(page).toHaveURL(/\/todos$/);
+  await expect(page).toHaveURL(
+    (url) => url.pathname === app.child.path && !url.search && !url.hash,
+  );
 });
 
 test('a stale displayed child action refreshes target actions, announces recovery and focuses the current heading', async ({

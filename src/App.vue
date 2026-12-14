@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { app } from '../app.config';
 import { Capability, hasCapability } from '../shared/authorizationCapabilities';
 import { ListTodo, Trees, UserRound, UsersRound } from '@lucide/vue';
 import { computed } from 'vue';
@@ -29,7 +30,7 @@ const hasApplicationNavigation = computed(() =>
     >
       <h1 class="flex items-center gap-2 text-xl font-semibold tracking-tight">
         <Trees :size="22" stroke-width="1.75" aria-hidden="true" />
-        Todone
+        {{ app.name }}
       </h1>
       <nav
         v-if="hasApplicationNavigation"
@@ -38,11 +39,11 @@ const hasApplicationNavigation = computed(() =>
       >
         <RouterLink
           v-if="!hasCapability(activeCapabilities, Capability.childManage)"
-          :to="{ name: AppRouteName.todos }"
+          :to="{ name: AppRouteName.childHome }"
           class="app-navigation-link"
         >
           <ListTodo :size="18" aria-hidden="true" />
-          My Todos
+          {{ app.child.link }}
         </RouterLink>
         <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.childManage)"

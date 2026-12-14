@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { Capability } from '../../shared/authorizationCapabilities';
 import { parentCapabilities, childCapabilities, profileAllowedActions } from './capabilityFixtures';
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
@@ -138,7 +139,7 @@ export async function signInSynthetic(page: Page, username: SyntheticAccount = '
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(
     page.getByRole('heading', {
-      name: username === 'parentone' ? 'Family management' : 'Todos',
+      name: username === 'parentone' ? 'Family management' : app.child.title,
       exact: true,
     }),
   ).toBeVisible();

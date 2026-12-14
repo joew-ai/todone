@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import { parentCapabilities, childCapabilities } from '../../../tests/helpers/capabilityFixtures';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -21,17 +22,17 @@ describe('App', () => {
           component: { template: '<h2>Route</h2>' },
         })),
       });
-      await router.push(role === 'child' ? '/todos' : '/family');
+      await router.push(role === 'child' ? app.child.path : '/family');
       await router.isReady();
       const wrapper = mount(App, { global: { plugins: [router] } });
       const navigation = wrapper.get('nav');
       expect(navigation.findAll('a').map((link) => link.attributes('href'))).toEqual([
-        role === 'child' ? '/todos' : '/family',
+        role === 'child' ? app.child.path : '/family',
         '/profile',
         ...(role === 'parent' ? ['/security'] : []),
       ]);
       expect(navigation.get('[aria-current="page"]').attributes('href')).toBe(
-        role === 'child' ? '/todos' : '/family',
+        role === 'child' ? app.child.path : '/family',
       );
       expect(navigation.findAll('button')).toHaveLength(0);
       wrapper.unmount();
@@ -46,6 +47,7 @@ describe('App', () => {
         },
       },
     });
+    expect(wrapper.get('h1').text()).toBe(app.name);
     expect(wrapper.findAll('h1')).toHaveLength(1);
     expect(wrapper.get('a.skip-link').attributes('href')).toBe('#main-content');
     expect(wrapper.get('#main-content').exists()).toBe(true);

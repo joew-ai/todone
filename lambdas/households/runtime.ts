@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import type { HouseholdRepository } from './model';
 import { DynamoHouseholdRepository } from './repository';
 
@@ -5,8 +6,8 @@ let repository: HouseholdRepository | null = null;
 
 export function getHouseholdRepository(): HouseholdRepository {
   if (repository) return repository;
-  const tableName = process.env.TODONE_TABLE_NAME;
-  if (!tableName) throw new Error('TODONE_TABLE_NAME is not configured.');
+  const tableName = process.env[app.tableKey];
+  if (!tableName) throw new Error(`${app.tableKey} is not configured.`);
   repository = new DynamoHouseholdRepository(tableName);
   return repository;
 }

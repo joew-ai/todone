@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 import { expect, test } from '@playwright/test';
 import { ProfileColor } from '../../shared/profilePalette';
 
@@ -7,7 +8,7 @@ test.describe('Application shell', () => {
   }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Todone' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: app.name })).toBeVisible();
 
     const skipLink = page.getByRole('link', { name: 'Skip to main content' });
     await skipLink.focus();
@@ -20,7 +21,7 @@ test.describe('Application shell', () => {
   test('respects prefers-reduced-motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Todone' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: app.name })).toBeVisible();
 
     // Proves the global `prefers-reduced-motion: reduce` rule
     // (src/assets/main.css) actually applies its near-zero override to

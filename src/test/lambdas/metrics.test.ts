@@ -1,3 +1,4 @@
+import { app } from '../../../app.config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitApiMetrics } from '../../../lambdas/shared/metrics';
 
@@ -18,7 +19,7 @@ describe('emitApiMetrics', () => {
     expect(logSpy).toHaveBeenCalledTimes(1);
     const doc = JSON.parse(logSpy.mock.calls[0]![0] as string);
 
-    expect(doc._aws.CloudWatchMetrics[0].Namespace).toBe('Todone/Api');
+    expect(doc._aws.CloudWatchMetrics[0].Namespace).toBe(app.metricsNamespace);
     const metricNames = doc._aws.CloudWatchMetrics[0].Metrics.map((m: { Name: string }) => m.Name);
     expect(metricNames.sort()).toEqual(['AuthorizationDenied', 'ErrorCount', 'Latency'].sort());
     expect(doc.Route).toBe('/api/v1/session');

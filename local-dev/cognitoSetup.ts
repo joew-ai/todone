@@ -1,3 +1,4 @@
+import { app } from '../app.config';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   AdminCreateUserCommand,
@@ -14,9 +15,9 @@ import {
 
 import { LocalDevelopment, requireLocalCognitoEndpoint } from './configuration';
 import { join } from 'node:path';
-const POOL_NAME = 'todone-local';
-const PWA_CLIENT_NAME = 'todone-local-pwa';
-const REGISTRATION_CLIENT_NAME = 'todone-local-registration';
+const POOL_NAME = `${app.id}-local`;
+const PWA_CLIENT_NAME = `${POOL_NAME}-pwa`;
+const REGISTRATION_CLIENT_NAME = `${POOL_NAME}-registration`;
 export const DEFAULT_USERNAME = 'localdev';
 // Disposable local fixture only; never used against AWS.
 export const DEFAULT_PASSWORD = 'LocalDevPass123!';
@@ -222,7 +223,7 @@ function writeLocalEnv(
     COGNITO_USER_POOL_ID: values.userPoolId,
     COGNITO_CLIENT_ID: values.clientId,
     COGNITO_LOCAL_ENDPOINT: LocalDevelopment.cognitoEndpoint,
-    TODONE_LOCAL_DEVELOPMENT: 'true',
+    [app.localDevelopmentKey]: 'true',
   };
 
   const seen = new Set<string>();

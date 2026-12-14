@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 /**
  * Minimal, privacy-safe API metrics using CloudWatch Embedded Metric Format
  * (EMF). EMF is a plain JSON log line: CloudWatch Logs automatically extracts
@@ -9,7 +10,7 @@
  * denials. Nothing else is aggregated here.
  */
 
-const NAMESPACE = 'Todone/Api';
+const NAMESPACE = app.metricsNamespace;
 
 export interface ApiMetricFields {
   route: string;

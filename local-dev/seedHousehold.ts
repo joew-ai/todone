@@ -1,3 +1,4 @@
+import { app } from '../app.config';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +96,7 @@ export async function loadLocalSeed(
 ): Promise<boolean> {
   const path = join(rootDirectory, LocalDevelopment.seedDirectory, LocalDevelopment.seedFile);
   if (!existsSync(path)) return false;
-  if (environment.TODONE_LOCAL_DEVELOPMENT !== 'true')
+  if (environment[app.localDevelopmentKey] !== 'true')
     throw new Error('Seeded accounts require explicit local development.');
   requireLocalCognitoEndpoint(environment);
   const manifest = validateSeedManifest(

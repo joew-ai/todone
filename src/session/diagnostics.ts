@@ -1,3 +1,4 @@
+import { app } from '../../app.config';
 export const SessionDiagnosticOperation = {
   startup: 'startup',
   renewal: 'renewal',
@@ -15,7 +16,7 @@ export interface SessionDiagnostic {
   outcome: (typeof SessionDiagnosticOutcome)[keyof typeof SessionDiagnosticOutcome];
   durationMs: number;
 }
-const SESSION_DIAGNOSTIC_PREFIX = '[todone-session]';
+const SESSION_DIAGNOSTIC_PREFIX = `[${app.id}-session]`;
 
 /** Construct an allowlisted event; never forward SDK errors, state, identity, or payloads. */
 export function safeSessionDiagnostic(value: SessionDiagnostic): SessionDiagnostic | null {

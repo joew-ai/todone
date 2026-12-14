@@ -1,8 +1,10 @@
+import { app } from './app.config';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const localApiProxyTarget = process.env.TODONE_API_PROXY_TARGET ?? 'http://localhost:3001';
+const localApiProxyTarget =
+  process.env.FAMILY_API_PROXY_TARGET ?? process.env[app.proxyKey] ?? 'http://localhost:3001';
 
 export default defineConfig({
   // amazon-cognito-identity-js bundles a Node `buffer` shim that references
@@ -26,6 +28,14 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    {
+      name: 'app-title',
+      transformIndexHtml(html) {
+        return html.replace('__APP_TITLE__', () =>
+          app.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+        );
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
@@ -35,9 +45,9 @@ export default defineConfig({
         runtimeCaching: [],
       },
       manifest: {
-        name: 'Todone',
-        short_name: 'Todone',
-        description: 'Private family task tracking',
+        name: app.name,
+        short_name: app.shortName,
+        description: app.description,
         theme_color: '#14532d',
         background_color: '#f0fdf4',
         display: 'standalone',

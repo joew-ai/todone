@@ -1,6 +1,6 @@
 # Todone on Family App
 
-Todone uses [Family App](https://github.com/joew-ai/family-app) as a Git upstream. The shared source includes the Vue shell, account flows, session controller, API handlers, authorization policy, local development tools and tests. A Git merge preserves a common ancestor across these layers without publishing a package or downloading framework code during builds.
+Todone uses [Family App](https://github.com/josephwegner/family-app) as a Git upstream. The shared source includes the Vue shell, account flows, session controller, API handlers, authorization policy, local development tools and tests. A Git merge preserves a common ancestor across these layers without publishing a package or downloading framework code during builds.
 
 ## What moved
 
@@ -13,10 +13,10 @@ The migration adopts the shared files in place. The framework starts with an ind
 
 ## Updating the framework
 
-On a clean clone, add the remote once. Skip the first line if it already exists.
+Use the official repository for framework updates. If `family-app` already points to the development fork, rename it first with `git remote rename family-app family-app-fork`. If it already points to the official repository, skip the add command.
 
 ```sh
-git remote add family-app git@github.com:joew-ai/family-app.git
+git remote add family-app git@github.com:josephwegner/family-app.git
 git fetch family-app main
 git switch -c codex/update-family-app
 git diff HEAD...family-app/main

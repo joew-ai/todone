@@ -46,7 +46,12 @@ describe('controller-owned route access', () => {
   });
   it('routes active children home and keeps parent-only pages unavailable', async () => {
     const { router } = fixture();
-    for (const destination of ['/', '/family/children/new', '/family/children/peer/password']) {
+    for (const destination of [
+      '/',
+      '/todos/new',
+      '/family/children/new',
+      '/family/children/peer/password',
+    ]) {
       await router.push(destination);
       expect(router.currentRoute.value.fullPath).toBe(app.child.path);
     }

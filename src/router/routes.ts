@@ -10,6 +10,7 @@ export const AppRouteName = {
   resetPassword: 'reset-password',
   activateParent: 'activate-parent',
   childHome: 'child-home',
+  newTodo: 'new-todo',
   householdSetup: 'household-setup',
   profileSetup: 'profile-setup',
   family: 'family',
@@ -42,7 +43,7 @@ type AppRouteDefinition = {
   bootstrapScreen: BootstrapPageScreen | null;
   public?: true;
   unavailable?: true;
-  childHome?: true;
+  todoPage?: true;
 };
 
 /**
@@ -103,7 +104,14 @@ export const appRouteDefinitions: Record<AppRouteName, AppRouteDefinition> = {
     path: app.child.path,
     title: app.child.title,
     bootstrapScreen: null,
-    childHome: true,
+    todoPage: true,
+  },
+  [AppRouteName.newTodo]: {
+    name: AppRouteName.newTodo,
+    path: '/todos/new',
+    title: messages.todos.create,
+    bootstrapScreen: null,
+    todoPage: true,
   },
   [AppRouteName.householdSetup]: {
     name: AppRouteName.householdSetup,

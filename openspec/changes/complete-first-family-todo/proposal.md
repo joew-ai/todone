@@ -4,10 +4,10 @@ Todone proves its core value only when a parent can assign a clear responsibilit
 
 ## What Changes
 
-- Allow parents to create a Todo with title, optional date-only due value, and exactly one household assignee.
+- Allow parents to create a Todo with a trimmed title of 1–200 characters, optional date-only due value, and exactly one household assignee.
 - Show children only their own active Todos and parents each household member's active list.
 - Allow the assignee or any parent to complete an active Todo. Completed Todos leave the child's active list; reversal is added with lifecycle/history in the next change.
-- Persist completion actor and time for the later lifecycle/history view, with accessible live profile identity signals on current Todo surfaces.
+- Persist completion actor and time for the later lifecycle/history view, with accessible live profile identity signals and parent-only disambiguation of duplicate names on current Todo surfaces.
 
 ## Capabilities
 

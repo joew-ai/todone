@@ -47,6 +47,7 @@ export function sessionRouteDestination(
   if (hasCapability(capabilities, Capability.childManage)) home = AppRouteName.family;
   const required: Partial<Record<RouteName, CapabilityKey>> = {
     [AppRouteName.family]: Capability.childManage,
+    [AppRouteName.newTodo]: Capability.todoCreate,
     [AppRouteName.newChild]: Capability.childCreate,
     [AppRouteName.newParent]: Capability.parentCreate,
     [AppRouteName.security]: Capability.recoveryEmailSelfManage,
@@ -80,14 +81,17 @@ export function createAppRouter(
             ? RecoveryEmailPage
             : route.name === AppRouteName.activateParent || route.name === AppRouteName.newParent
               ? ParentAccountPage
-              : route.childHome
+              : route.todoPage
                 ? ChildHome
                 : ProductionBootstrap,
       })),
       { path: '/:pathMatch(.*)*', redirect: { name: AppRouteName.root } },
     ],
   });
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
+    // Only the named in-app route is used for cancellation. Nothing enters the URL or history state.
+    if (to.name === AppRouteName.newTodo && from.name && from.name !== AppRouteName.newTodo)
+      to.meta.cancelTo = { name: from.name, params: from.params };
     if (session.state.value.kind !== 'uninitialized' && session.state.value.kind !== 'initializing')
       await session.reconcileBrowserAccount();
     if (session.state.value.kind === 'uninitialized' || session.state.value.kind === 'initializing')

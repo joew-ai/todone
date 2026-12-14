@@ -25,9 +25,10 @@ sequenceDiagram
     API-->>C: Confirm and remove from active list
 ```
 
+- Trim titles before validation and persistence. The form and API count Unicode code points and accept 1–200 inclusive. Keep the same rule on later edits.
 - Todo fields include immutable ID, household ID, title, optional date-only due value, scalar assignee member ID, status, creation metadata, completion metadata, and version.
 - Model `ACTIVE` and `COMPLETE`; derive overdue after household-local end-of-day from Household timezone and due date rather than storing a terminal state.
-- Resolve current member display name and color from the profile when rendering. Do not write assignee identity snapshots onto Todo records.
+- Resolve current member display name and color from the profile when rendering. When active names collide, show the existing directory username alongside the name for parents, including in accessible labels. Do not write assignee identity snapshots onto Todo records.
 - Use the canonical data-model/access-pattern document for assignee and household active-list queries and authorize membership before access.
 - Conditional writes on status and version make completion idempotent and return the current state for double taps or stale clients.
 - Use server timestamps for completion actor/time. Reversal uses the same underlying transition as parent reopen, but is deferred until the next change supplies completed/history visibility.
@@ -70,3 +71,7 @@ server-produced presentation hints only. Preserve conditional writes, scoped que
 non-disclosing denials. Completed retries require caller-bound completed-receipt decisions, never
 new side effects against missing targets. Service/scheduler principals need an explicit separate
 policy boundary and must not inherit user grants.
+
+## Accepted Todo interaction design
+
+The owner reviewed and approved the [standalone reference](../../../docs/ux/references/todos.html) before final styling, specifically calling out the leaf effect. Use the continuous profile-toned child list with a leading completion circle and title above the due text. Use a named group for each member on the parent list and a separate creation route with visible name and color choices, title, optional date, and grouped actions. Keep controls stacked at narrow widths, move heading actions alongside the heading when space permits, and bound reading width on laptops. Preserve row position during a save and expose retry in place on failure. Confirmed changes use the equally weighted leaves and sun rays, followed by a brief completed state and removal. An already-completed response announces the change without another celebration. Reduced motion preserves text, removal and focus.

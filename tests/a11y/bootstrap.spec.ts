@@ -192,12 +192,21 @@ for (const screen of ['sign in', 'registration'] as const) {
   });
 }
 
-test('the child home work-in-progress route has no detectable WCAG A/AA violations', async ({
-  page,
-}) => {
+test('the empty child Todo list has no detectable WCAG A/AA violations', async ({ page }) => {
+  await page.route(`**/api/v1${app.child.path}`, (route) =>
+    route.fulfill({
+      json: {
+        members: [
+          { memberId: 'child-member', displayName: 'Moss', color: 'MOSS', allowedActions: [] },
+        ],
+        todos: [],
+      },
+    }),
+  );
   await page.goto('/');
   await signInAsChild(page);
-  await expect(page.getByRole('heading', { name: app.child.title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.link })).toBeVisible();
+  await expect(page.getByText('All caught up!')).toBeVisible();
 
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])

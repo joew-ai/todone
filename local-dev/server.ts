@@ -13,6 +13,12 @@ import {
   activateParentHandler,
   pendingParentActionHandler,
 } from '../lambdas/households/parentHandlers';
+import { TodoApi } from '../shared/todoContract';
+import {
+  createHandler as createTodo,
+  listHandler as listTodos,
+  completeHandler as completeTodo,
+} from '../lambdas/todos/handlers';
 import { simulateLambda } from './lambdaSimulator';
 import { handler as healthHandler } from '../lambdas/health/index';
 import { handler as sessionHandler } from '../lambdas/session/index';
@@ -47,6 +53,16 @@ app.use(
     next(error);
   },
 );
+
+for (const [method, path, handler] of [
+  ['get', TodoApi.list, listTodos],
+  ['post', TodoApi.create, createTodo],
+  ['post', TodoApi.completionRoute.replace('{todoId}', ':todoId'), completeTodo],
+] as const) {
+  app[method](path, async (req, res) =>
+    simulateLambda((event) => handler(event, { repository: householdRepository }), req, res),
+  );
+}
 
 app.get('/api/v1/health', async (req, res) => {
   await simulateLambda(healthHandler, req, res);

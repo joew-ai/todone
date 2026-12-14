@@ -27,56 +27,64 @@
 }
 
 :root[data-profile-color='PINE'],
-.profile-color-preview[data-profile-color='PINE'] {
+.profile-color-preview[data-profile-color='PINE'],
+.todo-page[data-profile-color='PINE'] {
   --td-profile-light: 227 239 231;
   --td-profile-mid: 188 214 196;
   --td-profile-deep: 32 84 60;
   --td-profile-muted: 99 138 113;
 }
 :root[data-profile-color='FERN'],
-.profile-color-preview[data-profile-color='FERN'] {
+.profile-color-preview[data-profile-color='FERN'],
+.todo-page[data-profile-color='FERN'] {
   --td-profile-light: 237 242 226;
   --td-profile-mid: 207 220 179;
   --td-profile-deep: 63 100 47;
   --td-profile-muted: 112 139 91;
 }
 :root[data-profile-color='MOSS'],
-.profile-color-preview[data-profile-color='MOSS'] {
+.profile-color-preview[data-profile-color='MOSS'],
+.todo-page[data-profile-color='MOSS'] {
   --td-profile-light: 239 241 221;
   --td-profile-mid: 213 217 169;
   --td-profile-deep: 89 105 47;
   --td-profile-muted: 126 137 84;
 }
 :root[data-profile-color='CLAY'],
-.profile-color-preview[data-profile-color='CLAY'] {
+.profile-color-preview[data-profile-color='CLAY'],
+.todo-page[data-profile-color='CLAY'] {
   --td-profile-light: 249 232 224;
   --td-profile-mid: 235 193 177;
   --td-profile-deep: 147 71 47;
   --td-profile-muted: 181 112 91;
 }
 :root[data-profile-color='CEDAR'],
-.profile-color-preview[data-profile-color='CEDAR'] {
+.profile-color-preview[data-profile-color='CEDAR'],
+.todo-page[data-profile-color='CEDAR'] {
   --td-profile-light: 243 231 223;
   --td-profile-mid: 222 193 177;
   --td-profile-deep: 115 72 53;
   --td-profile-muted: 153 111 91;
 }
 :root[data-profile-color='MARIGOLD'],
-.profile-color-preview[data-profile-color='MARIGOLD'] {
+.profile-color-preview[data-profile-color='MARIGOLD'],
+.todo-page[data-profile-color='MARIGOLD'] {
   --td-profile-light: 248 237 209;
   --td-profile-mid: 235 209 145;
   --td-profile-deep: 125 82 0;
   --td-profile-muted: 164 126 47;
 }
 :root[data-profile-color='LAKE'],
-.profile-color-preview[data-profile-color='LAKE'] {
+.profile-color-preview[data-profile-color='LAKE'],
+.todo-page[data-profile-color='LAKE'] {
   --td-profile-light: 226 239 241;
   --td-profile-mid: 184 213 218;
   --td-profile-deep: 36 94 109;
   --td-profile-muted: 91 142 153;
 }
 :root[data-profile-color='DUSK'],
-.profile-color-preview[data-profile-color='DUSK'] {
+.profile-color-preview[data-profile-color='DUSK'],
+.todo-page[data-profile-color='DUSK'] {
   --td-profile-light: 238 229 240;
   --td-profile-mid: 213 194 217;
   --td-profile-deep: 93 65 99;
@@ -437,5 +445,245 @@ body {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+@layer components {
+  .app-navigation-link.todo-create-link {
+    background: rgb(var(--td-paper));
+    color: rgb(var(--td-forest-deep));
+  }
+  .todo-create-link.router-link-exact-active {
+    outline: 2px solid rgb(var(--td-paper));
+    outline-offset: 2px;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .todo-page {
+    --todo-gutter: 1rem;
+    min-height: 25rem;
+    margin-inline: -1rem;
+    padding: 1.4rem var(--todo-gutter);
+    overflow-wrap: anywhere;
+    background: rgb(var(--td-paper));
+  }
+  .todo-page--personal {
+    background: rgb(var(--td-profile-light));
+  }
+  .todo-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    margin-bottom: 1rem;
+  }
+  .todo-heading h2 {
+    font-size: 1.8rem;
+    line-height: 1.18;
+  }
+  .todo-page--personal h2 {
+    font-size: 2.1rem;
+    color: rgb(var(--td-profile-deep));
+  }
+  .todo-page .field {
+    border-color: rgb(var(--td-forest));
+  }
+  .todo-page .field[aria-invalid='true'] {
+    border-color: rgb(var(--td-danger));
+  }
+  .todo-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.25rem;
+    margin-top: 0.35rem;
+  }
+  .todo-option {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.6rem 0.3rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+  .todo-option input {
+    flex-shrink: 0;
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: rgb(var(--td-forest));
+  }
+  .todo-option:focus-within,
+  .todo-complete:focus-visible {
+    outline: 3px solid rgb(var(--td-focus));
+    outline-offset: 2px;
+  }
+  .todo-group + .todo-group {
+    margin-top: 1.5rem;
+  }
+  .todo-group h3 {
+    margin-bottom: 0.5rem;
+  }
+  .todo-rows {
+    margin-inline: calc(-1 * var(--todo-gutter));
+    border-bottom: 1px solid rgb(var(--td-forest-deep) / 0.2);
+    background: rgb(var(--td-paper) / 0.3);
+  }
+  .todo-row {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.8rem;
+    padding: 1.15rem var(--todo-gutter);
+    border-top: 1px solid rgb(var(--td-forest-deep) / 0.2);
+  }
+  .todo-complete {
+    position: relative;
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px solid rgb(var(--td-forest));
+    border-radius: 50%;
+    color: rgb(var(--td-forest));
+    background: rgb(var(--td-paper));
+  }
+  .todo-complete:hover:not(:disabled) {
+    background: rgb(var(--td-forest-soft));
+  }
+  .todo-complete:disabled {
+    cursor: not-allowed;
+    background: rgb(var(--td-forest-soft));
+  }
+  .todo-title {
+    font-weight: 700;
+  }
+  .todo-due {
+    grid-column: 2;
+    font-size: 0.9rem;
+    color: rgb(var(--td-secondary-bark));
+  }
+  .todo-due--late {
+    color: rgb(var(--td-danger));
+    font-weight: 650;
+  }
+  .todo-retry {
+    grid-column: 2/-1;
+    margin-top: 0.5rem;
+  }
+  .todo-item--done .todo-title {
+    font-weight: 500;
+    color: rgb(var(--td-secondary-bark));
+    text-decoration: line-through;
+  }
+  .todo-item--done .todo-due {
+    color: rgb(var(--td-forest-deep));
+    font-weight: 650;
+  }
+  .todo-item--done .todo-complete {
+    background: rgb(var(--td-forest));
+    color: rgb(var(--td-paper));
+  }
+  .todo-effect {
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .todo-page {
+      margin-inline: -1.5rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .todo-page {
+      --todo-gutter: 1.5rem;
+      margin-inline: auto;
+      padding-block: 1.8rem;
+    }
+    .todo-page--form {
+      max-width: 36rem;
+      border-radius: var(--td-radius-surface);
+    }
+    .todo-row {
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      column-gap: 1.25rem;
+    }
+    .todo-complete {
+      grid-row: auto;
+    }
+    .todo-due {
+      grid-column: 3;
+    }
+  }
+  @media (min-width: 1024px) {
+    .todo-groups--family .todo-group {
+      display: grid;
+      grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+    .todo-groups--family h3,
+    .todo-groups--family .todo-group > p {
+      padding-block: 1rem;
+    }
+    .todo-groups--family .todo-rows {
+      margin-inline: 0;
+    }
+    .todo-page--personal {
+      max-width: 50rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .todo-item--done {
+      animation: todo-collapse 240ms 1260ms ease-in-out both;
+    }
+    .todo-item--done .todo-clip {
+      overflow: hidden;
+    }
+    .todo-complete--pop {
+      animation: todo-pop 360ms ease-out;
+    }
+    .todo-effect {
+      display: grid;
+      position: absolute;
+      inset: 0;
+      place-items: center;
+      pointer-events: none;
+    }
+    .todo-effect i {
+      position: absolute;
+      width: 6px;
+      height: 12px;
+      border-radius: 90% 0;
+      background: rgb(var(--td-forest));
+      animation: todo-bloom 800ms ease-out both;
+    }
+    .todo-effect[data-effect='rays'] i {
+      width: 4px;
+      background: rgb(var(--td-profile-deep));
+      border-radius: 4px;
+    }
+  }
+}
+/* Keep the 240ms collapse off the list layout path until the row is removed. */
+@keyframes todo-collapse {
+  to {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+@keyframes todo-pop {
+  45% {
+    transform: scale(1.16);
+  }
+}
+@keyframes todo-bloom {
+  from {
+    transform: rotate(var(--angle)) translateY(-20px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--angle)) translateY(-42px);
+    opacity: 0;
   }
 }

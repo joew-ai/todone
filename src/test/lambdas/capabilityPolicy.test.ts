@@ -37,6 +37,19 @@ const contexts: Record<string, PolicyContext> = {
     role: 'child',
     activationState: 'ACTIVE',
   },
+  'todo-assignee': {
+    kind: 'todo-assignee',
+    householdId: 'home',
+    memberId: 'target',
+    activationState: 'ACTIVE',
+  },
+  todo: {
+    kind: 'todo',
+    householdId: 'home',
+    assigneeMemberId: 'self',
+    status: 'ACTIVE',
+    version: 1,
+  },
   activation: { kind: 'activation', sub: 'caller', proofVerified: true, bindingCurrent: true },
   receipt: {
     kind: 'receipt',
@@ -47,6 +60,8 @@ const contexts: Record<string, PolicyContext> = {
   },
 };
 const childAllowed = [
+  Capability.todoList,
+  Capability.todoComplete,
   Capability.householdRead,
   Capability.profileSelfRead,
   Capability.profileSelfUpdate,
@@ -57,6 +72,9 @@ const childAllowed = [
 ];
 const parentAllowed = [
   ...childAllowed,
+  Capability.todoCreate,
+  Capability.todoAssign,
+  Capability.todoListHousehold,
   Capability.childCreate,
   Capability.parentCreate,
   Capability.childManage,
@@ -134,6 +152,50 @@ describe('central capability registry and policy', () => {
       );
     }
   });
+  it('checks active assignees, tenant, lifecycle and ownership before write or readback', () => {
+    const assignee = contexts['todo-assignee'] as Extract<PolicyContext, { kind: 'todo-assignee' }>;
+    const todo = contexts.todo as Extract<PolicyContext, { kind: 'todo' }>;
+    for (const p of [parent, child]) {
+      for (const activationState of ['ACTIVE', 'PENDING_ACTIVATION', 'INACTIVE'] as const) {
+        expect(decide(p, Capability.todoAssign, { ...assignee, activationState }).allowed).toBe(
+          p === parent && activationState === 'ACTIVE',
+        );
+      }
+      expect(decide(p, Capability.todoAssign, { ...assignee, householdId: 'other' }).allowed).toBe(
+        false,
+      );
+      for (const status of ['ACTIVE', 'COMPLETE'] as const) {
+        for (const assigneeMemberId of ['self', 'other']) {
+          const target = { ...todo, status, assigneeMemberId };
+          const visible = p === parent || assigneeMemberId === 'self';
+          expect(decide(p, Capability.todoComplete, target).allowed).toBe(
+            visible && status === 'ACTIVE',
+          );
+          expect(decide(p, Capability.todoCompletionRead, target).allowed).toBe(
+            visible && status === 'COMPLETE',
+          );
+          for (const key of [Capability.todoComplete, Capability.todoCompletionRead]) {
+            for (const invalid of [
+              { householdId: 'other' },
+              { version: 0 },
+              { assigneeMemberId: '' },
+            ])
+              expect(decide(p, key, { ...target, ...invalid }).allowed).toBe(false);
+          }
+        }
+      }
+    }
+    const receipt = contexts.receipt as Extract<PolicyContext, { kind: 'receipt' }>;
+    expect(
+      decide(parent, Capability.completedReplay, { ...receipt, operation: Capability.todoCreate })
+        .allowed,
+    ).toBe(true);
+    expect(
+      decide(child, Capability.completedReplay, { ...receipt, operation: Capability.todoCreate })
+        .allowed,
+    ).toBe(false);
+  });
+
   it('requires complete activation proof and matching completed receipts', () => {
     const receipt = contexts.receipt as Extract<PolicyContext, { kind: 'receipt' }>;
     for (const change of [

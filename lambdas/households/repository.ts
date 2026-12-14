@@ -1,4 +1,5 @@
 import { ChildRemovalRepository } from './childRemoval';
+import { TodoRepository } from '../todos/repository';
 import { isRevoked, revocationKey } from './revocation';
 import {
   PendingParentRepository,
@@ -58,6 +59,7 @@ import type {
 } from './model';
 
 export class DynamoHouseholdRepository implements HouseholdRepository {
+  readonly todos: TodoRepository;
   private get recordStore(): ConditionalRecordStore {
     return new DynamoConditionalRecordStore(this.tableName, this.client);
   }
@@ -73,7 +75,9 @@ export class DynamoHouseholdRepository implements HouseholdRepository {
     private readonly client = new DynamoDBClient({}),
     private readonly now = () => new Date(),
     private readonly id = randomUUID,
-  ) {}
+  ) {
+    this.todos = new TodoRepository(this.recordStore, this.id, this.now);
+  }
 
   async resolveMembership(sub: string, tokenIssuedAt?: number): Promise<MembershipResolution> {
     try {
@@ -416,6 +420,7 @@ export class DynamoHouseholdRepository implements HouseholdRepository {
 
 export class InMemoryHouseholdRepository implements HouseholdRepository {
   private readonly pendingRows = new Map<string, HouseholdRecordValue>();
+  readonly todos: TodoRepository;
   get pendingParents(): PendingParentRepository {
     return new PendingParentRepository(this.recordStore, this.id);
   }
@@ -429,20 +434,25 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
     };
     const store: ConditionalRecordStore = {
       read: async (key) => read(key),
-      query: async (pk, prefix) => {
-        const rows: HouseholdRecordValue[] = [];
-        for (const [key, value] of this.childReplays) {
+      query: async (pk, prefix, page) => {
+        const keys: string[] = [];
+        for (const key of this.childReplays.keys()) {
           const split = key.indexOf('\0');
           const sub = key.slice(0, split),
             local = key.slice(split + 1);
           if (!local.startsWith('CHILD:')) continue;
           const raw = childProvisionReplayKey(sub, local.slice(6));
-          if (raw.pk === pk && raw.sk.startsWith(prefix)) rows.push({ ...raw, ...value });
+          if (raw.pk === pk && raw.sk.startsWith(prefix)) keys.push(raw.sk);
         }
-        for (const value of this.pendingRows.values())
-          if (value.pk === pk && typeof value.sk === 'string' && value.sk.startsWith(prefix))
-            rows.push(structuredClone(value));
-        return rows;
+        // Generic rows store pk and sk in the map key, not in the item body.
+        const partition = `${pk}\0`;
+        for (const key of this.pendingRows.keys())
+          if (key.startsWith(partition + prefix)) keys.push(key.slice(partition.length));
+        return keys
+          .filter((sk) => !page?.after || sk > page.after)
+          .sort()
+          .slice(0, page?.limit)
+          .map((sk) => read({ pk, sk })!);
       },
       transact: async (writes) => {
         // Synchronous check-then-commit is atomic across concurrent local requests, with no await gap.
@@ -497,7 +507,9 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
   private readonly replays = new Map<string, { hash: string; membership: CurrentMembership }>();
   private readonly profiles = new Map<string, Profile>();
   private readonly childReplays = new Map<string, { hash: string; memberId: string }>();
-  constructor(private readonly id = randomUUID) {}
+  constructor(private readonly id = randomUUID) {
+    this.todos = new TodoRepository(this.recordStore, this.id);
+  }
 
   async resolveMembership(sub: string, tokenIssuedAt?: number): Promise<MembershipResolution> {
     if (await isRevoked(this.recordStore, sub)) return { kind: MembershipResolutionKind.inactive };

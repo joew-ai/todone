@@ -36,6 +36,7 @@ export async function handler(
   dependencies: ParentHandlerDependencies = {},
 ): Promise<APIGatewayProxyStructuredResultV2> {
   return handleObservedRequest(event, CHILD_REMOVAL_ROUTE, async (requestId) => {
+    let childDeactivated = false;
     try {
       const identity = await authenticateRequest(event, dependencies.verifier);
       if (!identity) return unauthorizedResponse(requestId);
@@ -127,12 +128,21 @@ export async function handler(
       }
       const context = { householdId, target, owner: randomUUID(), parentSubs };
       await removal.begin(context);
+      childDeactivated = true;
       await removal.purge(context);
       // Cognito accepts immutable sub as Username; delayed calls cannot touch a reused username's new identity.
       await (dependencies.administration ?? getCognitoAdministration()).deleteUser(target.sub);
       await removal.complete(context, identity.sub, key);
       return noContentResponse();
     } catch (error) {
+      // After deactivation even a conditional conflict requires operator repair.
+      if (childDeactivated)
+        return errorResponse(
+          HttpStatus.internalServerError,
+          HouseholdErrorCode.internalError,
+          messages.membershipApi.internalError,
+          requestId,
+        );
       return parentAccountFailure(error, requestId);
     }
   });

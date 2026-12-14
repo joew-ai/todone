@@ -1,7 +1,7 @@
 ## 1. Lifecycle Persistence and APIs
 
 - [ ] 1.1 Extend Todo persistence with archived status, `preArchiveStatus`, versioning, restricted full deletion snapshots, and history query projections; completion: active and historical queries are non-overlapping and audit snapshots are absent from product APIs.
-- [ ] 1.2 Implement exact active-edit validation and conditional parent edit, archive, state-preserving restore, and confirmed product-deletion APIs; completion: completed/archived metadata edits fail and stale requests cannot overwrite current state.
+- [ ] 1.2 Implement active-edit validation including the same trimmed 1–200 character title limit as creation and conditional parent edit, archive, state-preserving restore, and confirmed product-deletion APIs; completion: completed/archived metadata edits fail and stale requests cannot overwrite current state.
 - [ ] 1.3 Implement role-scoped history plus one conditional completed-to-active operation for child undo and parent reopen; completion: children access only own history and undo only their own completion, while parents may reopen any household completion.
 - [ ] 1.4 Integrate full child-account removal with purge of associated Todos, history, and restricted audit snapshots; completion: no removed-child data remains after successful account deletion.
 

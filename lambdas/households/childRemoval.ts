@@ -1,4 +1,5 @@
 import { HouseholdRole, MembershipActivationState } from './constants';
+import { removeAssignedTodos } from '../todos/repository';
 import type { HouseholdMemberTarget } from './model';
 import {
   householdMemberKey,
@@ -28,6 +29,7 @@ export interface ChildRemovalStep {
 const REPLAY_PREFIX = childProvisionReplayKey('', '').sk;
 /** Every deployed child-associated entity must extend this registry and failure-boundary tests. */
 export const childRemovalSteps: readonly ChildRemovalStep[] = [
+  { kind: 'todos', remove: removeAssignedTodos },
   {
     kind: 'profile',
     async remove(store, c) {

@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Parent Creates a Single-Assignee Todo
-A parent SHALL be able to create a Todo with a non-empty title, zero or one date-only due value, and exactly one active household assignee supplied as one scalar assignee identifier. The system SHALL reject missing, cross-household, and removed assignees. The creation experience SHALL provide validation, cancellation, saving/disabled, success, failure, and retry states and SHALL NOT clear entered values after a recoverable failure.
+A parent SHALL be able to create a Todo with a title of 1–200 Unicode code points after trimming, zero or one date-only due value, and exactly one active household assignee supplied as one scalar assignee identifier. The system SHALL reject missing, cross-household, and removed assignees. The creation experience SHALL provide validation, cancellation, saving/disabled, success, failure, and retry states and SHALL NOT clear entered values after a recoverable failure.
 
 #### Scenario: Parent assigns child Todo
 - **WHEN** a parent submits a valid Todo assigned to a child
 - **THEN** the Todo is persisted as active and appears in that child's active list
+
+#### Scenario: Title length after trimming
+- **WHEN** a parent supplies an otherwise valid Todo
+- **THEN** the form and API accept a trimmed title of exactly 200 characters, reject blank or longer titles, and preserve the draft for correction
 
 #### Scenario: Invalid assignment
 - **WHEN** a parent submits an assignee outside the household
@@ -65,6 +69,10 @@ Todo controls SHALL be keyboard operable and screen-reader labelled with title, 
 #### Scenario: Keyboard completion
 - **WHEN** an assignee activates completion with the keyboard
 - **THEN** the completion result is announced and focus remains usable
+
+#### Scenario: Household members share a display name
+- **WHEN** two active household members use the same display name
+- **THEN** parents can distinguish their assignment choices and Todo groups by username even when the colors match
 
 #### Scenario: Member changes profile identity
 - **WHEN** an assigned member updates their display name or profile color

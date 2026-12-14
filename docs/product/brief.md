@@ -31,7 +31,7 @@ Routines, habits, and chore completion in my house
 - Let parents add child and additional-parent accounts. Additional parents verify their own recovery email and choose their own password.
 - Let parents set and reset child passwords and permanently remove child accounts. One parent cannot reset, remove, demote, or otherwise administer another parent.
 - Let every member update only their own non-unique display name and profile color.
-- Let parents create a Todo with a title, zero or one due date, exactly one active household assignee, and zero or one household label.
+- Let parents create a Todo with a trimmed title of 1–200 characters, zero or one due date, exactly one active household assignee, and zero or one household label.
 - Let children see only their own active assigned Todos. Let parents inspect each household member's active Todos.
 - Let the assignee or any parent complete an active Todo. Parents can edit active Todos and manage their archive, history, reopen, and deletion lifecycle.
 - Let members view only the Todo history permitted by their role and filter their authorized active/history views by one label.

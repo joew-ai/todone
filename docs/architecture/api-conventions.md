@@ -363,3 +363,13 @@ route/request outcome metrics. Do not log context, arrays, receipt contents or i
 uses a coordinated client/server artifact pair: capability fields are additive, but namespaced
 `allowedActions` replace the old pending-parent enum. Old clients must reload; never reinterpret
 unknown action strings. Retain revocation-aware repository checks throughout rollback.
+
+## One-off family Todos
+
+| Method and path | Request | Confirmed response |
+| --- | --- | --- |
+| `GET /api/v1/todos` | No query parameters. Send a returned `nextCursor` in `x-todo-cursor` for the next page. | 200 with `members`, up to 50 active `todos` and an optional continuation. |
+| `POST /api/v1/todos` | Required `Idempotency-Key`, trimmed `title` of 1–200 Unicode code points, one scalar `assigneeMemberId` and optional real `dueDate` in YYYY-MM-DD form. Omit absent dates. | 201 with `todo`. A matching completed retry returns 200 with the current representation, including a minimal completed result if it has since been completed. A changed payload with the same key returns 409. |
+| `POST /api/v1/todos/{todoId}/completions` | Only the last read positive integer `version`. | 200 with `todo` containing only `todoId`, `status: COMPLETE` and `version`, plus `alreadyCompleted`. An active version mismatch returns 409. |
+
+An active Todo exposes its ID, title, scalar assignee, optional due date, status, version and allowed actions. Members carry current names, colors where configured and assignment actions. Parents see the directory username to distinguish duplicate names and as the fallback for an active parent awaiting profile setup. No identity is copied onto a Todo for display. All responses use no-store. Unknown fields fail with 400 and invalid field values with 422. The UI explicitly retries an unchanged creation with its original key. Completed state is read back under current access rules after a competing completion.

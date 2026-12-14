@@ -27,7 +27,7 @@ describe('App', () => {
       const wrapper = mount(App, { global: { plugins: [router] } });
       const navigation = wrapper.get('nav');
       expect(navigation.findAll('a').map((link) => link.attributes('href'))).toEqual([
-        role === 'child' ? app.child.path : '/family',
+        ...(role === 'child' ? [app.child.path] : ['/family', '/todos', '/todos/new']),
         '/profile',
         ...(role === 'parent' ? ['/security'] : []),
       ]);

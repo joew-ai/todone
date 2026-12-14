@@ -162,3 +162,7 @@ context, identity, arrays or receipt data enter logs; only registered keys and c
 be aggregated. Registry enumeration, endpoint order tests and stale-client browser tests verify
 these boundaries. Rollback coordinates action-vocabulary client/server versions and retains
 revocation-aware reads. No capability grants are persisted.
+
+## Active Todo boundaries
+
+Treat IDs, continuation positions, action arrays, versions and retry keys as untrusted. The server rebuilds the household partition and authorized prefix even for a valid continuation. A cursor grants no authority. Only the principal's own projection is queried for a child. A stale child cannot infer sibling completion from a different error or readback. The write transaction checks current memberships and lifecycle, so deactivation prevents late writes from restoring purged work. The removal index covers completed rows and associated creation receipts. Keep titles, names, cursor values, request bodies, IDs and receipt data out of telemetry, URLs for page navigation, private caches and persisted browser state. Log route templates, request IDs and coarse outcomes.

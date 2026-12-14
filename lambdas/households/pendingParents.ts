@@ -28,10 +28,15 @@ export interface ConditionalRecordWrite {
   remove?: string[];
   delete?: boolean;
 }
+export interface QueryPage {
+  /** Exclusive sort key within the caller's authorized prefix. */
+  after?: string;
+  limit: number;
+}
 export interface ConditionalRecordStore {
   read(key: HouseholdStorageKey): Promise<HouseholdRecordValue | null>;
   transact(writes: ConditionalRecordWrite[]): Promise<boolean>;
-  query?(pk: string, prefix: string): Promise<HouseholdRecordValue[]>;
+  query?(pk: string, prefix: string, page?: QueryPage): Promise<HouseholdRecordValue[]>;
 }
 const INTERNAL_PENDING_RECORD = 'PENDING_PARENT_RECORD_INVALID';
 export const PendingParentOutcome = {
@@ -333,9 +338,9 @@ export class DynamoConditionalRecordStore implements ConditionalRecordStore {
         .map(([k, v]) => [k, v.S ?? Number(v.N)]),
     );
   }
-  async query(pk: string, prefix: string): Promise<HouseholdRecordValue[]> {
+  async query(pk: string, prefix: string, page?: QueryPage): Promise<HouseholdRecordValue[]> {
     const rows: HouseholdRecordValue[] = [];
-    let last: Record<string, AttributeValue> | undefined;
+    let last = page?.after ? attributes({ pk, sk: page.after }) : undefined;
     do {
       const result = await this.client.send(
         new QueryCommand({
@@ -344,6 +349,7 @@ export class DynamoConditionalRecordStore implements ConditionalRecordStore {
           ExpressionAttributeNames: { '#pk': 'pk', '#sk': 'sk' },
           ExpressionAttributeValues: { ':pk': { S: pk }, ':prefix': { S: prefix } },
           ConsistentRead: true,
+          ...(page ? { Limit: page.limit - rows.length } : {}),
           ...(last ? { ExclusiveStartKey: last } : {}),
         }),
       );
@@ -356,7 +362,7 @@ export class DynamoConditionalRecordStore implements ConditionalRecordStore {
           ),
         );
       last = result.LastEvaluatedKey;
-    } while (last);
+    } while (last && (!page || rows.length < page.limit));
     return rows;
   }
   async transact(writes: ConditionalRecordWrite[]): Promise<boolean> {

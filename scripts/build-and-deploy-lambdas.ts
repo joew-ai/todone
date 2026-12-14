@@ -32,7 +32,7 @@ import {
 import { join } from 'node:path';
 import * as esbuild from 'esbuild';
 
-// Must exactly match terraform/main.tf's `module.lambdas` for_each keys.
+// New artifact keys also require matching routes and functions in the operator release plan.
 // `lambdas/health` is a local-simulator example only and is deliberately
 // excluded -- it is never deployed.
 const DEPLOYABLE_LAMBDAS = {
@@ -48,6 +48,7 @@ const DEPLOYABLE_LAMBDAS = {
   'activate-parent': 'lambdas/households/activateParent.ts',
   'pending-parent-actions': 'lambdas/households/pendingParentActions.ts',
   'reset-child-password': 'lambdas/households/resetChildPassword.ts',
+  todos: 'lambdas/todos/handlers.ts',
   'pre-signup': 'lambdas/pre-signup/index.ts',
 } as const;
 

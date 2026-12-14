@@ -1,0 +1,146 @@
+<script setup lang="ts">
+import { app } from '../../app.config';
+import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue';
+import { useRoute, type RouteLocationRaw } from 'vue-router';
+import { RefreshCw } from '@lucide/vue';
+import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
+import type { TodoList } from '../../shared/todoContract';
+import { messages } from '../i18n/messages';
+import { AppRouteName } from '../router/routes';
+import type { CurrentMembership } from '../services/householdClient';
+import type { Profile } from '../services/profileClient';
+import { listTodos } from '../services/todoClient';
+import { useSessionController } from '../session/injection';
+import TodoIdentity from './TodoIdentity.vue';
+import TodoForm from './TodoForm.vue';
+import ActiveTodos from './ActiveTodos.vue';
+
+const props = defineProps<{
+  membership: CurrentMembership;
+  profile: Profile;
+  creating: boolean;
+  created: boolean;
+}>();
+const emit = defineEmits<{ created: []; signOut: [] }>();
+const copy = messages.todos;
+const session = useSessionController();
+const route = useRoute();
+const cancelTo = (route.meta.cancelTo as RouteLocationRaw | undefined) ?? {
+  name: AppRouteName.childHome,
+};
+const heading = ref<globalThis.HTMLElement | null>(null);
+const alert = ref<globalThis.HTMLElement | null>(null);
+const list = ref<TodoList | null>(null);
+const error = ref('');
+const loading = ref(false);
+const writing = ref(false);
+const family = computed(() =>
+  hasCapability(props.membership.capabilities, Capability.todoListHousehold),
+);
+const me = computed(
+  () => list.value?.members.find((m) => m.memberId === props.membership.memberId) ?? props.profile,
+);
+const title = computed(() => {
+  if (props.creating) return copy.create;
+  if (family.value) return copy.family;
+  return app.child.link;
+});
+let current = true;
+
+async function unavailable(message: string) {
+  list.value = null;
+  writing.value = false;
+  error.value = message;
+  await nextTick();
+  alert.value?.focus();
+}
+
+async function load() {
+  if (loading.value || writing.value) return;
+  const retryingAssignment = props.creating && !!error.value;
+  error.value = '';
+  loading.value = true;
+  const request = session.requestContext();
+  const result = await listTodos(request);
+  if (!current || !request.isCurrent()) return;
+  loading.value = false;
+  if (result.kind === 'success') {
+    list.value = result.data;
+    // Retry disappears during loading. Preserve any new keyboard destination.
+    if (retryingAssignment && globalThis.document.activeElement === globalThis.document.body)
+      heading.value?.focus();
+    return;
+  }
+  if (result.denied) return unavailable(copy.unavailable);
+  if (!list.value) return unavailable(props.creating ? copy.membersFailed : copy.readFailed);
+  error.value = copy.stale;
+}
+
+onMounted(() => {
+  heading.value?.focus();
+  void load();
+});
+onBeforeUnmount(() => {
+  current = false;
+});
+</script>
+
+<template>
+  <section
+    class="todo-page"
+    :data-profile-color="!family && !creating ? me.color : undefined"
+    :class="{ 'todo-page--form': creating, 'todo-page--personal': !family && !creating }"
+  >
+    <div class="todo-heading">
+      <div class="min-w-0">
+        <TodoIdentity v-if="!family && me" :member="me" />
+        <h2 ref="heading" tabindex="-1" class="page-heading">{{ title }}</h2>
+      </div>
+      <button
+        v-if="!creating"
+        type="button"
+        class="secondary inline-flex items-center gap-2"
+        :disabled="loading || writing"
+        @click="load"
+      >
+        <RefreshCw :size="17" aria-hidden="true" />
+        {{ error ? messages.session.retry : copy.refresh }}
+      </button>
+    </div>
+    <p v-if="created && !creating" role="status" class="status-region font-semibold">
+      {{ copy.created }}
+    </p>
+    <div v-if="error" ref="alert" role="alert" tabindex="-1" class="mb-4">
+      <p class="text-danger">{{ error }}</p>
+      <button v-if="creating" type="button" class="secondary mt-3" @click="load">
+        {{ messages.session.retry }}
+      </button>
+    </div>
+    <div v-if="!list" class="min-h-40">
+      <p v-if="loading" role="status">{{ creating ? copy.loadingMembers : copy.loading }}</p>
+      <RouterLink v-if="creating" :to="cancelTo" replace class="link inline-flex items-center">{{
+        messages.familyManagement.cancel
+      }}</RouterLink>
+    </div>
+    <TodoForm
+      v-else-if="creating"
+      :members="list.members"
+      :cancel-to="cancelTo"
+      @created="emit('created')"
+      @unavailable="unavailable"
+    />
+    <ActiveTodos
+      v-else
+      :list="list"
+      :family="family"
+      :timezone="membership.household.timezone"
+      :refreshing="loading"
+      @writing="writing = $event"
+      @unavailable="unavailable"
+      @focus-heading="heading?.focus()"
+    />
+    <button v-if="!creating" type="button" class="secondary mt-6" @click="emit('signOut')">
+      {{ messages.bootstrap.signOut }}
+    </button>
+  </section>
+</template>

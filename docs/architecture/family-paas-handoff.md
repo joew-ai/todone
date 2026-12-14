@@ -177,3 +177,17 @@ an agent workspace, copy raw outputs/state, or treat mocked plans as real releas
 See [the application/platform handoff](../operations/family-account-plan-review.md) for current
 build commands, public configuration, existing helper limitations and the approved development
 completion boundary. Migrating existing resource/state ownership requires separate planning.
+
+## Family Todo release wiring
+
+The build-only command packages `todos.zip` with three named exports. Configure JWT-protected API Gateway routes using the same artifact with the following Lambda entry points.
+
+| Route | Handler |
+| --- | --- |
+| GET /api/v1/todos | `index.listHandler` |
+| POST /api/v1/todos | `index.createHandler` |
+| POST /api/v1/todos/{todoId}/completions | `index.completeHandler` |
+
+Pass the existing table configuration, verified authorizer claims, `todoId` path parameter, `Idempotency-Key` and `x-todo-cursor` headers. Disable protected response caching. Scope reads to GetItem and Query on the Todone table. Permit only the needed transaction item operations and condition checks for writes and the updated child purge. No Todo handler needs Cognito administration. No new index or table migration is needed.
+
+The human release owner reviews the platform plan and artifact hashes, verifies JWT, IAM, forwarding and cache behavior, and rolls out the updated removal handler before enabling creation. Rollback disables new routes and client actions together while retaining the Todo-aware child purge and existing records. Test assignment, completion, stale retry and removal with disposable identities after release.

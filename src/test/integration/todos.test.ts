@@ -283,14 +283,39 @@ describe('Todo HTTP contracts and authorization', () => {
       'Enter a title of 1 to 200 characters.',
     );
   });
+  it('loads only eligible assignees for parents and denies invalid modes before data reads', async () => {
+    const d = await fixture();
+    const directory = vi.spyOn(d.repository, 'listFamilyMembers');
+    const todos = vi.spyOn(d.repository.todos, 'listActive').mockRejectedValue(new Error());
+    const read = (sub: string, headers: Record<string, string>) =>
+      listHandler({ ...request(sub), headers }, d);
+    const view = { [TodoApi.viewHeader]: TodoApi.assigneesView };
+    expect((await read('child', view)).statusCode).toBe(403);
+    expect((await read('parent', { ...view, [TodoApi.cursorHeader]: 'page' })).statusCode).toBe(
+      400,
+    );
+    expect((await read('parent', { [TodoApi.viewHeader]: 'unknown' })).statusCode).toBe(400);
+    expect(directory).not.toHaveBeenCalled();
+    const result = await read('parent', view);
+    expect(result.statusCode).toBe(200);
+    expect(JSON.parse(result.body!)).toEqual({
+      members: expect.arrayContaining([
+        expect.objectContaining({ memberId: 'id-3', allowedActions: [Capability.todoAssign] }),
+      ]),
+    });
+    expect(directory).toHaveBeenCalledExactlyOnceWith('id-1');
+    expect(todos).not.toHaveBeenCalled();
+  });
   it('bounds pages and validates the caller and household before accepting continuation', async () => {
     const d = await fixture();
     for (let i = 0; i < 51; i++)
       expect(
         (await createHandler(request('parent', draft, undefined, 'key' + i), d)).statusCode,
       ).toBe(201);
+    const directory = vi.spyOn(d.repository, 'listFamilyMembers');
     const page = JSON.parse((await listHandler(request('parent'), d)).body!);
     expect(page.todos).toHaveLength(50);
+    expect(page.members).toHaveLength(3);
     const next = (sub: string, cursor: string) =>
       listHandler({ ...request(sub), headers: { [TodoApi.cursorHeader]: cursor } }, d);
     const anchor = page.todos[49];
@@ -298,11 +323,20 @@ describe('Todo HTTP contracts and authorization', () => {
       (await completeHandler(request('parent', { version: anchor.version }, anchor.todoId), d))
         .statusCode,
     ).toBe(200);
-    expect(JSON.parse((await next('parent', page.nextCursor)).body!).todos).toHaveLength(1);
+    const continuation = JSON.parse((await next('parent', page.nextCursor)).body!);
+    expect(continuation.todos).toHaveLength(1);
+    expect(continuation.members).toBeUndefined();
+    const target = await d.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    vi.spyOn(d.repository, 'getHouseholdMemberTarget').mockResolvedValue({
+      ...target!,
+      activationState: 'INACTIVE',
+    });
+    expect(JSON.parse((await next('parent', page.nextCursor)).body!)).toEqual({ todos: [] });
     expect((await next('parent', page.nextCursor + '1')).statusCode).toBe(400);
     for (const sub of ['child', 'outsider'])
       expect((await next(sub, page.nextCursor)).statusCode).toBe(400);
     expect((await next('parent', 'garbage')).statusCode).toBe(400);
+    expect(directory).toHaveBeenCalledExactlyOnceWith('id-1');
   });
   it('returns a safe correlated failure if persistence is unavailable', async () => {
     const d = await fixture();

@@ -7,6 +7,10 @@ A parent SHALL be able to create a Todo with a title of 1–200 Unicode code poi
 - **WHEN** a parent submits a valid Todo assigned to a child
 - **THEN** the Todo is persisted as active and appears in that child's active list
 
+#### Scenario: Parent loads assignment choices independently
+- **WHEN** a parent opens or retries the creation form
+- **THEN** eligible assignees load without reading or validating any Todo records
+
 #### Scenario: Title length after trimming
 - **WHEN** a parent supplies an otherwise valid Todo
 - **THEN** the form and API accept a trimmed title of exactly 200 characters, reject blank or longer titles, and preserve the draft for correction
@@ -33,6 +37,10 @@ A child SHALL see only their own active Todos. A parent SHALL be able to view ac
 #### Scenario: Child requests sibling list
 - **WHEN** a child requests another child's active Todos
 - **THEN** the API denies the request without disclosing sibling data
+
+#### Scenario: Active list spans multiple pages
+- **WHEN** a client follows a valid active-list continuation
+- **THEN** the API rechecks access and returns eligible Todo rows without rereading or returning the member profiles
 
 ### Requirement: Completion
 The assignee and any parent SHALL be able to complete an active Todo. Completion SHALL record the actor and timestamp. A completed Todo SHALL leave the child's active list, and reversal SHALL remain unavailable until the lifecycle/history capability provides a reachable completed-Todo surface.

@@ -147,7 +147,7 @@ Each route resolves the current verified subject, credential cutoff and active h
 | Policy key | Eligible caller | Trusted scope and outcome |
 | --- | --- | --- |
 | `todo.list` | Active member | Child query uses the caller's member ID and returns the caller's profile only. Unsupported query parameters fail before reading assignments. |
-| `todo.list.household` | Active parent | Enables the whole active household projection and current eligible members. |
+| `todo.list.household` | Active parent | Enables the whole active household projection and the assignee-only view. Continuations recheck current eligibility for the assignees on the page. |
 | `todo.create` | Active parent | Required before target or receipt reads. Only a matching completed creation receipt and `request.completed.replay` allow a result to be returned again without a write. |
 | `todo.assign` | Active parent | Target resolved within the household must be active. A missing or foreign member yields 404. A pending or inactive target yields 403. |
 | `todo.complete` | Assignee or active parent | Scoped active record, current positive version, conditional transition with active caller and assignee. Other assignments are hidden from children. |

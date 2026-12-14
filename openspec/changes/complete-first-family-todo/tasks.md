@@ -25,3 +25,7 @@
 ## Central authorization integration
 
 - [x] Register each delivered protected operation in the shared capability registry and central policy with explicit principal, trusted context and lifecycle rules; update the authorization matrix, response capabilities/actions and policy plus endpoint-negative tests, including denial before side effects and completed-replay boundaries. Completion: no feature-local role/state authorization or client-supplied grant is introduced.
+
+## PR review follow-up
+
+- [x] 4.1 Load creation assignees without querying Todos and reuse first-page member profiles across continuations. Completion: tests verify independent loading, current continuation eligibility, and denial before read side effects.

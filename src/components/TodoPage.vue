@@ -4,12 +4,12 @@ import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
 import { RefreshCw } from '@lucide/vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
-import type { TodoList } from '../../shared/todoContract';
+import type { TodoList, TodoMember } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
 import { todoCancelDestination } from '../router';
 import type { CurrentMembership } from '../services/householdClient';
 import type { Profile } from '../services/profileClient';
-import { listTodos } from '../services/todoClient';
+import { listTodoAssignees, listTodos } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
 import TodoIdentity from './TodoIdentity.vue';
 import TodoForm from './TodoForm.vue';
@@ -29,6 +29,7 @@ const cancelTo = computed(() => todoCancelDestination(route.meta, session));
 const heading = ref<globalThis.HTMLElement | null>(null);
 const alert = ref<globalThis.HTMLElement | null>(null);
 const list = ref<TodoList | null>(null);
+const assignees = ref<TodoMember[] | null>(null);
 const error = ref('');
 const loading = ref(false);
 const writing = ref(false);
@@ -47,6 +48,7 @@ let current = true;
 
 async function unavailable(message: string) {
   list.value = null;
+  assignees.value = null;
   writing.value = false;
   error.value = message;
   await nextTick();
@@ -59,11 +61,14 @@ async function load() {
   error.value = '';
   loading.value = true;
   const request = session.requestContext();
-  const result = await listTodos(request);
+  const { mode, result } = props.creating
+    ? { mode: 'assignees' as const, result: await listTodoAssignees(request) }
+    : { mode: 'todos' as const, result: await listTodos(request) };
   if (!current || !request.isCurrent()) return;
   loading.value = false;
   if (result.kind === 'success') {
-    list.value = result.data;
+    if (mode === 'assignees') assignees.value = result.data.members;
+    else list.value = result.data;
     // Retry disappears during loading. Preserve any new keyboard destination.
     if (retryingAssignment && globalThis.document.activeElement === globalThis.document.body)
       heading.value?.focus();
@@ -114,21 +119,21 @@ onBeforeUnmount(() => {
         {{ messages.session.retry }}
       </button>
     </div>
-    <div v-if="!list" class="min-h-40">
+    <div v-if="!list && !assignees" class="min-h-40">
       <p v-if="loading" role="status">{{ creating ? copy.loadingMembers : copy.loading }}</p>
       <RouterLink v-if="creating" :to="cancelTo" replace class="link inline-flex items-center">{{
         messages.familyManagement.cancel
       }}</RouterLink>
     </div>
     <TodoForm
-      v-else-if="creating"
-      :members="list.members"
+      v-else-if="creating && assignees"
+      :members="assignees"
       :cancel-to="cancelTo"
       @created="emit('created')"
       @unavailable="unavailable"
     />
     <ActiveTodos
-      v-else
+      v-else-if="list"
       :list="list"
       :family="family"
       :timezone="membership.household.timezone"

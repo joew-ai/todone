@@ -206,6 +206,13 @@ export const listHandler = todoHandler(
     const { principal, repository, requestId } = context;
     const household = decide(principal, Capability.todoListHousehold).allowed;
     const scope = household ? undefined : principal.memberId;
+    const cursor = header(event, TodoApi.cursorHeader);
+    const view = header(event, TodoApi.viewHeader);
+    if (view !== undefined) {
+      if (view !== TodoApi.assigneesView || cursor !== undefined) return invalid(requestId);
+      if (!household) return capabilityFailureResponse(principal, requestId);
+      return json(HttpStatus.ok, { members: await listMembers(context, true) });
+    }
     // A cursor only selects the starting sort key. Every page rebuilds the authorized key range.
     const cursorFor = (sk: string) => {
       const digest = digestInput(
@@ -217,7 +224,6 @@ export const listHandler = todoHandler(
       );
       return Buffer.from(sk).toString('base64url') + '.' + digest;
     };
-    const cursor = header(event, TodoApi.cursorHeader);
     let after: string | undefined;
     if (cursor !== undefined) {
       after = Buffer.from(cursor.split('.')[0] ?? '', 'base64url').toString();
@@ -230,11 +236,36 @@ export const listHandler = todoHandler(
         return invalid(requestId);
     }
     const [members, records] = await Promise.all([
-      listMembers(context, household),
+      after === undefined ? listMembers(context, household) : undefined,
       repository.todos.listActive(principal.householdId, scope, { after, limit: PAGE_SIZE + 1 }),
     ]);
-    const memberIds = new Set(members.map((member) => member.memberId));
     const page = records.slice(0, PAGE_SIZE);
+    const memberIds = new Set(members?.map((member) => member.memberId));
+    if (members === undefined) {
+      if (scope !== undefined) {
+        memberIds.add(scope);
+      } else {
+        // A child may have been deactivated since the first page, before the Todo purge finishes.
+        const assignees = new Set(page.map((record) => record.assigneeMemberId));
+        await Promise.all(
+          [...assignees].map(async (memberId) => {
+            const target = await repository.getHouseholdMemberTarget(
+              principal.householdId,
+              memberId,
+            );
+            if (
+              target &&
+              decide(
+                principal,
+                Capability.todoAssign,
+                assigneeContext(principal.householdId, target),
+              ).allowed
+            )
+              memberIds.add(memberId);
+          }),
+        );
+      }
+    }
     const todos = page
       .filter((record) => memberIds.has(record.assigneeMemberId))
       .map((record) => activeView(principal, record));

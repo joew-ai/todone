@@ -8,6 +8,8 @@ export const TodoApi = {
   completionRoute: `${collection}/{todoId}/completions`,
   complete: (todoId: string) => `${collection}/${encodeURIComponent(todoId)}/completions`,
   cursorHeader: 'x-todo-cursor',
+  viewHeader: 'x-todo-view',
+  assigneesView: 'assignees',
 } as const;
 
 export const TodoStatus = { active: 'ACTIVE', complete: 'COMPLETE' } as const;
@@ -50,11 +52,15 @@ export interface TodoMember {
   color?: ProfileColorId;
   allowedActions: CapabilityKey[];
 }
-export interface TodoList {
-  todos: ActiveTodo[];
+export interface TodoAssignees {
   members: TodoMember[];
 }
-export interface TodoPage extends TodoList {
+export interface TodoList extends TodoAssignees {
+  todos: ActiveTodo[];
+}
+export interface TodoPage {
+  todos: ActiveTodo[];
+  members?: TodoMember[];
   nextCursor?: string;
 }
 export interface CompletedTodo {

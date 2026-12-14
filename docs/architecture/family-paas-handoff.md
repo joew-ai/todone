@@ -188,6 +188,6 @@ The build-only command packages `todos.zip` with three named exports. Configure 
 | POST /api/v1/todos | `index.createHandler` |
 | POST /api/v1/todos/{todoId}/completions | `index.completeHandler` |
 
-Pass the existing table configuration, verified authorizer claims, `todoId` path parameter, `Idempotency-Key` and `x-todo-cursor` headers. Disable protected response caching. Scope reads to GetItem and Query on the Todone table. Permit only the needed transaction item operations and condition checks for writes and the updated child purge. No Todo handler needs Cognito administration. No new index or table migration is needed.
+Pass the existing table configuration, verified authorizer claims, `todoId` path parameter, and the `Idempotency-Key`, `x-todo-cursor` and `x-todo-view` headers. Allow those headers in the Todo routes' CORS configuration. Disable protected response caching. Scope reads to GetItem and Query on the Todone table. Permit only the needed transaction item operations and condition checks for writes and the updated child purge. No Todo handler needs Cognito administration. No new index or table migration is needed.
 
 The human release owner reviews the platform plan and artifact hashes, verifies JWT, IAM, forwarding and cache behavior, and rolls out the updated removal handler before enabling creation. Rollback disables new routes and client actions together while retaining the Todo-aware child purge and existing records. Test assignment, completion, stale retry and removal with disposable identities after release.

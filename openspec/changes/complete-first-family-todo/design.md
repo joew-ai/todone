@@ -29,6 +29,7 @@ sequenceDiagram
 - Todo fields include immutable ID, household ID, title, optional date-only due value, scalar assignee member ID, status, creation metadata, completion metadata, and version.
 - Model `ACTIVE` and `COMPLETE`; derive overdue after household-local end-of-day from Household timezone and due date rather than storing a terminal state.
 - Resolve current member display name and color from the profile when rendering. When active names collide, show the existing directory username alongside the name for parents, including in accessible labels. Do not write assignee identity snapshots onto Todo records.
+- The initial active-list response includes member profiles. Continuations reuse that response's profiles in the client, and the server checks each represented assignee's current eligibility before returning rows. The create route uses a parent-only assignee view of the existing list operation that reads no Todo records.
 - Use the canonical data-model/access-pattern document for assignee and household active-list queries and authorize membership before access.
 - Conditional writes on status and version make completion idempotent and return the current state for double taps or stale clients.
 - Use server timestamps for completion actor/time. Reversal uses the same underlying transition as parent reopen, but is deferred until the next change supplies completed/history visibility.

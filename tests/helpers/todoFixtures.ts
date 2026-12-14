@@ -51,6 +51,11 @@ export async function openTodos(
     expect(caller).toBe(account);
     if (request.method() === 'GET') {
       expect(new URL(request.url()).pathname).toBe(TodoApi.list);
+      if (request.headers()[TodoApi.viewHeader] === TodoApi.assigneesView) {
+        expect(account).toBe('parentone');
+        await route.fulfill({ headers: { 'cache-control': 'no-store' }, json: { members } });
+        return;
+      }
       expect(todos.every((todo) => members.some((m) => m.memberId === todo.assigneeMemberId))).toBe(
         true,
       );

@@ -9,7 +9,9 @@ import {
   type ActiveTodo,
   type CompletedTodo,
   type CreateTodoInput,
+  type TodoAssignees,
   type TodoList,
+  type TodoMember,
   type TodoPage,
 } from '../../shared/todoContract';
 import {
@@ -43,12 +45,38 @@ function failure(status?: number, body?: ApiFailure | null): Failure {
   };
 }
 
+function normalizeMembers(members: TodoMember[]): TodoMember[] {
+  return members.map((member) => ({
+    ...member,
+    allowedActions: serializeCapabilities(member.allowedActions ?? []),
+  }));
+}
+
+export async function listTodoAssignees(
+  session: CredentialSource,
+  send: typeof fetch = fetch,
+): Promise<TodoResult<TodoAssignees>> {
+  try {
+    const { response, body } = await fetchAuthenticatedJson<TodoAssignees & ApiFailure>(
+      TodoApi.list,
+      session,
+      { method: HttpMethod.get, headers: { [TodoApi.viewHeader]: TodoApi.assigneesView } },
+      send,
+    );
+    if (!response.ok || !Array.isArray(body?.members)) return failure(response.status, body);
+    return { kind: 'success', data: { members: normalizeMembers(body.members) } };
+  } catch {
+    return failure();
+  }
+}
+
 export async function listTodos(
   session: CredentialSource,
   send: typeof fetch = fetch,
 ): Promise<TodoResult<TodoList>> {
   const todos: ActiveTodo[] = [];
   const seen = new Set<string>();
+  let members: TodoMember[] | undefined;
   let cursor: string | undefined;
   try {
     do {
@@ -61,8 +89,11 @@ export async function listTodos(
         },
         send,
       );
-      if (!response.ok || !Array.isArray(body?.todos) || !Array.isArray(body.members))
-        return failure(response.status, body);
+      if (!response.ok || !Array.isArray(body?.todos)) return failure(response.status, body);
+      if (members === undefined) {
+        if (!Array.isArray(body.members)) return failure();
+        members = normalizeMembers(body.members);
+      }
       for (const todo of body.todos) {
         if (
           todo.status !== TodoStatus.active ||
@@ -77,14 +108,8 @@ export async function listTodos(
         todos.push({ ...todo, allowedActions: serializeCapabilities(todo.allowedActions ?? []) });
       }
       cursor = body.nextCursor;
-      if (cursor === undefined) {
-        const members = body.members.map((member) => ({
-          ...member,
-          allowedActions: serializeCapabilities(member.allowedActions ?? []),
-        }));
-        return { kind: 'success', data: { todos, members } };
-      }
-      if (!cursor || seen.has(cursor)) return failure();
+      if (cursor === undefined) return { kind: 'success', data: { todos, members } };
+      if (typeof cursor !== 'string' || !cursor || seen.has(cursor)) return failure();
       seen.add(cursor);
     } while (cursor);
   } catch {

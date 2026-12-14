@@ -8,12 +8,13 @@ import { applyMembershipContext } from '../../presentation/appContext';
 import { completionEffect } from '../../presentation/todoEffects';
 import { createSessionController } from '../../session/sessionController';
 import { sessionControllerKey } from '../../session/injection';
-import { completeTodo, createTodo, listTodos } from '../../services/todoClient';
+import { completeTodo, createTodo, listTodoAssignees, listTodos } from '../../services/todoClient';
 import { Capability } from '../../../shared/authorizationCapabilities';
 import { TodoStatus, type TodoList } from '../../../shared/todoContract';
 import { parentCapabilities, childCapabilities } from '../../../tests/helpers/capabilityFixtures';
 
 vi.mock('../../services/todoClient', () => ({
+  listTodoAssignees: vi.fn(),
   listTodos: vi.fn(),
   createTodo: vi.fn(),
   completeTodo: vi.fn(),
@@ -83,6 +84,10 @@ async function fixture(path = '/todos', parent = false, list = data()) {
   await router.push(path);
   applyMembershipContext(membership);
   vi.mocked(listTodos).mockResolvedValue({ kind: 'success', data: list });
+  vi.mocked(listTodoAssignees).mockResolvedValue({
+    kind: 'success',
+    data: { members: list.members },
+  });
   const wrapper = mount(App, {
     attachTo: document.body,
     global: { plugins: [router], provide: { [sessionControllerKey as symbol]: session } },
@@ -99,8 +104,8 @@ describe('Todo assignment', () => {
   it.each([false, true])(
     'restores heading focus after assignee retry unless the user moved focus (moved=%s)',
     async (moved) => {
-      let resolve!: (result: Awaited<ReturnType<typeof listTodos>>) => void;
-      vi.mocked(listTodos)
+      let resolve!: (result: Awaited<ReturnType<typeof listTodoAssignees>>) => void;
+      vi.mocked(listTodoAssignees)
         .mockResolvedValueOnce(failure)
         .mockImplementationOnce(
           () =>
@@ -120,6 +125,8 @@ describe('Todo assignment', () => {
       resolve({ kind: 'success', data: data() });
       await flushPromises();
       expect(wrapper.find('form').exists()).toBe(true);
+      expect(listTodoAssignees).toHaveBeenCalledTimes(2);
+      expect(listTodos).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(moved ? link.element : wrapper.get('h2').element);
     },
   );

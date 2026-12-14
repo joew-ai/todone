@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createTodo, listTodos, completeTodo } from '../../services/todoClient';
+import { createTodo, listTodoAssignees, listTodos, completeTodo } from '../../services/todoClient';
 import { TodoApi } from '../../../shared/todoContract';
 import { Capability } from '../../../shared/authorizationCapabilities';
 
@@ -34,7 +34,7 @@ it('renews safe reads, follows a continuation only in headers, and strips unknow
         nextCursor: 'next',
       }),
     )
-    .mockResolvedValueOnce(response({ todos: [{ ...todo, todoId: 'b' }], members }));
+    .mockResolvedValueOnce(response({ todos: [{ ...todo, todoId: 'b' }] }));
   await expect(listTodos(scope, send)).resolves.toEqual({
     kind: 'success',
     data: { todos: [todo, { ...todo, todoId: 'b' }], members },
@@ -46,6 +46,19 @@ it('renews safe reads, follows a continuation only in headers, and strips unknow
     signal: scope.signal,
     headers: { [TodoApi.cursorHeader]: 'next' },
   });
+});
+it('loads assignment choices in a single members-only request', async () => {
+  const send = vi.fn().mockResolvedValue(response({ members, nextCursor: 'unused' }));
+  await expect(listTodoAssignees(session(), send)).resolves.toEqual({
+    kind: 'success',
+    data: { members },
+  });
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    TodoApi.list,
+    expect.objectContaining({
+      headers: expect.objectContaining({ [TodoApi.viewHeader]: TodoApi.assigneesView }),
+    }),
+  );
 });
 it('rejects missing or malformed response data without inventing an empty list or a success', async () => {
   const send = vi

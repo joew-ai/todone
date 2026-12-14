@@ -33,8 +33,13 @@ async function confirm() {
     const result = await removeChild(request, props.member.memberId, key);
     if (!request.isCurrent?.()) return;
     if (result.kind === 'error') {
-      status.value = result.message;
       blocked.value = !result.recoverable;
+      if (blocked.value) {
+        status.value = copy.uncertain;
+        if (result.requestId) status.value += ' (' + result.requestId + ')';
+        return;
+      }
+      status.value = result.message;
       if (result.conflict) {
         close();
         emit('changed');
@@ -72,7 +77,7 @@ async function confirm() {
       <form class="space-y-5" @submit.prevent="confirm">
         <h2 class="text-xl font-semibold">{{ member.displayName ?? member.username }}</h2>
         <p>{{ copy.removeHelp }}</p>
-        <p v-if="status" role="alert" class="error">{{ status }}</p>
+        <p v-if="status" role="alert" class="error break-words">{{ status }}</p>
         <div class="form-actions">
           <button type="button" class="secondary" :disabled="busy" autofocus @click="close">
             {{ messages.familyManagement.cancel }}</button

@@ -36,3 +36,7 @@ it.each([
   expect(isOverdue(dueDate, zone, midnight)).toBe(true);
   expect(isOverdue(undefined, zone, midnight)).toBe(false);
 });
+
+it('keeps the date visible without an overdue claim for an unsupported household timezone', () => {
+  expect(isOverdue('2020-01-01', 'Invalid/Zone', new Date('2026-01-01T00:00:00Z'))).toBe(false);
+});

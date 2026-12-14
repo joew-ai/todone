@@ -507,8 +507,11 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
   private readonly replays = new Map<string, { hash: string; membership: CurrentMembership }>();
   private readonly profiles = new Map<string, Profile>();
   private readonly childReplays = new Map<string, { hash: string; memberId: string }>();
-  constructor(private readonly id = randomUUID) {
-    this.todos = new TodoRepository(this.recordStore, this.id);
+  constructor(
+    private readonly id = randomUUID,
+    now = () => new Date(),
+  ) {
+    this.todos = new TodoRepository(this.recordStore, this.id, now);
   }
 
   async resolveMembership(sub: string, tokenIssuedAt?: number): Promise<MembershipResolution> {

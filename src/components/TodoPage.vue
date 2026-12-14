@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { app } from '../../app.config';
 import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue';
-import { useRoute, type RouteLocationRaw } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { RefreshCw } from '@lucide/vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
 import type { TodoList } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
-import { AppRouteName } from '../router/routes';
+import { todoCancelDestination } from '../router';
 import type { CurrentMembership } from '../services/householdClient';
 import type { Profile } from '../services/profileClient';
 import { listTodos } from '../services/todoClient';
@@ -25,9 +25,7 @@ const emit = defineEmits<{ created: []; signOut: [] }>();
 const copy = messages.todos;
 const session = useSessionController();
 const route = useRoute();
-const cancelTo = (route.meta.cancelTo as RouteLocationRaw | undefined) ?? {
-  name: AppRouteName.childHome,
-};
+const cancelTo = computed(() => todoCancelDestination(route.meta, session));
 const heading = ref<globalThis.HTMLElement | null>(null);
 const alert = ref<globalThis.HTMLElement | null>(null);
 const list = ref<TodoList | null>(null);

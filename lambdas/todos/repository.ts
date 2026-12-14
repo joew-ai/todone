@@ -66,7 +66,7 @@ function todoKey(householdId: string, todoId: string) {
   requireInvariant(isTodoIdentifier(todoId));
   return recordKey(householdId, `TODO#${todoId}`);
 }
-function activePrefix(memberId?: string) {
+export function activePrefix(memberId?: string) {
   const prefix = 'ACTIVE#TODO#';
   if (memberId === undefined) return prefix;
   requireInvariant(isTodoIdentifier(memberId));
@@ -328,13 +328,43 @@ export class TodoRepository {
   }
 }
 
+function removalWrites(
+  context: ChildRemovalContext,
+  todo: TodoRecord,
+  receiptId: string,
+): ConditionalRecordWrite[] {
+  const { householdId, target, owner } = context;
+  const { memberId, sub } = target;
+  const { todoId, status, version } = todo;
+  const writes: ConditionalRecordWrite[] = [
+    {
+      key: membershipLookupKey(sub),
+      expected: {
+        householdId,
+        memberId,
+        activationState: MembershipActivationState.inactive,
+        removalOwner: owner,
+      },
+    },
+    {
+      key: todoKey(householdId, todoId),
+      expected: { assigneeMemberId: memberId, version, status },
+      delete: true,
+    },
+    { key: assignmentKey(todo), expected: { todoId, receiptId }, delete: true },
+    { key: receiptKey(householdId, receiptId), expected: { todoId }, delete: true },
+  ];
+  if (todo.status === TodoStatus.active) writes.push(deleteActive(todo));
+  return writes;
+}
+
 /** Removal freezes assignments first. Each atomic deletion also drops its own purge index entry. */
 export async function removeAssignedTodos(
   store: ConditionalRecordStore,
   context: ChildRemovalContext,
 ): Promise<void> {
-  const { householdId, target, owner } = context;
-  const { memberId, sub } = target;
+  const { householdId, target } = context;
+  const { memberId } = target;
   requireInvariant(store.query);
   const pk = householdKey(householdId).pk;
   const assignments = await store.query(pk, assignmentPrefix(memberId));
@@ -346,25 +376,23 @@ export async function removeAssignedTodos(
     requireInvariant(
       todo && todo.assigneeMemberId === memberId && row.sk === assignmentKey(todo).sk,
     );
-    const writes: ConditionalRecordWrite[] = [
-      {
-        key: membershipLookupKey(sub),
-        expected: {
-          householdId,
-          memberId,
-          activationState: MembershipActivationState.inactive,
-          removalOwner: owner,
-        },
-      },
-      {
-        key: todoKey(householdId, todoId),
-        expected: { assigneeMemberId: memberId, version: todo.version, status: todo.status },
-        delete: true,
-      },
-      { key: assignmentKey(todo), expected: { todoId, receiptId }, delete: true },
-      { key: receiptKey(householdId, receiptId), expected: { todoId }, delete: true },
-    ];
-    if (todo.status === TodoStatus.active) writes.push(deleteActive(todo));
-    if (!(await store.transact(writes))) throw new PendingParentFailure('conflict');
+    if (await writeTodo(store, removalWrites(context, todo, receiptId))) continue;
+
+    // A winning completion has already deleted the active projection. Rebuild once
+    // only for that transition, with the original owner, assignment and receipt guards.
+    if (todo.status !== TodoStatus.active) throw new PendingParentFailure('conflict');
+    const current = await todos.get(householdId, todoId);
+    if (
+      current?.status !== TodoStatus.complete ||
+      current.version !== todo.version + 1 ||
+      current.assigneeMemberId !== memberId ||
+      current.createdAt !== todo.createdAt ||
+      current.createdBy !== todo.createdBy ||
+      current.title !== todo.title ||
+      current.dueDate !== todo.dueDate
+    )
+      throw new PendingParentFailure('conflict');
+    if (!(await writeTodo(store, removalWrites(context, current, receiptId))))
+      throw new PendingParentFailure('conflict');
   }
 }

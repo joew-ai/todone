@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { APIGatewayProxyEventV2 } from 'aws-lambda';
 import { InMemoryHouseholdRepository } from '../../../lambdas/households/repository';
 import { createHandler, listHandler, completeHandler } from '../../../lambdas/todos/handlers';
+import { digestInput } from '../../../lambdas/households/pendingParents';
 import { Capability } from '../../../shared/authorizationCapabilities';
 import { TodoApi } from '../../../shared/todoContract';
 import { MembershipRecordRepository } from '../helpers/membershipRecordRepository';
@@ -259,6 +260,28 @@ describe('Todo HTTP contracts and authorization', () => {
     ).toBe(409);
     expect((await createHandler(request('outsider', draft), d)).statusCode).toBe(404);
     expect(write).not.toHaveBeenCalled();
+  });
+  it('rejects a recomputed sibling cursor before reading any list or profile', async () => {
+    const d = await fixture();
+    const query = vi.spyOn(d.repository.todos, 'listActive');
+    const profile = vi.spyOn(d.repository, 'getProfile');
+    const sk = 'ACTIVE#TODO#id-4#2026-11-01T00:00:00.000Z#sibling-todo';
+    const digest = digestInput(TodoApi.list, 'child', 'id-1', 'id-3', sk);
+    const cursor = Buffer.from(sk).toString('base64url') + '.' + digest;
+    const result = await listHandler(
+      { ...request('child'), headers: { [TodoApi.cursorHeader]: cursor } },
+      d,
+    );
+    expect(result.statusCode).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+    expect(profile).not.toHaveBeenCalled();
+  });
+  it('uses the configured title limit in API validation', async () => {
+    const d = await fixture();
+    const result = await createHandler(request('parent', { ...draft, title: ' '.repeat(5) }), d);
+    expect(JSON.parse(result.body!).error.fieldErrors[0].message).toBe(
+      'Enter a title of 1 to 200 characters.',
+    );
   });
   it('bounds pages and validates the caller and household before accepting continuation', async () => {
     const d = await fixture();

@@ -1,3 +1,4 @@
+import { messages } from '../../i18n/messages';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory } from 'vue-router';
@@ -9,7 +10,7 @@ import { createSessionController } from '../../session/sessionController';
 import { sessionControllerKey } from '../../session/injection';
 import { completeTodo, createTodo, listTodos } from '../../services/todoClient';
 import { Capability } from '../../../shared/authorizationCapabilities';
-import { TodoMessage, TodoStatus, type TodoList } from '../../../shared/todoContract';
+import { TodoStatus, type TodoList } from '../../../shared/todoContract';
 import { parentCapabilities, childCapabilities } from '../../../tests/helpers/capabilityFixtures';
 
 vi.mock('../../services/todoClient', () => ({
@@ -159,8 +160,8 @@ describe('Todo assignment', () => {
     await form.trigger('submit');
     await flushPromises();
     expect(createTodo).not.toHaveBeenCalled();
-    expect(form.text()).toContain(TodoMessage.title);
-    expect(form.text()).toContain(TodoMessage.assignee);
+    expect(form.text()).toContain(messages.todoApi.title);
+    expect(form.text()).toContain(messages.todoApi.assignee);
     expect(document.activeElement).toBe(form.get('[role="alert"]').element);
     const accepted = '🌳'.repeat(200);
     await title.setValue('  ' + accepted + '  ');

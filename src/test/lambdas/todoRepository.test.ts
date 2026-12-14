@@ -30,9 +30,9 @@ const input: TodoCreateRequest = {
 const assignee = { callerSub: 'child-sub', callerMemberId: 'id-3' };
 const instant = '2026-11-01T01:30:00.000Z';
 
-async function fixture() {
+async function fixture(now = () => new Date(instant)) {
   let n = 0;
-  const repository = new InMemoryHouseholdRepository(() => `id-${++n}`);
+  const repository = new InMemoryHouseholdRepository(() => `id-${++n}`, now);
   await repository.bootstrap({
     sub: input.callerSub,
     username: 'parent',
@@ -53,6 +53,19 @@ async function fixture() {
 }
 
 describe('Todo persistence', () => {
+  it('uses the injected clock for creation, projection order and completion', async () => {
+    let now = instant;
+    const { todos } = await fixture(() => new Date(now));
+    const created = await todos.create(input);
+    if (created.kind !== 'created') throw new Error('fixture');
+    expect(created.todo.createdAt).toBe(instant);
+    expect(activeKey(created.todo).sk).toContain(`#${instant}#`);
+    now = '2026-11-01T02:30:00.000Z';
+    expect(await todos.complete({ todo: created.todo, ...assignee })).toMatchObject({
+      createdAt: instant,
+      completedAt: now,
+    });
+  });
   it('orders by raw projection key and resumes after a completed cursor row without repeating work', async () => {
     const { todos } = await fixture();
     await todos.create(input);
@@ -237,7 +250,7 @@ describe('Todo DynamoDB adapter', () => {
       GetItemCommand,
     ]);
   });
-  it('conditions cascade deletion of every stored key on the inactive child and current removal owner', async () => {
+  async function purgeFixture() {
     const { send, todos } = dynamoFixture();
     await todos.create(input);
     const puts = transaction(send).flatMap((w) => w.Put?.Item ?? []);
@@ -249,18 +262,32 @@ describe('Todo DynamoDB adapter', () => {
       .mockResolvedValueOnce({ Item: todo });
     const store = new DynamoConditionalRecordStore('table', { send } as unknown as DynamoDBClient);
     const step = childRemovalSteps.find((s) => s.kind === 'todos')!;
-    await step.remove(store, {
-      householdId: 'id-1',
-      owner: 'owner',
-      parentSubs: [input.callerSub],
-      target: {
-        memberId: 'id-3',
-        sub: 'child-sub',
-        username: 'child',
-        role: 'child',
-        activationState: 'ACTIVE',
-      },
+    const remove = () =>
+      step.remove(store, {
+        householdId: 'id-1',
+        owner: 'owner',
+        parentSubs: [input.callerSub],
+        target: {
+          memberId: 'id-3',
+          sub: 'child-sub',
+          username: 'child',
+          role: 'child',
+          activationState: 'ACTIVE',
+        },
+      });
+    return { send, remove, puts, todo };
+  }
+
+  function canceled(code: string) {
+    return new TransactionCanceledException({
+      $metadata: {},
+      message: 'condition',
+      CancellationReasons: [{ Code: code }],
     });
+  }
+  it('conditions cascade deletion of every stored key on the inactive child and current removal owner', async () => {
+    const { send, remove, puts } = await purgeFixture();
+    await remove();
     const [query, read] = send.mock.calls.map(([call]) => call);
     expect(query).toBeInstanceOf(QueryCommand);
     expect(query.input.ExpressionAttributeValues[':prefix']).toEqual({
@@ -278,6 +305,81 @@ describe('Todo DynamoDB adapter', () => {
       puts.map((row) => row.sk?.S).sort(),
     );
   });
+  it('retries explicit purge contention using unchanged ownership and deletion conditions', async () => {
+    const { send, remove } = await purgeFixture();
+    send.mockRejectedValueOnce(canceled('TransactionConflict'));
+    await remove();
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(send.mock.calls[2]![0].input).toEqual(send.mock.calls[3]![0].input);
+  });
+  it('bounds repeated purge contention and fails closed without a winning transition', async () => {
+    const { send, remove, todo } = await purgeFixture();
+    const contention = canceled('TransactionConflict');
+    send
+      .mockRejectedValueOnce(contention)
+      .mockRejectedValueOnce(contention)
+      .mockRejectedValueOnce(contention)
+      .mockResolvedValueOnce({ Item: todo });
+    await expect(remove()).rejects.toThrow();
+    expect(
+      send.mock.calls.filter(([cmd]) => cmd instanceof TransactWriteItemsCommand),
+    ).toHaveLength(3);
+  });
+  it('does not retry an unknown purge outcome', async () => {
+    const { send, remove } = await purgeFixture();
+    const error = new Error('unknown outcome');
+    send.mockRejectedValueOnce(error);
+    await expect(remove()).rejects.toBe(error);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it('rebuilds a purge for the same assignment after a confirmed completion won the race', async () => {
+    const { send, remove, todo } = await purgeFixture();
+    const completed = {
+      ...todo,
+      version: { N: '2' },
+      status: { S: 'COMPLETE' },
+      completedAt: { S: instant },
+      completedBy: { S: assignee.callerSub },
+    };
+    send
+      .mockRejectedValueOnce(canceled('ConditionalCheckFailed'))
+      .mockResolvedValueOnce({ Item: completed });
+    await remove();
+    expect(send).toHaveBeenCalledTimes(5);
+    expect(send.mock.calls[3]![0]).toBeInstanceOf(GetItemCommand);
+    expect(send.mock.calls[3]![0].input.ConsistentRead).toBe(true);
+    const first = send.mock.calls[2]![0].input.TransactItems;
+    const retry = transaction(send);
+    expect(retry[0]!.ConditionCheck).toEqual(first[0].ConditionCheck);
+    expect(retry).toHaveLength(4);
+    const deletion = retry.find((item) => item.Delete?.Key?.sk?.S === 'TODO#todo-1')!.Delete!;
+    expect(Object.values(deletion.ExpressionAttributeValues!)).toEqual(
+      expect.arrayContaining([{ S: 'id-3' }, { N: '2' }, { S: 'COMPLETE' }]),
+    );
+    expect(retry.some((item) => item.Delete?.Key?.sk?.S?.startsWith('ACTIVE#'))).toBe(false);
+  });
+  it.each(['unchanged', 'missing', 'reassigned'] as const)(
+    'rejects %s work after a failed conditional purge',
+    async (state) => {
+      const { send, remove, todo } = await purgeFixture();
+      const reassigned = {
+        ...todo,
+        version: { N: '2' },
+        status: { S: 'COMPLETE' },
+        completedAt: { S: instant },
+        completedBy: { S: input.callerSub },
+        assigneeMemberId: { S: 'id-2' },
+      };
+      const current = { unchanged: todo, missing: undefined, reassigned }[state];
+      send
+        .mockRejectedValueOnce(canceled('ConditionalCheckFailed'))
+        .mockResolvedValueOnce({ Item: current });
+      await expect(remove()).rejects.toThrow();
+      expect(
+        send.mock.calls.filter(([cmd]) => cmd instanceof TransactWriteItemsCommand),
+      ).toHaveLength(1);
+    },
+  );
   it('commits a unique receipt, canonical item and both projections under active membership checks', async () => {
     const { send, todos } = dynamoFixture();
     await todos.create(input);

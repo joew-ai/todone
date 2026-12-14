@@ -6,7 +6,6 @@ import {
   isValidTodoTitle,
   isValidDueDate,
   MAX_TODO_TITLE_LENGTH,
-  TodoMessage,
   type CreateTodoInput,
   type TodoMember,
 } from '../../shared/todoContract';
@@ -68,11 +67,11 @@ async function save() {
   fields.value = {};
   error.value = '';
   const draft = input.value;
-  if (!isValidTodoTitle(draft.title)) fields.value.title = TodoMessage.title;
+  if (!isValidTodoTitle(draft.title)) fields.value.title = messages.todoApi.title;
   if (!assignable.value.some((m) => m.memberId === draft.assigneeMemberId))
-    fields.value.assigneeMemberId = TodoMessage.assignee;
+    fields.value.assigneeMemberId = messages.todoApi.assignee;
   if (dateInput.value?.validity.badInput || (draft.dueDate && !isValidDueDate(draft.dueDate)))
-    fields.value.dueDate = TodoMessage.dueDate;
+    fields.value.dueDate = messages.todoApi.dueDate;
   if (Object.keys(fields.value).length) return showError(copy.validation);
 
   if (!previous || !unchanged(draft))

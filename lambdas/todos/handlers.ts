@@ -1,3 +1,4 @@
+import { messages } from '../shared/messages';
 import type {
   APIGatewayProxyEventV2 as Event,
   APIGatewayProxyStructuredResultV2 as Response,
@@ -7,7 +8,6 @@ import { IDEMPOTENCY_HEADER } from '../../shared/familyAccountContract';
 import {
   TodoApi,
   TodoStatus,
-  TodoMessage,
   TodoError,
   isTodoIdentifier,
   isValidDueDate,
@@ -52,6 +52,7 @@ import {
 } from '../shared/responses';
 import {
   activeKey,
+  activePrefix,
   type TodoRecord,
   type ActiveTodoRecord,
   type CompletedTodoRecord,
@@ -70,7 +71,7 @@ function invalid(requestId: string) {
   return errorResponse(
     HttpStatus.badRequest,
     HouseholdErrorCode.invalidRequest,
-    TodoMessage.invalidRequest,
+    messages.todoApi.invalidRequest,
     requestId,
   );
 }
@@ -78,12 +79,17 @@ function unavailable(requestId: string) {
   return errorResponse(
     HttpStatus.notFound,
     HouseholdErrorCode.targetNotFound,
-    TodoMessage.unavailable,
+    messages.todoApi.unavailable,
     requestId,
   );
 }
 function conflict(requestId: string) {
-  return errorResponse(HttpStatus.conflict, TodoError.conflict, TodoMessage.conflict, requestId);
+  return errorResponse(
+    HttpStatus.conflict,
+    TodoError.conflict,
+    messages.todoApi.conflict,
+    requestId,
+  );
 }
 
 /** API Gateway verifies the caller. Only resolved active membership can select a partition. */
@@ -108,7 +114,7 @@ function todoHandler(
         return errorResponse(
           HttpStatus.internalServerError,
           HouseholdErrorCode.internalError,
-          TodoMessage.failure,
+          messages.todoApi.failure,
           requestId,
         );
       }
@@ -215,7 +221,13 @@ export const listHandler = todoHandler(
     let after: string | undefined;
     if (cursor !== undefined) {
       after = Buffer.from(cursor.split('.')[0] ?? '', 'base64url').toString();
-      if (!after || cursorFor(after) !== cursor) return invalid(requestId);
+      // The digest binds context for accidental reuse. It is not an authorization check.
+      if (
+        !after.startsWith(activePrefix(scope)) ||
+        Buffer.byteLength(after) > 1024 ||
+        cursorFor(after) !== cursor
+      )
+        return invalid(requestId);
     }
     const [members, records] = await Promise.all([
       listMembers(context, household),
@@ -261,15 +273,15 @@ function validateCreation(
   const { title, assigneeMemberId, dueDate } = parsed.body;
   const errors: ApiFieldError[] = [];
   if (!isValidTodoTitle(title))
-    errors.push({ field: 'title', code: TodoError.title, message: TodoMessage.title });
+    errors.push({ field: 'title', code: TodoError.title, message: messages.todoApi.title });
   if (!isTodoIdentifier(assigneeMemberId))
     errors.push({
       field: 'assigneeMemberId',
       code: TodoError.assignee,
-      message: TodoMessage.assignee,
+      message: messages.todoApi.assignee,
     });
   if (dueDate !== undefined && !isValidDueDate(dueDate))
-    errors.push({ field: 'dueDate', code: TodoError.dueDate, message: TodoMessage.dueDate });
+    errors.push({ field: 'dueDate', code: TodoError.dueDate, message: messages.todoApi.dueDate });
   if (errors.length) return { error: validationFailedResponse(requestId, errors) };
   return {
     input: {
@@ -288,7 +300,7 @@ export const createHandler = todoHandler(
       return errorResponse(
         HttpStatus.badRequest,
         HouseholdErrorCode.invalidIdempotencyKey,
-        TodoMessage.invalidKey,
+        messages.todoApi.invalidKey,
         requestId,
       );
     const validated = validateCreation(event, requestId);
@@ -312,7 +324,7 @@ export const createHandler = todoHandler(
       return errorResponse(
         HttpStatus.conflict,
         HouseholdErrorCode.idempotencyConflict,
-        TodoMessage.keyConflict,
+        messages.todoApi.keyConflict,
         requestId,
       );
     if (result.kind === 'conflict') return conflict(requestId);
@@ -350,7 +362,7 @@ export const completeHandler = todoHandler(
     const { version } = parsed.body;
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
       return validationFailedResponse(requestId, [
-        { field: 'version', code: TodoError.version, message: TodoMessage.version },
+        { field: 'version', code: TodoError.version, message: messages.todoApi.version },
       ]);
     const todo = await repository.todos.get(principal.householdId, todoId);
     if (!todo || todo.status !== TodoStatus.active) return readCompletion(context, todo);

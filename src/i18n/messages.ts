@@ -1,3 +1,4 @@
+import { MAX_TODO_TITLE_LENGTH, type TodoMessages } from '../../shared/todoContract';
 import { app } from '../../app.config';
 import rawEnglishCatalog from './en.yml?raw';
 import { parse } from 'yaml';
@@ -55,6 +56,7 @@ export interface BootstrapMessages {
 }
 
 interface EnglishMessages {
+  todoApi: TodoMessages;
   parentAccounts: {
     invalidRequest: string;
     conflict: string;
@@ -241,3 +243,4 @@ interface EnglishMessages {
 
 export const messages = parse(rawEnglishCatalog) as EnglishMessages;
 messages.session.upgradeHelp = messages.session.upgradeHelp.replace('{appName}', () => app.name);
+messages.todoApi.title = messages.todoApi.title.replace('{limit}', String(MAX_TODO_TITLE_LENGTH));

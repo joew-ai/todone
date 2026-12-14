@@ -19,18 +19,18 @@ export const TodoError = {
   conflict: 'TODO_CONFLICT',
 } as const;
 export const MAX_TODO_TITLE_LENGTH = 200;
-export const TodoMessage = {
-  title: `Enter a title of 1 to ${MAX_TODO_TITLE_LENGTH} characters.`,
-  assignee: 'Choose one household member.',
-  dueDate: 'Enter a valid date.',
-  version: 'Refresh the list and try again.',
-  invalidRequest: 'We could not read this Todo request.',
-  invalidKey: 'This request needs a valid idempotency key.',
-  keyConflict: 'This request has already been used with different details.',
-  conflict: 'This Todo changed. Refresh the list and try again.',
-  unavailable: 'This item is unavailable.',
-  failure: 'We could not confirm the result. Please try again.',
-} as const;
+export interface TodoMessages {
+  title: string;
+  assignee: string;
+  dueDate: string;
+  version: string;
+  invalidRequest: string;
+  invalidKey: string;
+  keyConflict: string;
+  conflict: string;
+  unavailable: string;
+  failure: string;
+}
 export interface CreateTodoInput {
   title: string;
   assigneeMemberId: string;
@@ -83,12 +83,19 @@ export function isOverdue(
   now = new Date(),
 ): boolean {
   if (!dueDate) return false;
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+  } catch (error) {
+    // A device may lack a timezone the server supports. Keep showing the date without guessing.
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
   return dueDate < `${part('year')}-${part('month')}-${part('day')}`;
 }

@@ -120,6 +120,22 @@ test('the creation form rejects invalid input, cancels to the caller and keeps d
   await expect(page).toHaveURL(/\/todos$/);
 });
 
+test('Cancel falls back to Todos on reload and direct entry', async ({ page }) => {
+  await openTodos(page, 'parentone', []);
+  await createLink(page).click();
+  const cancel = page.locator('form').getByRole('link', { name: 'Cancel', exact: true });
+  await expect(cancel).toHaveAttribute('href', '/family');
+  await page.reload();
+  await expect(cancel).toHaveAttribute('href', '/todos');
+  await cancel.press('Enter');
+  await expect(page).toHaveURL(/\/todos$/);
+
+  await page.goto('/todos/new');
+  await expect(cancel).toHaveAttribute('href', '/todos');
+  await cancel.press('Enter');
+  await expect(page).toHaveURL(/\/todos$/);
+});
+
 test('child keyboard completion waits for confirmation, retries in place and moves to the next action', async ({
   page,
 }) => {

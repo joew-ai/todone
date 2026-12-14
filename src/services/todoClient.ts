@@ -1,7 +1,7 @@
+import { messages } from '../i18n/messages';
 import { serializeCapabilities } from '../../shared/authorizationCapabilities';
 import {
   TodoApi,
-  TodoMessage,
   TodoStatus,
   isTodoIdentifier,
   isValidDueDate,
@@ -35,7 +35,7 @@ function failure(status?: number, body?: ApiFailure | null): Failure {
   const denied = status === 401 || status === 403 || status === 404;
   return {
     kind: 'error',
-    message: denied ? TodoMessage.unavailable : TodoMessage.failure,
+    message: denied ? messages.todoApi.unavailable : messages.todoApi.failure,
     recoverable: !denied,
     denied,
     conflict: status === 409,

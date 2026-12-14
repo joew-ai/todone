@@ -17,6 +17,19 @@
       'retry': 'Retry',
       'retrying': 'Retrying…',
     },
+  'todoApi':
+    {
+      'title': 'Enter a title of 1 to {limit} characters.',
+      'assignee': 'Choose one household member.',
+      'dueDate': 'Enter a valid date.',
+      'version': 'Refresh the list and try again.',
+      'invalidRequest': 'We could not read this Todo request.',
+      'invalidKey': 'This request needs a valid idempotency key.',
+      'keyConflict': 'This request has already been used with different details.',
+      'conflict': 'This Todo changed. Refresh the list and try again.',
+      'unavailable': 'This item is unavailable.',
+      'failure': 'We could not confirm the result. Please try again.',
+    },
   'todos':
     {
       'nav': 'Todos',

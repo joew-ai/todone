@@ -24,7 +24,7 @@ export async function simulateLambda(handler: Handler, req: Request, res: Respon
     version: '2.0',
     routeKey: `${req.method} ${req.path}`,
     rawPath: req.path,
-    rawQueryString: '',
+    rawQueryString: req.originalUrl.split('?').slice(1).join('?'),
     headers: req.headers as Record<string, string>,
     body,
     pathParameters: req.params,

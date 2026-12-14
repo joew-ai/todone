@@ -139,3 +139,18 @@ missing context denies. Repositories retain tenant keys and atomic state/version
 Completed retries use explicit `request.completed.replay` decisions from caller-bound completed
 receipts without another side effect. Missing-target mutations still deny. Every registry key
 requires principal/context decision tables and endpoint security-negative coverage.
+
+## Active Todo operations
+
+Each route resolves the current verified subject, credential cutoff and active household membership first. Anonymous and stale callers receive 401, inactive, unattached and pending callers receive 403, and inconsistent membership fails closed with 500.
+
+| Policy key | Eligible caller | Trusted scope and outcome |
+| --- | --- | --- |
+| `todo.list` | Active member | Child query uses the caller's member ID and returns the caller's profile only. Unsupported query parameters fail before reading assignments. |
+| `todo.list.household` | Active parent | Enables the whole active household projection and the assignee-only view. Continuations recheck current eligibility for the assignees on the page. |
+| `todo.create` | Active parent | Required before target or receipt reads. Only a matching completed creation receipt and `request.completed.replay` allow a result to be returned again without a write. |
+| `todo.assign` | Active parent | Target resolved within the household must be active. A missing or foreign member yields 404. A pending or inactive target yields 403. |
+| `todo.complete` | Assignee or active parent | Scoped active record, current positive version, conditional transition with active caller and assignee. Other assignments are hidden from children. |
+| `todo.completion.read` | Assignee or active parent | Only the current completed result of a completion request, with no actor data, history query, transition or reversal. Missing, hidden and foreign Todos yield the same 404. |
+
+The first three keys are broad hints. Eligible assignment choices expose `todo.assign` and active rows expose `todo.complete` through contextual actions. Clients never submit actions. The central policy and repository guards run on each request.

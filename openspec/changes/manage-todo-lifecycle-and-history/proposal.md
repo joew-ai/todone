@@ -4,7 +4,7 @@ The initial completion loop needs controlled correction and durable history. Par
 
 ## What Changes
 
-- Add parent editing, archive, restore, and deletion for Todos.
+- Add parent editing with the same trimmed 1–200 character title rule as creation, archive, restore, and deletion for Todos.
 - Add the first parent-visible completed/archived history and own-history for children, including child undo of their own completion and parent reopen through the same state transition.
 - Preserve the state held immediately before archival so restore returns active work to active and completed work to completed; overdue remains derived from date.
 - Keep completed and archived Todo metadata immutable, resolve concurrent edits and lifecycle actions safely, and retain live profile identity while a member exists.

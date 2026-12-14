@@ -1,4 +1,5 @@
 import type { CapabilityKey } from '../../shared/authorizationCapabilities';
+import type { TodoRepository } from '../todos/repository';
 import type { ChildRemovalRepository } from './childRemoval';
 import type { PendingParentRepository } from './pendingParents';
 import { MembershipResolutionKind, type ProfileColorId } from './constants';
@@ -121,6 +122,7 @@ export type BootstrapResult =
   | { kind: 'idempotency-conflict' };
 
 export interface HouseholdRepository {
+  readonly todos: TodoRepository;
   readonly childRemoval: ChildRemovalRepository;
   readonly pendingParents: PendingParentRepository;
   resolveMembership(sub: string, tokenIssuedAt?: number): Promise<MembershipResolution>;

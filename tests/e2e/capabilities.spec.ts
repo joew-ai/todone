@@ -41,6 +41,11 @@ test('navigation follows returned capabilities even when role says parent; unkno
   context,
 }) => {
   await installSessionHttpFixture(context);
+  const todoRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/todos'))
+      todoRequests.push(request.method());
+  });
   await context.route('**/api/v1/memberships/current', (route) =>
     route.fulfill({
       json: {
@@ -62,11 +67,16 @@ test('navigation follows returned capabilities even when role says parent; unkno
   const nav = page.getByRole('navigation', { name: 'Application' });
   await expect(nav.getByRole('link', { name: 'Family', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Security', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Create Todo' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
   await page.goto('/family/children/new');
   await expect(page).toHaveURL(
     (url) => url.pathname === app.child.path && !url.search && !url.hash,
   );
+  await page.goto('/todos/new');
+  await expect(page).toHaveURL(/\/todos$/);
+  await expect(page.getByRole('button', { name: /complete|create/i })).toHaveCount(0);
+  expect(todoRequests).toEqual([]);
 });
 
 test('a stale displayed child action refreshes target actions, announces recovery and focuses the current heading', async ({

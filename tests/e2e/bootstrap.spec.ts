@@ -582,13 +582,29 @@ test('keeps verification identity out of the URL while allowing direct route ent
   expect(page.url()).not.toContain('#');
 });
 
-test('routes an active child to the child home work-in-progress page without feature traffic', async ({
+test('loads the child’s own empty Todos and navigates without repeating session prerequisites', async ({
   page,
 }, testInfo) => {
-  let featureRequests = 0;
+  const featureRequests: string[] = [];
   await page.route(`**/api/v1${app.child.path}**`, async (route) => {
-    featureRequests += 1;
-    await route.abort();
+    const request = route.request();
+    featureRequests.push(request.method());
+    expect(request.method()).toBe('GET');
+    expect(request.url().endsWith(`/api/v1${app.child.path}`)).toBe(true);
+    expect(request.headers().authorization).toMatch(/^Bearer /);
+    await route.fulfill({
+      json: {
+        todos: [],
+        members: [
+          {
+            memberId: childMembership.memberId,
+            displayName: 'Moss',
+            color: 'PINE',
+            allowedActions: [],
+          },
+        ],
+      },
+    });
   });
   await page.route('**/api/v1/memberships/current', (route) =>
     route.fulfill({
@@ -611,11 +627,12 @@ test('routes an active child to the child home work-in-progress page without fea
   await expect(page).toHaveURL(
     (url) => url.pathname === app.child.path && !url.search && !url.hash,
   );
-  const heading = page.getByRole('heading', { name: app.child.title });
+  const heading = page.getByRole('heading', { name: app.child.link, exact: true });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
   await expect(page).toHaveTitle(`${app.child.title} · ${app.name}`);
-  await expect(page.getByText('Work in progress')).toBeVisible();
+  await expect(page.getByText('All caught up!')).toBeVisible();
+  expect(featureRequests).toEqual(['GET']);
   await captureFoundationSurface(page, testInfo, 'child-home');
   await expect(page.getByRole('button', { name: /complete|create/i })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Application' })).toContainText(app.child.link);
@@ -661,7 +678,8 @@ test('routes an active child to the child home work-in-progress page without fea
   await expect(heading).toBeFocused();
   expect(profileReads).toBe(0);
   expect(await page.evaluate(() => Reflect.get(window, 'foundationNavigationScreens'))).toEqual([]);
-  expect(featureRequests).toBe(0);
+  await expect(page.getByText('All caught up!')).toBeVisible();
+  expect(featureRequests).toEqual(['GET', 'GET', 'GET']);
   // Leave a protected page behind sign-in in history so Back exercises its guard.
   await page.getByRole('link', { name: 'My profile', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();

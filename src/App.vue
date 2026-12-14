@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { app } from '../app.config';
 import { Capability, hasCapability } from '../shared/authorizationCapabilities';
-import { ListTodo, Trees, UserRound, UsersRound } from '@lucide/vue';
+import { ListTodo, Plus, Trees, UserRound, UsersRound } from '@lucide/vue';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { activeCapabilities } from './presentation/appContext';
@@ -38,14 +38,6 @@ const hasApplicationNavigation = computed(() =>
         aria-label="Application"
       >
         <RouterLink
-          v-if="!hasCapability(activeCapabilities, Capability.childManage)"
-          :to="{ name: AppRouteName.childHome }"
-          class="app-navigation-link"
-        >
-          <ListTodo :size="18" aria-hidden="true" />
-          {{ app.child.link }}
-        </RouterLink>
-        <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.childManage)"
           :to="{ name: AppRouteName.family }"
           class="app-navigation-link"
@@ -54,6 +46,29 @@ const hasApplicationNavigation = computed(() =>
         >
           <UsersRound :size="18" aria-hidden="true" />
           Family
+        </RouterLink>
+        <RouterLink
+          v-if="
+            hasCapability(activeCapabilities, Capability.todoList) ||
+            !hasCapability(activeCapabilities, Capability.childManage)
+          "
+          :to="{ name: AppRouteName.childHome }"
+          class="app-navigation-link"
+        >
+          <ListTodo :size="18" aria-hidden="true" />
+          {{
+            hasCapability(activeCapabilities, Capability.todoListHousehold)
+              ? messages.todos.nav
+              : app.child.link
+          }}
+        </RouterLink>
+        <RouterLink
+          v-if="hasCapability(activeCapabilities, Capability.todoCreate)"
+          :to="{ name: AppRouteName.newTodo }"
+          class="app-navigation-link todo-create-link"
+        >
+          <Plus :size="18" aria-hidden="true" />
+          {{ messages.todos.create }}
         </RouterLink>
         <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.profileSelfRead)"

@@ -13,11 +13,14 @@ export type ParentAccountResult =
   | {
       kind: 'error';
       code?: string;
+      requestId?: string;
       message: string;
       recoverable: boolean;
       conflict: boolean;
       fieldErrors?: Array<{ field: string; message: string }>;
     };
+// Accept compact API Gateway request IDs and local UUIDs only.
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9_+=/-]{1,128}$/;
 async function send(
   url: string,
   credentials: CredentialSource,
@@ -30,6 +33,7 @@ async function send(
       member?: FamilyMember;
       error?: {
         code?: string;
+        requestId?: unknown;
         message?: string;
         fieldErrors?: Array<{ field: string; message: string }>;
       };
@@ -42,8 +46,14 @@ async function send(
       ...(input === undefined ? {} : { body: JSON.stringify(input) }),
     });
     if (response.ok) return { kind: 'success', ...(body?.member ? { member: body.member } : {}) };
+    const requestId = body?.error?.requestId;
     return {
       kind: 'error',
+      ...(response.status >= 500 &&
+      typeof requestId === 'string' &&
+      REQUEST_ID_PATTERN.test(requestId)
+        ? { requestId }
+        : {}),
       code: body?.error?.code,
       message: body?.error?.message ?? messages.parentAccounts.uncertain,
       recoverable: response.status < 500 && response.status !== 401,

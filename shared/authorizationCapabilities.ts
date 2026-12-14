@@ -19,10 +19,17 @@ export const Capability = {
   parentSelfActivate: 'family.parent.self.activate',
   recoveryEmailSelfManage: 'security.recovery-email.self.manage',
   recoveryEmailManage: 'security.recovery-email.manage',
+  todoList: 'todo.list',
+  todoListHousehold: 'todo.list.household',
+  todoCreate: 'todo.create',
+  todoAssign: 'todo.assign',
+  todoComplete: 'todo.complete',
+  todoCompletionRead: 'todo.completion.read',
   completedReplay: 'request.completed.replay',
 } as const;
 export type CapabilityKey = (typeof Capability)[keyof typeof Capability];
-export type CapabilityScope = 'principal' | 'self' | 'member' | 'activation' | 'receipt';
+export type CapabilityScope =
+  'principal' | 'self' | 'member' | 'activation' | 'receipt' | 'todo-assignee' | 'todo';
 export const capabilityRegistry = {
   [Capability.householdBootstrap]: 'principal',
   [Capability.householdRead]: 'principal',
@@ -43,6 +50,12 @@ export const capabilityRegistry = {
   [Capability.parentSelfActivate]: 'activation',
   [Capability.recoveryEmailSelfManage]: 'principal',
   [Capability.recoveryEmailManage]: 'self',
+  [Capability.todoList]: 'principal',
+  [Capability.todoListHousehold]: 'principal',
+  [Capability.todoCreate]: 'principal',
+  [Capability.todoAssign]: 'todo-assignee',
+  [Capability.todoComplete]: 'todo',
+  [Capability.todoCompletionRead]: 'todo',
   [Capability.completedReplay]: 'receipt',
 } as const satisfies Record<CapabilityKey, CapabilityScope>;
 export const capabilityKeys = Object.values(Capability);

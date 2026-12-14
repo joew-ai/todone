@@ -4,7 +4,7 @@ import {
   hasCapability,
   type CapabilityKey,
 } from '../../shared/authorizationCapabilities';
-import { createRouter, createWebHistory, type RouterHistory } from 'vue-router';
+import { createRouter, createWebHistory, type RouteMeta, type RouterHistory } from 'vue-router';
 import RecoveryEmailPage from '../components/RecoveryEmailPage.vue';
 import ParentAccountPage from '../components/ParentAccountPage.vue';
 import ProductionBootstrap from '../components/ProductionBootstrap.vue';
@@ -47,6 +47,7 @@ export function sessionRouteDestination(
   if (hasCapability(capabilities, Capability.childManage)) home = AppRouteName.family;
   const required: Partial<Record<RouteName, CapabilityKey>> = {
     [AppRouteName.family]: Capability.childManage,
+    [AppRouteName.newTodo]: Capability.todoCreate,
     [AppRouteName.newChild]: Capability.childCreate,
     [AppRouteName.newParent]: Capability.parentCreate,
     [AppRouteName.security]: Capability.recoveryEmailSelfManage,
@@ -65,6 +66,36 @@ export function sessionRouteDestination(
   return true;
 }
 
+// Only pages that can reopen by name alone can be a return destination.
+const todoCancelPages = [
+  AppRouteName.childHome,
+  AppRouteName.family,
+  AppRouteName.profile,
+  AppRouteName.security,
+  AppRouteName.newChild,
+  AppRouteName.newParent,
+] as const;
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    todoCancel?: { name: (typeof todoCancelPages)[number]; identityVersion: number };
+  }
+}
+
+export function todoCancelDestination(meta: RouteMeta, session: SessionController) {
+  const previous = meta.todoCancel;
+  const state = session.state.value;
+  if (
+    previous &&
+    previous.identityVersion === session.identityVersion.value &&
+    state.kind === 'ready' &&
+    state.context.kind === 'active' &&
+    sessionRouteDestination(previous.name, state) === true
+  )
+    return { name: previous.name };
+  return { name: AppRouteName.childHome };
+}
+
 export function createAppRouter(
   session: SessionController,
   history: RouterHistory = createWebHistory(),
@@ -80,14 +111,19 @@ export function createAppRouter(
             ? RecoveryEmailPage
             : route.name === AppRouteName.activateParent || route.name === AppRouteName.newParent
               ? ParentAccountPage
-              : route.childHome
+              : route.todoPage
                 ? ChildHome
                 : ProductionBootstrap,
       })),
       { path: '/:pathMatch(.*)*', redirect: { name: AppRouteName.root } },
     ],
   });
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
+    if (to.name === AppRouteName.newTodo) {
+      // Vue Router resolves fresh meta for each visit. Capture the caller before account reconciliation.
+      const name = todoCancelPages.find((page) => page === from.name) ?? AppRouteName.childHome;
+      to.meta.todoCancel = { name, identityVersion: session.identityVersion.value };
+    }
     if (session.state.value.kind !== 'uninitialized' && session.state.value.kind !== 'initializing')
       await session.reconcileBrowserAccount();
     if (session.state.value.kind === 'uninitialized' || session.state.value.kind === 'initializing')

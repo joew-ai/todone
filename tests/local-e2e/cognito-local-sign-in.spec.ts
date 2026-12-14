@@ -1,6 +1,21 @@
 import { app } from '../../app.config';
 import { expect, test, type Page } from '@playwright/test';
 
+async function createLocalChild(
+  page: Page,
+  username: string,
+  displayName: string,
+  password: string,
+) {
+  await page.getByRole('link', { name: 'Create child account' }).click();
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Child display name', { exact: true }).fill(displayName);
+  await page.getByLabel('Lake', { exact: true }).check();
+  await page.getByLabel('Child password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Create child account', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Family management' })).toBeVisible();
+}
+
 /** Run after setup:local-cognito and dev:full. No mocked auth or API responses. */
 test('creates a usable child and refuses an unsupported local reset before changing its password', async ({
   page,
@@ -9,13 +24,7 @@ test('creates a usable child and refuses an unsupported local reset before chang
   const childUsername = `child-${Date.now().toString(36)}`;
   const childPassword = `LocalChild${Date.now()}!`;
   await signInLocalParent(page);
-  await page.getByRole('link', { name: 'Create child account' }).click();
-  await page.getByLabel('Username', { exact: true }).fill(childUsername);
-  await page.getByLabel('Child display name', { exact: true }).fill('Local Child');
-  await page.getByLabel('Lake', { exact: true }).check();
-  await page.getByLabel('Child password', { exact: true }).fill(childPassword);
-  await page.getByRole('button', { name: 'Create child account', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Family management' })).toBeVisible();
+  await createLocalChild(page, childUsername, 'Local Child', childPassword);
   const row = page.getByRole('listitem').filter({ hasText: `@${childUsername}` });
   await row.getByRole('link', { name: 'Reset child password' }).click();
   await page.getByLabel('New password', { exact: true }).fill(`Changed${Date.now()}!`);
@@ -30,14 +39,58 @@ test('creates a usable child and refuses an unsupported local reset before chang
   await expect(page).toHaveURL(
     (url) => url.pathname === app.child.path && !url.search && !url.hash,
   );
-  await expect(page.getByRole('heading', { name: app.child.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.link, exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: app.child.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: app.child.link, exact: true })).toBeVisible();
   const peer = await context.newPage();
   await peer.goto('/profile');
   await expect(peer.getByLabel('Display name', { exact: true })).toHaveValue('Local Child');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(peer.getByRole('heading', { name: 'Sign in', exact: true })).toBeFocused();
+});
+
+test('a parent assigns a Todo and an independently signed-in child completes it for both browsers', async ({
+  page,
+  browser,
+}) => {
+  const suffix = Date.now().toString(36);
+  const username = `todo-${suffix}`;
+  const displayName = `Reader ${suffix}`;
+  const password = `LocalChild${Date.now()}!`;
+  const title = `Pack the library books ${suffix}`;
+  await signInLocalParent(page);
+  await createLocalChild(page, username, displayName, password);
+  await page
+    .getByRole('navigation', { name: 'Application' })
+    .getByRole('link', { name: 'Create Todo' })
+    .click();
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByRole('radio', { name: displayName }).check();
+  await page.getByLabel('Due date (optional)').fill('2000-02-29');
+  await page.getByRole('button', { name: 'Create Todo', exact: true }).click();
+  await expect(page).toHaveURL(/\/todos$/);
+  const parentAction = page.getByRole('button', { name: new RegExp(`^Complete ${title}`) });
+  await expect(parentAction).toHaveAccessibleName(new RegExp(displayName));
+  const childContext = await browser.newContext();
+  try {
+    const child = await childContext.newPage();
+    await child.goto('/sign-in');
+    await child.getByLabel('Username', { exact: true }).fill(username);
+    await child.getByLabel('Password', { exact: true }).fill(password);
+    await child.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const action = child.getByRole('button', { name: new RegExp(`^Complete ${title}`) });
+    await expect(action).toHaveAccessibleName(/overdue/i);
+    await action.press('Enter');
+    await expect(child.getByText('All caught up!')).toBeVisible();
+    await child.reload();
+    await expect(child.getByText('All caught up!')).toBeVisible();
+    await expect(action).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: displayName })).toBeVisible();
+    await expect(parentAction).toHaveCount(0);
+  } finally {
+    await childContext.close();
+  }
 });
 
 async function signInLocalParent(page: Page): Promise<void> {

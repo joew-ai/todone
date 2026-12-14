@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Parent Todo Editing
-A parent SHALL be able to edit the title, date-only due value, and scalar assignee of an active Todo, including an overdue Todo because overdue is derived rather than a lifecycle state. Title SHALL remain non-empty with no product-defined maximum length. Due date SHALL remain optional, date-only, clearable, and allowed in the past. Assignee SHALL remain exactly one active member of the same household. Completed and archived Todos SHALL NOT permit title, due-date, or assignee edits.
+A parent SHALL be able to edit the title, date-only due value, and scalar assignee of an active Todo, including an overdue Todo because overdue is derived rather than a lifecycle state. Title SHALL follow the creation rule of 1–200 Unicode code points after trimming. Due date SHALL remain optional, date-only, clearable, and allowed in the past. Assignee SHALL remain exactly one active member of the same household. Completed and archived Todos SHALL NOT permit title, due-date, or assignee edits.
 
 #### Scenario: Parent reassigns active Todo
 - **WHEN** a parent assigns an active Todo to another active household member

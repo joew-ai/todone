@@ -27,6 +27,7 @@ stateDiagram-v2
 - Preserve one Todo record and lifecycle audit fields rather than copying history into a separate mutable document. Store `preArchiveStatus` while archived so restore is state-preserving.
 - Maintain active and historical query projections keyed by assignee and household.
 - Store versioned conditional writes for edit, archive, restore, product deletion, completion, undo, and reopen. Undo and reopen share one completed-to-active operation with role-specific authorization.
+- Reuse creation validation for trimmed titles of 1–200 Unicode code points.
 - Permit title, date, and assignee edits only while active; overdue remains active and is derived. Completed and archived metadata is immutable, and archived records accept only restore or parent deletion.
 - Resolve assignee and completion actor display identity from current profiles. Full child removal deletes associated work/history, so no removed-member profile fallback is required.
 - Children receive history queries only for their own current assignee ID. They may undo only a completion they performed on a Todo still assigned to them.

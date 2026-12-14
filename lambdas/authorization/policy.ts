@@ -32,6 +32,19 @@ export type PolicyContext =
       role: MembershipRole;
       activationState: MembershipActivationState;
     }
+  | {
+      kind: 'todo-assignee';
+      householdId: string;
+      memberId: string;
+      activationState: MembershipActivationState;
+    }
+  | {
+      kind: 'todo';
+      householdId: string;
+      assigneeMemberId: string;
+      status: 'ACTIVE' | 'COMPLETE';
+      version: number;
+    }
   | { kind: 'activation'; sub: string; proofVerified: boolean; bindingCurrent: boolean }
   | {
       kind: 'receipt';
@@ -83,6 +96,7 @@ export function isActivePrincipal(principal: Principal): principal is ActivePrin
 const replayOperations: readonly CapabilityKey[] = [
   Capability.householdBootstrap,
   Capability.childCreate,
+  Capability.todoCreate,
   Capability.parentCreate,
   Capability.childRemove,
   Capability.pendingParentResend,
@@ -139,6 +153,23 @@ const pending: Rule = (p, c) => {
     return DENY_CONTEXT;
   return ALLOW;
 };
+function todoInState(status: 'ACTIVE' | 'COMPLETE'): Rule {
+  return (principal, context) => {
+    if (!isActivePrincipal(principal)) return DENY_PRINCIPAL;
+    if (
+      context?.kind !== 'todo' ||
+      context.status !== status ||
+      !context.assigneeMemberId ||
+      context.householdId !== principal.householdId ||
+      !Number.isSafeInteger(context.version) ||
+      context.version < 1
+    )
+      return DENY_CONTEXT;
+    if (principal.kind === 'active-parent' || principal.memberId === context.assigneeMemberId)
+      return ALLOW;
+    return DENY_CONTEXT;
+  };
+}
 /** Exhaustive mapping: adding a key cannot silently inherit another operation's rule. */
 const rules = {
   [Capability.householdBootstrap]: (p) => {
@@ -157,6 +188,22 @@ const rules = {
     if (c.activationState === 'ACTIVE' && (c.role === 'child' || c.role === 'parent')) return ALLOW;
     return pending(p, c);
   },
+  [Capability.todoList]: active,
+  [Capability.todoListHousehold]: parent,
+  [Capability.todoCreate]: parent,
+  [Capability.todoAssign]: (p, c) => {
+    if (p.kind !== 'active-parent') return DENY_PRINCIPAL;
+    if (
+      c?.kind !== 'todo-assignee' ||
+      c.householdId !== p.householdId ||
+      !c.memberId ||
+      c.activationState !== 'ACTIVE'
+    )
+      return DENY_CONTEXT;
+    return ALLOW;
+  },
+  [Capability.todoComplete]: todoInState('ACTIVE'),
+  [Capability.todoCompletionRead]: todoInState('COMPLETE'),
   [Capability.childCreate]: parent,
   [Capability.parentCreate]: parent,
   [Capability.childManage]: parent,

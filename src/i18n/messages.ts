@@ -1,3 +1,4 @@
+import { MAX_TODO_TITLE_LENGTH, type TodoMessages } from '../../shared/todoContract';
 import { app } from '../../app.config';
 import rawEnglishCatalog from './en.yml?raw';
 import { parse } from 'yaml';
@@ -55,6 +56,7 @@ export interface BootstrapMessages {
 }
 
 interface EnglishMessages {
+  todoApi: TodoMessages;
   parentAccounts: {
     invalidRequest: string;
     conflict: string;
@@ -113,6 +115,40 @@ interface EnglishMessages {
     retrying: string;
   };
   generic: { unexpectedError: string; networkError: string };
+  todos: {
+    nav: string;
+    create: string;
+    family: string;
+    created: string;
+    refresh: string;
+    loading: string;
+    refreshing: string;
+    loadingMembers: string;
+    readFailed: string;
+    membersFailed: string;
+    stale: string;
+    empty: string;
+    none: string;
+    noMembers: string;
+    title: string;
+    titleHelp: string;
+    assign: string;
+    dueDate: string;
+    validation: string;
+    saving: string;
+    failed: string;
+    complete: string;
+    completed: string;
+    already: string;
+    confirmed: string;
+    due: string;
+    overdue: string;
+    undated: string;
+    completeFailed: string;
+    retryCompletion: string;
+    changed: string;
+    unavailable: string;
+  };
   navigation: {
     homeTitle: string;
     signInTitle: string;
@@ -207,3 +243,4 @@ interface EnglishMessages {
 
 export const messages = parse(rawEnglishCatalog) as EnglishMessages;
 messages.session.upgradeHelp = messages.session.upgradeHelp.replace('{appName}', () => app.name);
+messages.todoApi.title = messages.todoApi.title.replace('{limit}', String(MAX_TODO_TITLE_LENGTH));

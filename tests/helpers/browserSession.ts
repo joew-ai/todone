@@ -1,5 +1,6 @@
 import { app } from '../../app.config';
 import { Capability } from '../../shared/authorizationCapabilities';
+import { TodoApi } from '../../shared/todoContract';
 import { parentCapabilities, childCapabilities, profileAllowedActions } from './capabilityFixtures';
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
@@ -35,7 +36,10 @@ function token(username: SyntheticAccount, tokenUse: string) {
   return `${encode({ alg: 'none', kid: 'synthetic' })}.${encode({ sub: `synthetic-${username}`, 'cognito:username': username, token_use: tokenUse, exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000), aud: 'test-client', iss: 'https://example.invalid/test' })}.synthetic-signature`;
 }
 /** Synthetic HTTP boundary only. Unknown principals fail; real server authorization has separate negative integration coverage. */
-export async function installSessionHttpFixture(context: BrowserContext) {
+export async function installSessionHttpFixture(
+  context: BrowserContext,
+  todoRequest?: (route: Route, account: SyntheticAccount) => Promise<void>,
+) {
   const cognito = async (route: Route) => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({
@@ -108,6 +112,16 @@ export async function installSessionHttpFixture(context: BrowserContext) {
       await route.fulfill({ headers, json: { profile, allowedActions: profileAllowedActions } });
       return;
     }
+    if (path === TodoApi.list || path.startsWith(`${TodoApi.list}/`)) {
+      if (todoRequest) return todoRequest(route, account.username);
+      if (path === TodoApi.list && route.request().method() === 'GET') {
+        await route.fulfill({
+          headers,
+          json: { members: [{ ...profile, allowedActions: [] }], todos: [] },
+        });
+        return;
+      }
+    }
     if (path.endsWith('/family-members') && account.role === 'parent') {
       await route.fulfill({
         headers,
@@ -139,7 +153,7 @@ export async function signInSynthetic(page: Page, username: SyntheticAccount = '
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(
     page.getByRole('heading', {
-      name: username === 'parentone' ? 'Family management' : app.child.title,
+      name: username === 'parentone' ? 'Family management' : app.child.link,
       exact: true,
     }),
   ).toBeVisible();

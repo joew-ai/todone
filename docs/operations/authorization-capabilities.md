@@ -44,9 +44,9 @@ labels in the browser describe represented members; they do not decide action vi
 - Own recovery-email read/staging with native provider verification unchanged.
 
 Public authentication, JWT/session verification, registration-gate trigger, IAM and operator repair
-retain their separate boundaries. No Todo, label, history or scheduler operation is implemented
-by this change. All five active downstream changes carry the central extension requirement;
-future child-associated entities must also extend the existing removal cascade.
+retain their separate boundaries. The Todo extension covers creation, assignment, scoped active lists, completion and safe readback.
+See the authorization matrix for eligibility. Labels, history and scheduling remain separate changes.
+Future child-associated entities must also extend the existing removal cascade.
 
 ## Compatibility and rollback
 

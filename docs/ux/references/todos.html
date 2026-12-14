@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Todone · First family Todo reference</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; font:1rem/1.5 system-ui,sans-serif; color:#2e2925; background:#f6f1e8; overflow-wrap:anywhere }
+header, main { max-width:68rem; margin:auto }
+header { padding:1.5rem 1rem }
+h1,h2,h3,p { margin:0 }
+h1,h2 { letter-spacing:-.035em; color:#143d2e; line-height:1.18 }
+h2 { font-size:1.8rem }
+h3 { font-size:1.05rem }
+header p { max-width:65ch; margin:.75rem 0 }
+.controls, nav, .line { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem }
+nav { background:#143d2e; color:#fffcf6; padding:1rem; font-size:.9rem; font-weight:650 }
+nav strong { font-size:1.25rem; flex:1 0 auto }
+nav a, button, select { min-height:44px; padding:.55rem .75rem; border-radius:.7rem; display:inline-flex; align-items:center }
+nav a { color:inherit; text-decoration:none }
+nav a[aria-current] { outline:1px solid }
+button, input, select { font:inherit; background:#fffcf6; color:#143d2e; border:1px solid #1f563f }
+button, a, select { cursor:pointer; font-weight:650 }
+button:disabled { opacity:.6 }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #216f4f; outline-offset:2px }
+.action { background:#1f563f; color:#fffcf6; padding:.6rem 1rem; border-radius:.7rem; text-decoration:none }
+nav .action { background:#fffcf6; color:#143d2e }
+section { padding:1.4rem 1rem; background:#fffcf6; min-height:25rem }
+.intro { margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap }
+small { display:block; font-size:.9rem; color:#504943; margin-top:.2rem }
+.dot { display:inline-block; width:1rem; height:1rem; border-radius:50%; background:var(--deep); vertical-align:-.1rem; margin-right:.45rem }
+.row { display:grid; grid-template-columns:2.75rem minmax(0,1fr); align-items:center; gap:.8rem; border-top:1px solid #143d2e30; padding:1.15rem 1rem }
+.rows { margin:0 -1rem 1.25rem; border-bottom:1px solid #143d2e30 }
+.child { background:var(--light) }
+.child .rows { background:#fffcf64d }
+.child h2 { color:var(--deep); font-size:2.1rem }
+.done { position:relative; display:grid; place-items:center; border-radius:50%; width:44px; height:44px; background:#fffcf6; border:2px solid #1f563f; color:#1f563f; padding:0; font-size:1.35rem }
+.done:disabled { opacity:1 }
+.confirmed .done { background:#1f563f; color:#fffcf6 }
+.confirmed b { color:#504943; text-decoration:line-through; font-weight:500 }
+.confirmed small,.success { color:#143d2e; font-weight:650 }
+.error { color:#90382d; font-weight:650 }
+.form { max-width:36rem; margin:auto }
+.field { display:block; width:100%; padding:.65rem; border-radius:.7rem; margin-top:.35rem }
+label,legend { font-weight:650 }
+fieldset { padding:0; border:0; margin:1.15rem 0; min-width:0 }
+.option { display:flex; align-items:center; padding:.6rem .3rem; gap:.5rem; min-height:44px }
+input[type=radio] { accent-color:#1f563f; width:1.1rem; height:1.1rem }
+.options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
+.form .line, section>p { margin:1rem 0 }
+a { color:#143d2e }
+@media(max-width:767px){.row { row-gap:0 } .done { grid-row:span 2 } .row small { grid-column:2 }}
+@media(min-width:768px){
+  .row { grid-template-columns:2.75rem minmax(0,1fr) auto; gap:1.25rem; padding:1.2rem 1.5rem }
+  section { padding:1.8rem 1.5rem }
+  .rows { margin-inline:-1.5rem }
+  .form { margin-top:1.5rem; border-radius:1rem }
+}
+@media(min-width:1024px){
+  .group { display:grid; grid-template-columns:minmax(0,14rem) minmax(0,1fr); gap:1.5rem }
+  .group h3 { padding-top:1rem }
+  .group .rows { margin-inline:0 }
+  .child { max-width:50rem; margin:auto }
+}
+@media(prefers-reduced-motion:no-preference){
+  .celebrate .done { animation:pop .36s ease-out }
+  .celebrate i { position:absolute; left:17px; top:14px; width:6px; height:12px; background:#397449; border-radius:90% 0; animation:bloom .8s ease-out both }
+  .rays i { background:#94600b; border-radius:4px; width:4px }
+}
+@keyframes pop { 45% { transform:scale(1.16) } }
+@keyframes bloom { from { transform:rotate(var(--angle)) translateY(-20px); opacity:0 } 30% { opacity:1 } to { transform:rotate(var(--angle)) translateY(-42px); opacity:0 } }
+</style>
+<header>
+<h1>First family Todo</h1>
+<p>Choose a screen and response, or tap a circle to preview a confirmed completion. The example uses fictional family data and makes no requests.</p>
+<div class="controls">
+<select aria-label="Screen" id="page"><option>My Todos</option><option>Family Todos</option><option>Create Todo</option></select>
+<select aria-label="State" id="state"><option>Active</option><option>Loading</option><option>Empty</option><option>Read failure</option><option>Submitting</option><option>Save failure</option><option>Already changed</option><option>Success</option><option>Validation</option></select>
+<select aria-label="Profile color" id="tone"><option>Lake</option><option>Pine</option><option>Dusk</option><option>Marigold</option></select>
+<select aria-label="Preview transition" id="effect"><option>Leaves</option><option>Sun rays</option></select>
+</div>
+<p>Compact lists use continuous rows. From 768 px dates move alongside titles. From 1024 px family names form a left column. The child’s canvas stays within reading width.</p>
+</header>
+<main></main>
+<header>
+<h3>Completion behavior</h3>
+<p>A busy circle stays active until confirmation. Success moves focus to the next Todo or heading, announces the result and marks the row completed before removal in under two seconds. The Todo ID selects one of two equally weighted effects. Reduced motion keeps the text, focus and removal without movement. A stale completion gets a separate message without a burst.</p>
+<h3>Assignment behavior</h3>
+<p>Choose exactly one active member by name and color. The date is optional. Keep input on failure and reuse the request key for an unchanged retry. Cancel returns to the invoking page. Success opens Family Todos with a persistent confirmation.</p>
+</header>
+<script>
+const [page,state,tone,effect]=document.querySelectorAll('select')
+const main=document.querySelector('main')
+const names=['Amelia-Rose Thompson Nguyen','Sam','Jordan']
+const tones=[['#e2eff1','#245e6d'],['#e3efe7','#20543c'],['#eee5f0','#5d4163'],['#f8edd1','#7d5200']]
+const titles=['Bring in the recycling bins','Pack the library books and the signed permission slip for tomorrow’s field trip','Fill the water bottle']
+let timer
+function identity(i){return '<span><span class="dot" style="background:'+tones[i?i:tone.selectedIndex][1]+'"></span>'+names[i]+'</span>'}
+function render(){
+ clearTimeout(timer)
+ const mode=page.selectedIndex,s=state.value,child=mode===0,form=mode===2,busy=s==='Submitting'
+ const [light,deep]=tones[tone.selectedIndex]
+ main.style.cssText='--light:'+light+';--deep:'+deep
+ const nav='<nav><strong>Todone</strong>'+(child?'<a aria-current="page">My Todos</a>':'<a>Family</a><a '+(form?'':'aria-current="page"')+'>Todos</a><a class="action" '+(form?'aria-current="page"':'')+'>Create Todo</a>')+'<a>My profile</a></nav>'
+ let body='<div class="intro"><div>'+(child?identity(0):'')+'<h2 tabindex="-1">'+page.value+'</h2></div>'+(form?'':'<button>Refresh</button>')+'</div>'
+ if(s==='Loading')body+='<p>Loading '+(form?'family members':'Todos')+'…</p>'
+ else if(s==='Read failure')body+='<p class="error">We couldn’t load '+(form?'family members':'Todos')+'.</p><button>Retry</button>'
+ else if(s==='Empty')body+=form?'<p>No one is available for assignment.</p><a>Cancel</a>':'<h3>All caught up!</h3><p>No active Todos.</p>'
+ else if(form){
+ const invalid=s==='Validation'
+ if(invalid)body+='<p class="error">Check the highlighted fields.</p>'
+ if(s==='Already changed')body+='<p class="error">This assignment changed. Refresh family members.</p>'
+ if(s==='Save failure')body+='<p class="error">We couldn’t confirm this Todo. Try again.</p>'
+ if(s==='Success'){page.selectedIndex=1;render();return}
+ body+='<label>Title<input class="field" value="'+(invalid?'':titles[0])+'"></label>'+(invalid?'<small class="error">Enter a title.</small>':'')+'<fieldset><legend>Assign to</legend><div class="options">'+names.map((name,i)=>'<label class="option"><input type="radio" name="member" '+(i?'':'checked')+'>'+identity(i)+'</label>').join('')+'</div></fieldset><label>Due date (optional)<input class="field" type="date" value="2026-12-16"></label><div class="line"><button class="action" '+(busy?'disabled':'')+'>'+(busy?'Saving…':s==='Save failure'?'Retry':'Create Todo')+'</button><a>Cancel</a></div>'
+ }else{
+ if(s==='Success'&&!child)body+='<p class="success">Todo created.</p>'
+ if(s==='Already changed')body+='<p class="success">This Todo was already completed.</p>'
+ function row(i){
+ const active=i===0,confirmed=active&&(s==='Already changed'||s==='Success'&&child),pending=active&&busy
+ const status=confirmed?'Completed':pending?'Saving…':i===0?'<span class="error">Overdue · Dec 11, 2026</span>':i===1?'Due Dec 16, 2026':'No due date'
+ return '<div class="row '+(confirmed?'confirmed':'')+'"><button aria-label="Complete '+titles[i]+'" class="done" '+(pending||confirmed?'disabled':'')+'>'+(confirmed?'✓':pending?'…':'')+'</button><b>'+titles[i]+'</b><small>'+status+(active&&s==='Save failure'?'<span class="error"> Couldn’t confirm. Retry</span>':'')+'</small></div>'
+ }
+ if(child)body+='<div class="rows">'+[0,1,2].map(row).join('')+'</div>'
+ else body+=names.map((name,i)=>'<div class="group"><h3>'+identity(i)+'</h3><div class="rows">'+(i===0?row(0)+row(1):i===1?row(2):'<p>No active Todos.</p>')+'</div></div>').join('')
+ body+='<button>Sign out</button>'
+ }
+ main.innerHTML=nav+'<section class="'+(form?'form':child?'child':'')+'">'+body+'</section>'
+}
+document.querySelectorAll('select').forEach(select=>select.addEventListener('change',render))
+main.addEventListener('click',e=>{
+ const button=e.target.closest('.done')
+ if(!button)return
+ const row=button.parentElement
+ button.disabled=true
+ row.className='row confirmed celebrate '+(effect.selectedIndex?'rays':'leaves')
+ button.innerHTML='✓'+Array.from({length:8},(_,i)=>'<i style="--angle:'+i*45+'deg"></i>').join('')
+ row.querySelector('small').textContent='Completed'
+ ;(main.querySelector('.done:enabled')||main.querySelector('h2')).focus()
+ setTimeout(()=>row.remove(),1600)
+})
+render()
+</script>
+</html>

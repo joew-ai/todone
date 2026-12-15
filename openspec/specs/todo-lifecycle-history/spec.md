@@ -1,7 +1,7 @@
 # todo-lifecycle-history Specification
 
 ## Purpose
-TBD - created by archiving change manage-todo-lifecycle-and-history. Update Purpose after archive.
+Define parent-controlled Todo lifecycle operations, conflict-safe corrections, role-scoped completion history, reversible archival, and confirmed product deletion with restricted audit retention.
 
 ## Requirements
 

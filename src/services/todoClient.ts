@@ -16,6 +16,7 @@ import {
   type TodoList,
   type TodoMember,
   type TodoPage,
+  type TodoHistoryPage,
 } from '../../shared/todoContract';
 import {
   APPLICATION_JSON,
@@ -122,7 +123,7 @@ async function readPages<T extends ActiveTodo | HistoricalTodo>(
   try {
     do {
       const { response, body } = await fetchAuthenticatedJson<
-        Omit<TodoPage, 'todos'> & { todos: (ActiveTodo | HistoricalTodo)[] } & ApiFailure
+        (TodoPage | TodoHistoryPage) & ApiFailure
       >(
         url,
         session,
@@ -131,7 +132,7 @@ async function readPages<T extends ActiveTodo | HistoricalTodo>(
       );
       if (!response.ok || !Array.isArray(body?.todos)) return failure(response.status, body);
       if (url === TodoApi.list && members === undefined) {
-        if (!Array.isArray(body.members)) return failure();
+        if (!('members' in body) || !Array.isArray(body.members)) return failure();
         members = normalizeMembers(body.members);
       }
       for (const todo of body.todos) {

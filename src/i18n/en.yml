@@ -26,6 +26,7 @@
       'invalidRequest': 'We could not read this Todo request.',
       'confirmation': 'Confirm deletion to remove this Todo.',
       'parent': 'Parent',
+      'member': 'Family member',
       'invalidKey': 'This request needs a valid idempotency key.',
       'keyConflict': 'This request has already been used with different details.',
       'conflict': 'This Todo changed. Refresh the list and try again.',

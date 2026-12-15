@@ -33,7 +33,7 @@ import {
   enforceCapability,
 } from '../authorization/enforcement';
 import {
-  MembershipResolutionKind,
+  HouseholdRole,
   HouseholdErrorCode,
   MAX_IDEMPOTENCY_KEY_LENGTH,
 } from '../households/constants';
@@ -395,9 +395,13 @@ export const createHandler = todoHandler(
   },
 );
 
-async function visibleMember({ repository, principal }: Context, memberId: string) {
+async function visibleMember(
+  { repository, principal }: Context,
+  memberId: string,
+  known?: HouseholdMemberTarget,
+) {
   const { householdId } = principal;
-  const target = await repository.getHouseholdMemberTarget(householdId, memberId);
+  const target = known ?? (await repository.getHouseholdMemberTarget(householdId, memberId));
   if (
     !target ||
     target.memberId !== memberId ||
@@ -406,41 +410,34 @@ async function visibleMember({ repository, principal }: Context, memberId: strin
     return null;
   return target;
 }
-const INCONSISTENT_ACTOR = 'TODO_ACTOR_INCONSISTENT';
+
 // Scope caches to one response so profile changes are visible on the next request.
 function historyPresenter(context: Context) {
   const { repository, principal } = context;
   const { householdId } = principal;
   const members = new Map<string, Promise<TodoIdentity | null>>();
   const actors = new Map<string, Promise<TodoIdentity | null>>();
-  async function readMember(memberId: string) {
-    const target = await visibleMember(context, memberId);
+  async function readMember(memberId: string, known?: HouseholdMemberTarget) {
+    const target = await visibleMember(context, memberId, known);
     if (!target) return null;
     const profile = await repository.getProfile(householdId, memberId);
     const identity = {
       memberId,
-      displayName: profile?.displayName ?? messages.todoApi.parent,
+      displayName:
+        profile?.displayName ??
+        (target.role === HouseholdRole.parent ? messages.todoApi.parent : messages.todoApi.member),
       color: profile?.color,
     };
-    // The scoped target already verifies this identity. A password reset invalidates
-    // the actor's sessions without changing authorship of a past completion.
-    actors.set(target.sub, Promise.resolve(identity));
     return identity;
   }
-  function member(memberId: string) {
-    if (!members.has(memberId)) members.set(memberId, readMember(memberId));
+  function member(memberId: string, known?: HouseholdMemberTarget) {
+    if (!members.has(memberId)) members.set(memberId, readMember(memberId, known));
     return members.get(memberId)!;
   }
   async function readActor(sub: string) {
-    const resolution = await repository.resolveMembership(sub);
-    if (resolution.kind === MembershipResolutionKind.inconsistent)
-      throw new Error(INCONSISTENT_ACTOR);
-    if (
-      resolution.kind !== MembershipResolutionKind.active ||
-      resolution.membership.household.householdId !== householdId
-    )
-      return null;
-    return member(resolution.membership.memberId);
+    const target = await repository.getHistoryActor(householdId, sub);
+    if (!target) return null;
+    return member(target.memberId, target);
   }
   function actor(sub: string) {
     if (!actors.has(sub)) actors.set(sub, readActor(sub));

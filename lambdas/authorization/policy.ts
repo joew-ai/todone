@@ -278,15 +278,24 @@ export function principalCapabilities(principal: Principal): CapabilityKey[] {
     ),
   );
 }
+// Registering a Todo read decision must never turn it into a client action.
+const todoActions: readonly CapabilityKey[] = [
+  Capability.todoArchive,
+  Capability.todoComplete,
+  Capability.todoDelete,
+  Capability.todoEdit,
+  Capability.todoReopen,
+  Capability.todoRestore,
+];
+const assigneeActions: readonly CapabilityKey[] = [Capability.todoAssign];
+const otherActions = capabilityKeys.filter((key) => {
+  const scope = capabilityRegistry[key];
+  return scope !== 'principal' && scope !== 'todo' && scope !== 'todo-assignee';
+});
+
 export function allowedActions(principal: Principal, context: PolicyContext): CapabilityKey[] {
-  return serializeCapabilities(
-    capabilityKeys.filter(
-      (key) =>
-        capabilityRegistry[key] !== 'principal' &&
-        key !== Capability.todoIdentityRead &&
-        key !== Capability.todoRead &&
-        key !== Capability.todoCompletionRead &&
-        decide(principal, key, context).allowed,
-    ),
-  );
+  let candidates: readonly CapabilityKey[] = otherActions;
+  if (context.kind === 'todo') candidates = todoActions;
+  if (context.kind === 'todo-assignee') candidates = assigneeActions;
+  return serializeCapabilities(candidates.filter((key) => decide(principal, key, context).allowed));
 }

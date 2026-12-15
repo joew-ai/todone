@@ -322,3 +322,27 @@ describe('Todo lifecycle policy', () => {
     }
   }
 });
+
+it('publishes only eligible transitions on Todo rows and assignment choices', () => {
+  const todo = contexts.todo as Extract<PolicyContext, { kind: 'todo' }>;
+  const completed = { ...todo, status: 'COMPLETE' as const, completedBy: child.sub };
+  const archived = { ...todo, status: 'ARCHIVED' as const };
+  const assignee = contexts['todo-assignee']!;
+  expect(allowedActions(parent, assignee)).toEqual([Capability.todoAssign]);
+  expect(allowedActions(child, assignee)).toEqual([]);
+  expect(allowedActions(parent, todo)).toEqual([
+    Capability.todoArchive,
+    Capability.todoComplete,
+    Capability.todoDelete,
+    Capability.todoEdit,
+  ]);
+  expect(allowedActions(parent, completed)).toEqual([
+    Capability.todoArchive,
+    Capability.todoDelete,
+    Capability.todoReopen,
+  ]);
+  expect(allowedActions(parent, archived)).toEqual([Capability.todoDelete, Capability.todoRestore]);
+  expect(allowedActions(child, todo)).toEqual([Capability.todoComplete]);
+  expect(allowedActions(child, completed)).toEqual([Capability.todoReopen]);
+  expect(allowedActions(child, archived)).toEqual([]);
+});

@@ -28,8 +28,15 @@ test('a parent archives overdue work, restores it and deliberately confirms dele
   );
   await choose(page, active, 'Archive');
   await expect(page.getByText('Todo archived.', { exact: true })).toBeVisible();
+  const currentSection = page
+    .getByRole('navigation', { name: 'Application' })
+    .locator('[aria-current="page"]');
+  await expect(currentSection).toHaveText('Todos');
   await link(page, 'History').press('Enter');
   await expect(page).toHaveURL(/\/todos\/history$/);
+  await expect(currentSection).toHaveText('Todos');
+  await expect(link(page, 'History')).toHaveAttribute('aria-current', 'page');
+  await expect(link(page, 'Active')).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(/Archived by Alex/)).toBeVisible();
   await page.reload();
   await choose(page, archived, 'Restore');

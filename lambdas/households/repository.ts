@@ -58,6 +58,24 @@ import type {
   SaveProfileResult,
 } from './model';
 
+// Credential cutoffs apply to presented tokens, not the author of a stored event.
+// Still verify revocation, tenant and both directions of the member binding.
+async function historyActor(
+  store: ConditionalRecordStore,
+  repository: HouseholdRepository,
+  householdId: string,
+  sub: string,
+) {
+  if (await isRevoked(store, sub)) return null;
+  const lookup = await store.read(membershipLookupKey(sub));
+  if (!lookup || lookup.householdId !== householdId) return null;
+  const inconsistent = 'TODO_ACTOR_INCONSISTENT';
+  if (typeof lookup.memberId !== 'string' || !lookup.memberId) throw new Error(inconsistent);
+  const target = await repository.getHouseholdMemberTarget(householdId, lookup.memberId);
+  if (!target || target.sub !== sub) throw new Error(inconsistent);
+  return target;
+}
+
 export class DynamoHouseholdRepository implements HouseholdRepository {
   readonly todos: TodoRepository;
   private get recordStore(): ConditionalRecordStore {
@@ -264,6 +282,9 @@ export class DynamoHouseholdRepository implements HouseholdRepository {
     return sortDirectoryMembers(members);
   }
 
+  getHistoryActor(householdId: string, sub: string) {
+    return historyActor(this.recordStore, this, householdId, sub);
+  }
   async getHouseholdMemberTarget(
     householdId: string,
     memberId: string,
@@ -626,6 +647,9 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
     return sortDirectoryMembers(directory);
   }
 
+  getHistoryActor(householdId: string, sub: string) {
+    return historyActor(this.recordStore, this, householdId, sub);
+  }
   async getHouseholdMemberTarget(
     householdId: string,
     memberId: string,

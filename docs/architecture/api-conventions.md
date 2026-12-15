@@ -381,7 +381,7 @@ unknown action strings. Retain revocation-aware repository checks throughout rol
 
 Mutation bodies carry the last read positive integer version. A stale write or incompatible state returns 409 with `TODO_CONFLICT` and an authorized `current` representation. Deleted and out-of-scope targets return 404. Replaying a creation after archival returns a conflict with current state. Replaying after deletion returns a conflict without Todo data.
 
-History returns completed and archived Todos newest first. Parents see the household and children see only their own assignments. Each page resolves assignee and event actor names and colors from live profiles. History omits usernames and Cognito subjects. A parent awaiting profile setup appears as Parent.
+History returns completed and archived Todos newest first. Parents see the household and children see only their own assignments. Each page resolves assignee and event actor names and colors from live profiles. History omits usernames and Cognito subjects. A parent awaiting profile setup appears as Parent. Other active members without a profile appear as Family member. Actor identity comes from current household membership independently of the actor’s session cutoff. The requesting caller must still pass all session checks.
 
 The server validates each decoded cursor against the current authorized sort-key prefix before reading data. The digest detects context mismatches and does not establish access. Out-of-scope or malformed continuations return 400. The active list keeps first-page profiles for the duration of the paginated load. On active-list parent continuations, the server checks the current eligibility of assignees on that page without rereading the directory or profiles.
 

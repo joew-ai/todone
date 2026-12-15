@@ -39,6 +39,7 @@ export const MAX_TODO_TITLE_LENGTH = 200;
 export interface TodoMessages {
   confirmation: string;
   parent: string;
+  member: string;
   title: string;
   assignee: string;
   dueDate: string;

@@ -730,11 +730,33 @@ it('does not present an actor lookup failure as empty history', async () => {
   expect((await completeHandler(request('parent', { version: 1 }, todoId), d)).statusCode).toBe(
     200,
   );
-  const resolve = d.repository.resolveMembership.bind(d.repository);
-  vi.spyOn(d.repository, 'resolveMembership').mockImplementation(async (sub, iat) =>
-    sub === 'parent' ? { kind: 'inconsistent' } : resolve(sub, iat),
-  );
+  vi.spyOn(d.repository, 'getHistoryActor').mockRejectedValue(new Error('inconsistent'));
   const failed = await historyHandler(request('child'), d);
   expect(failed.statusCode).toBe(500);
   expect(failed.body).not.toMatch(/todos|Tidy|inconsistent/);
+});
+
+it('resolves an actor distinct from the assignee even after a credential cutoff', async () => {
+  const d = await fixture();
+  const { todoId } = await assigned(d);
+  await completeHandler(request('parent', { version: 1 }, todoId), d);
+  await d.repository.advanceCredentialsValidAfter('parent', '2026-01-01T00:00:00Z');
+  expect((await historyHandler(request('parent'), d)).statusCode).toBe(401);
+  const page = await historyHandler(request('child'), d);
+  expect(JSON.parse(page.body!).todos).toMatchObject([
+    { todoId, completedBy: { displayName: 'Robin' }, assignee: { displayName: 'child name' } },
+  ]);
+  const conflict = await reopenHandler(request('child', { version: 1 }, todoId), d);
+  expect(conflict.statusCode).toBe(409);
+  expect(JSON.parse(conflict.body!).current.completedBy.displayName).toBe('Robin');
+});
+it('distinguishes parents and children if profiles are unavailable', async () => {
+  const d = await fixture();
+  const { todoId } = await assigned(d);
+  await completeHandler(request('parent', { version: 1 }, todoId), d);
+  vi.spyOn(d.repository, 'getProfile').mockResolvedValue(null);
+  const page = await historyHandler(request('parent'), d);
+  expect(JSON.parse(page.body!).todos).toMatchObject([
+    { todoId, completedBy: { displayName: 'Parent' }, assignee: { displayName: 'Family member' } },
+  ]);
 });

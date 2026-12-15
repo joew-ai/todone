@@ -82,6 +82,10 @@ sequenceDiagram
 
 ## Todo lifecycle and history
 
+Use **Active** at `/todos` and **History** at `/todos/history` to switch views. The [compact and wide references](references/todo-history.html) show the same row actions in both layouts. History is newest first. It shows the current assignee for parents, each event’s actor and the household-local timestamp with a zone. If the device cannot interpret the household timezone, it shows the exact instant in UTC with a visible zone.
+
+Open a row’s **Actions** button to see the permitted corrections. Edits reuse the assignment form. Deletion is separate from reversible actions and starts with focus on **Cancel**. Escape or Cancel dismisses an unsaved dialog and returns focus to the row. While a change is being saved the dialog stays open and duplicate actions are disabled. After success the view announces the change, returns focus to the heading and reloads the list. A failed reload offers retry without displaying a removed row. A competing edit keeps the draft in memory until the parent cancels or explicitly discards it to load the latest list.
+
 - Parents can edit title, date, and assignee only while a Todo is active.
 - The completing child can undo their own completion while the Todo remains assigned to them. Any parent can reopen a completed household Todo through the same versioned transition.
 - A parent can archive active or complete work. Restore returns to the exact pre-archive state. Archived work cannot otherwise be changed.

@@ -53,6 +53,7 @@ const hasApplicationNavigation = computed(() =>
             !hasCapability(activeCapabilities, Capability.childManage)
           "
           :to="{ name: AppRouteName.childHome }"
+          :class="{ 'router-link-exact-active': route?.name === AppRouteName.todoHistory }"
           class="app-navigation-link"
         >
           <ListTodo :size="18" aria-hidden="true" />

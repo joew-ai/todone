@@ -1,3 +1,4 @@
+import { TodoStatus } from '../../shared/todoContract';
 import {
   Capability,
   capabilityKeys,
@@ -42,7 +43,8 @@ export type PolicyContext =
       kind: 'todo';
       householdId: string;
       assigneeMemberId: string;
-      status: 'ACTIVE' | 'COMPLETE';
+      status: (typeof TodoStatus)[keyof typeof TodoStatus];
+      completedBy?: string;
       version: number;
     }
   | { kind: 'activation'; sub: string; proofVerified: boolean; bindingCurrent: boolean }
@@ -153,23 +155,41 @@ const pending: Rule = (p, c) => {
     return DENY_CONTEXT;
   return ALLOW;
 };
-function todoInState(status: 'ACTIVE' | 'COMPLETE'): Rule {
+type TodoState = Extract<PolicyContext, { kind: 'todo' }>['status'];
+const allTodoStates = Object.values(TodoStatus);
+function todoInState(
+  states: TodoState[],
+  access: 'assigned' | 'parent' | 'completer' = 'assigned',
+): Rule {
   return (principal, context) => {
     if (!isActivePrincipal(principal)) return DENY_PRINCIPAL;
     if (
       context?.kind !== 'todo' ||
-      context.status !== status ||
+      !states.includes(context.status) ||
       !context.assigneeMemberId ||
       context.householdId !== principal.householdId ||
       !Number.isSafeInteger(context.version) ||
       context.version < 1
     )
       return DENY_CONTEXT;
-    if (principal.kind === 'active-parent' || principal.memberId === context.assigneeMemberId)
-      return ALLOW;
-    return DENY_CONTEXT;
+    if (principal.kind === 'active-parent') return ALLOW;
+    if (access === 'parent' || principal.memberId !== context.assigneeMemberId) return DENY_CONTEXT;
+    if (access === 'completer' && (!principal.sub || principal.sub !== context.completedBy))
+      return DENY_CONTEXT;
+    return ALLOW;
   };
 }
+const activeTodoMember: Rule = (p, c) => {
+  if (!isActivePrincipal(p)) return DENY_PRINCIPAL;
+  if (
+    c?.kind !== 'todo-assignee' ||
+    c.householdId !== p.householdId ||
+    !c.memberId ||
+    c.activationState !== 'ACTIVE'
+  )
+    return DENY_CONTEXT;
+  return ALLOW;
+};
 /** Exhaustive mapping: adding a key cannot silently inherit another operation's rule. */
 const rules = {
   [Capability.householdBootstrap]: (p) => {
@@ -191,19 +211,22 @@ const rules = {
   [Capability.todoList]: active,
   [Capability.todoListHousehold]: parent,
   [Capability.todoCreate]: parent,
+  [Capability.todoIdentityRead]: activeTodoMember,
   [Capability.todoAssign]: (p, c) => {
     if (p.kind !== 'active-parent') return DENY_PRINCIPAL;
-    if (
-      c?.kind !== 'todo-assignee' ||
-      c.householdId !== p.householdId ||
-      !c.memberId ||
-      c.activationState !== 'ACTIVE'
-    )
-      return DENY_CONTEXT;
-    return ALLOW;
+    return activeTodoMember(p, c);
   },
-  [Capability.todoComplete]: todoInState('ACTIVE'),
-  [Capability.todoCompletionRead]: todoInState('COMPLETE'),
+  [Capability.todoComplete]: todoInState([TodoStatus.active]),
+  [Capability.todoCompletionRead]: todoInState([TodoStatus.complete]),
+  [Capability.todoHistory]: active,
+  [Capability.todoHistoryHousehold]: parent,
+  [Capability.todoManage]: parent,
+  [Capability.todoRead]: todoInState(allTodoStates),
+  [Capability.todoEdit]: todoInState([TodoStatus.active], 'parent'),
+  [Capability.todoArchive]: todoInState([TodoStatus.active, TodoStatus.complete], 'parent'),
+  [Capability.todoRestore]: todoInState([TodoStatus.archived], 'parent'),
+  [Capability.todoReopen]: todoInState([TodoStatus.complete], 'completer'),
+  [Capability.todoDelete]: todoInState(allTodoStates, 'parent'),
   [Capability.childCreate]: parent,
   [Capability.parentCreate]: parent,
   [Capability.childManage]: parent,
@@ -258,7 +281,12 @@ export function principalCapabilities(principal: Principal): CapabilityKey[] {
 export function allowedActions(principal: Principal, context: PolicyContext): CapabilityKey[] {
   return serializeCapabilities(
     capabilityKeys.filter(
-      (key) => capabilityRegistry[key] !== 'principal' && decide(principal, key, context).allowed,
+      (key) =>
+        capabilityRegistry[key] !== 'principal' &&
+        key !== Capability.todoIdentityRead &&
+        key !== Capability.todoRead &&
+        key !== Capability.todoCompletionRead &&
+        decide(principal, key, context).allowed,
     ),
   );
 }

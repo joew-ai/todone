@@ -88,6 +88,30 @@ test('a parent assigns a Todo and an independently signed-in child completes it 
     await page.reload();
     await expect(page.getByRole('heading', { name: displayName })).toBeVisible();
     await expect(parentAction).toHaveCount(0);
+    const history = (view: Page) => view.getByRole('link', { name: 'History', exact: true });
+    const actions = (view: Page) =>
+      view.getByRole('button', { name: 'Actions for ' + title, exact: true });
+    await history(page).click();
+    await expect(page.getByText('Completed by ' + displayName, { exact: false })).toBeVisible();
+    await history(child).click();
+    await actions(child).press('Enter');
+    await child.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(child.getByText('Completion undone.', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Active', exact: true }).click();
+    await expect(parentAction).toBeVisible();
+    await actions(page).click();
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await expect(page.getByText('Todo archived.', { exact: true })).toBeVisible();
+    await child.reload();
+    await expect(child.getByText(title, { exact: true })).toBeVisible();
+    await expect(actions(child)).toHaveCount(0);
+    await history(page).click();
+    await actions(page).click();
+    await page.getByRole('button', { name: 'Delete…', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Todo', exact: true }).click();
+    await expect(page.getByText('Todo deleted.', { exact: true })).toBeVisible();
+    await child.reload();
+    await expect(child.getByText(/No history yet/)).toBeVisible();
   } finally {
     await childContext.close();
   }

@@ -29,6 +29,7 @@ export interface ChildRemovalStep {
 const REPLAY_PREFIX = childProvisionReplayKey('', '').sk;
 /** Every deployed child-associated entity must extend this registry and failure-boundary tests. */
 export const childRemovalSteps: readonly ChildRemovalStep[] = [
+  // One assignment index covers live Todos, both history scopes and restricted deletion audits.
   { kind: 'todos', remove: removeAssignedTodos },
   {
     kind: 'profile',

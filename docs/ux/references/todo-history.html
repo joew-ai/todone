@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Todone · Todo lifecycle references</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1e8;color:#2e2925;font:1rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:59rem;margin:auto}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:1.8rem;color:#143d2e;letter-spacing:-.035em}
+section,header{margin:1rem auto;padding:1rem}
+section{background:#fffcf6}
+header p{max-width:66ch}
+nav,.controls,.heading{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem}
+.heading{justify-content:space-between}
+nav{color:#1f563f;font-weight:650;margin:.65rem 0 1.25rem;gap:1.5rem}
+nav span{padding:.5rem .2rem}
+nav b{padding:.5rem .2rem;border-bottom:3px solid #1f563f}
+button{font:inherit;font-weight:650;color:#1f563f;background:transparent;border:1px solid #1f563f;border-radius:.7rem;min-width:44px;min-height:44px;padding:.4rem .7rem}
+article{display:grid;grid-template-columns:1fr auto;align-items:start;gap:.45rem 1rem;border-top:1px solid #143d2e30;padding:1.15rem 1rem;margin:0 -1rem}
+article:last-child{border-bottom:1px solid #143d2e30}
+article p{font-size:.92rem;color:#504943}
+article small{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:#245e6d;margin-right:.35rem}
+.controls{grid-column:1/-1}
+.more{border:0;font-size:1.15rem}
+.error,.delete{color:#90382d;font-weight:650}
+.delete{border:0;text-decoration:underline;margin-left:auto}
+.danger{color:#fffcf6;background:#90382d;border:none}
+.child{background:#e2eff1}
+.confirm{background:#143d2e55;padding:2rem 1rem}
+.confirm div{max-width:30rem;border-radius:1.15rem;background:#fffcf6;padding:1.25rem;margin:auto}
+.confirm p,.status p{margin:.85rem 0}
+@media(min-width:768px){section{padding:1.5rem} article{margin:0 -1.5rem;padding:1.25rem 1.5rem} article p{display:inline} article p+p::before{content:' · '} article b{display:block}}
+</style>
+<main>
+<header><h1>Todo history and corrections</h1><p>Static states use fictional people. Compare family and child views at phone and desktop widths. The first action group on each list is expanded.</p></header>
+<section>
+<div class="heading"><h2>Family history</h2><button>Refresh</button></div>
+<nav><span>Active</span><b>History</b></nav>
+<article><div><b>Pack the library books and the signed permission slip for tomorrow’s field trip</b><p><small></small>Jamie</p><p>Completed by Jamie</p><p>Dec 13, 2026, 8:10 PM CST</p></div><button class="more">···</button>
+<div class="controls"><button>Reopen</button><button>Archive</button><button class="delete">Delete…</button></div></article>
+<article><div><b>Put away the clean towels</b><p><small style="background:#5d4163"></small>Sam</p><p>Archived by Alex</p><p>Dec 12, 2026, 9:20 AM CST</p><div><p>Completed by Sam</p><p>Dec 11, 2026, 7:24 PM CST</p></div></div><button class="more">···</button></article>
+</section>
+<section class="child">
+<div class="heading"><h2>My history</h2><button>Refresh</button></div>
+<nav><span>Active</span><b>History</b></nav>
+<article><div><b>Pack the library books and the signed permission slip for tomorrow’s field trip</b><p>Completed by Jamie</p><p>Dec 13, 2026, 8:10 PM CST</p></div><button class="more">···</button><div class="controls"><button>Undo</button></div></article>
+<article><div><b>Feed the cat</b><p>Completed by Alex</p><p>Dec 13, 2026, 6:02 AM CST</p></div></article>
+</section>
+<section>
+<div class="heading"><h2>Family Todos</h2><button>Refresh</button></div>
+<nav><b>Active</b><span>History</span></nav>
+<h3>Jamie</h3>
+<article><div><b>◯　Bring in the recycling bins</b><p class="error">Overdue · Dec 10, 2026</p></div><button class="more">···</button>
+<div class="controls"><button>Edit</button><button>Archive</button><button class="delete">Delete…</button></div></article>
+</section>
+<section class="confirm"><div><h2>Delete Todo?</h2><p><b>Bring in the recycling bins</b></p><p>This removes the Todo from all lists and history. You can’t undo this. Archive it instead if you may need it later.</p><footer class="controls"><button>Cancel</button><button class="danger">Delete Todo</button></footer></div></section>
+<section class="status"><h2>List states</h2><p>Loading history…</p><h3>No history yet</h3><p>Completed and archived Todos will appear here.</p><p class="error">We couldn’t load history.</p><button>Try again</button><p class="error">This Todo changed. Refresh the list and try again.</p><p>Current title · Bring in the blue recycling bins</p><button>Refresh</button><p>This item is unavailable.</p></section>
+</main>
+</html>

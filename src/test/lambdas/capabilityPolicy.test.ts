@@ -61,6 +61,9 @@ const contexts: Record<string, PolicyContext> = {
 };
 const childAllowed = [
   Capability.todoList,
+  Capability.todoRead,
+  Capability.todoIdentityRead,
+  Capability.todoHistory,
   Capability.todoComplete,
   Capability.householdRead,
   Capability.profileSelfRead,
@@ -73,6 +76,11 @@ const childAllowed = [
 const parentAllowed = [
   ...childAllowed,
   Capability.todoCreate,
+  Capability.todoHistoryHousehold,
+  Capability.todoManage,
+  Capability.todoEdit,
+  Capability.todoArchive,
+  Capability.todoDelete,
   Capability.todoAssign,
   Capability.todoListHousehold,
   Capability.childCreate,
@@ -157,10 +165,16 @@ describe('central capability registry and policy', () => {
     const todo = contexts.todo as Extract<PolicyContext, { kind: 'todo' }>;
     for (const p of [parent, child]) {
       for (const activationState of ['ACTIVE', 'PENDING_ACTIVATION', 'INACTIVE'] as const) {
+        expect(
+          decide(p, Capability.todoIdentityRead, { ...assignee, activationState }).allowed,
+        ).toBe(activationState === 'ACTIVE');
         expect(decide(p, Capability.todoAssign, { ...assignee, activationState }).allowed).toBe(
           p === parent && activationState === 'ACTIVE',
         );
       }
+      expect(
+        decide(p, Capability.todoIdentityRead, { ...assignee, householdId: 'other' }).allowed,
+      ).toBe(false);
       expect(decide(p, Capability.todoAssign, { ...assignee, householdId: 'other' }).allowed).toBe(
         false,
       );
@@ -254,4 +268,57 @@ describe('central capability registry and policy', () => {
         }),
       ).toEqual({ kind: `active-${role}`, sub: 'caller', memberId: 'member', householdId: 'home' });
   });
+});
+
+describe('Todo lifecycle policy', () => {
+  for (const status of ['ACTIVE', 'COMPLETE', 'ARCHIVED'] as const) {
+    for (const actor of [parent, child]) {
+      it(`${actor.kind} on ${status} requires trusted assignment, actor, household and version`, () => {
+        const isParent = actor === parent;
+        for (const assigneeMemberId of ['self', 'other']) {
+          for (const completedBy of ['caller', 'peer', undefined]) {
+            const context = {
+              kind: 'todo' as const,
+              householdId: 'home',
+              version: 2,
+              status,
+              assigneeMemberId,
+              completedBy,
+            };
+            const own = assigneeMemberId === actor.memberId;
+            const expected = [
+              [Capability.todoRead, isParent || own],
+              [Capability.todoEdit, isParent && status === 'ACTIVE'],
+              [Capability.todoArchive, isParent && status !== 'ARCHIVED'],
+              [Capability.todoRestore, isParent && status === 'ARCHIVED'],
+              [Capability.todoDelete, isParent],
+              [
+                Capability.todoReopen,
+                status === 'COMPLETE' && (isParent || (own && completedBy === actor.sub)),
+              ],
+            ] as const;
+            for (const [key, grant] of expected) {
+              expect(decide(actor, key, context).allowed, key).toBe(grant);
+              expect(decide(actor, key, { ...context, householdId: 'foreign' }).allowed).toBe(
+                false,
+              );
+              expect(decide(actor, key, { ...context, version: 0 }).allowed).toBe(false);
+              expect(
+                decide(actor, Capability.completedReplay, {
+                  kind: 'receipt',
+                  callerSub: actor.sub,
+                  operation: key,
+                  completed: true,
+                  requestMatched: true,
+                }).allowed,
+              ).toBe(false);
+              expect(allowedActions(actor, context).includes(key)).toBe(
+                grant && key !== Capability.todoRead,
+              );
+            }
+          }
+        }
+      });
+    }
+  }
 });

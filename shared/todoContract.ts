@@ -2,8 +2,22 @@ import type { CapabilityKey } from './authorizationCapabilities';
 import type { ProfileColorId } from './profilePalette';
 
 const collection = '/api/v1/todos';
+const item = (todoId: string) => `${collection}/${encodeURIComponent(todoId)}`;
+const itemRoute = `${collection}/{todoId}`;
+export type TodoMutation = 'edit' | 'archive' | 'restore' | 'reopen' | 'delete';
 export const TodoApi = {
   list: collection,
+  history: `${collection}/history`,
+  editRoute: itemRoute,
+  deleteRoute: itemRoute,
+  archiveRoute: `${itemRoute}/archives`,
+  restoreRoute: `${itemRoute}/restorations`,
+  reopenRoute: `${itemRoute}/reopenings`,
+  edit: item,
+  delete: item,
+  archive: (todoId: string) => `${item(todoId)}/archives`,
+  restore: (todoId: string) => `${item(todoId)}/restorations`,
+  reopen: (todoId: string) => `${item(todoId)}/reopenings`,
   create: collection,
   completionRoute: `${collection}/{todoId}/completions`,
   complete: (todoId: string) => `${collection}/${encodeURIComponent(todoId)}/completions`,
@@ -12,16 +26,20 @@ export const TodoApi = {
   assigneesView: 'assignees',
 } as const;
 
-export const TodoStatus = { active: 'ACTIVE', complete: 'COMPLETE' } as const;
+export const TodoStatus = { active: 'ACTIVE', complete: 'COMPLETE', archived: 'ARCHIVED' } as const;
 export const TodoError = {
   title: 'INVALID_TODO_TITLE',
   assignee: 'INVALID_TODO_ASSIGNEE',
   dueDate: 'INVALID_TODO_DUE_DATE',
   version: 'INVALID_TODO_VERSION',
   conflict: 'TODO_CONFLICT',
+  confirmation: 'TODO_CONFIRMATION_REQUIRED',
 } as const;
 export const MAX_TODO_TITLE_LENGTH = 200;
 export interface TodoMessages {
+  confirmation: string;
+  parent: string;
+  member: string;
   title: string;
   assignee: string;
   dueDate: string;
@@ -44,12 +62,27 @@ export interface ActiveTodo extends CreateTodoInput {
   version: number;
   allowedActions: CapabilityKey[];
 }
-export interface TodoMember {
-  /** Only returned to parents when more than one member uses the same visible name. */
-  username?: string;
+export interface TodoIdentity {
   memberId: string;
   displayName: string;
   color?: ProfileColorId;
+}
+export interface HistoricalTodo extends Omit<ActiveTodo, 'status'> {
+  status: typeof TodoStatus.complete | typeof TodoStatus.archived;
+  assignee: TodoIdentity;
+  completedAt?: string;
+  completedBy?: TodoIdentity;
+  archivedAt?: string;
+  archivedBy?: TodoIdentity;
+  preArchiveStatus?: typeof TodoStatus.active | typeof TodoStatus.complete;
+}
+export interface TodoHistoryPage {
+  todos: HistoricalTodo[];
+  nextCursor?: string;
+}
+export interface TodoMember extends TodoIdentity {
+  /** Only returned to parents when more than one member uses the same visible name. */
+  username?: string;
   allowedActions: CapabilityKey[];
 }
 export interface TodoAssignees {

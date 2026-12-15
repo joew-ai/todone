@@ -131,6 +131,8 @@ export interface HouseholdRepository {
   getProfile(householdId: string, memberId: string): Promise<Profile | null>;
   saveProfile(input: SaveProfileInput): Promise<SaveProfileResult>;
   listFamilyMembers(householdId: string): Promise<FamilyDirectoryMember[]>;
+  /** Historical identity only. Never use this to authenticate a caller. */
+  getHistoryActor(householdId: string, sub: string): Promise<HouseholdMemberTarget | null>;
   getHouseholdMemberTarget(
     householdId: string,
     memberId: string,

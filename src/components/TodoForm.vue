@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { todoConflictDetails } from '../presentation/todoConflict';
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
@@ -7,23 +8,36 @@ import {
   isValidDueDate,
   MAX_TODO_TITLE_LENGTH,
   type CreateTodoInput,
+  type ActiveTodo,
   type TodoMember,
 } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
-import { createTodo } from '../services/todoClient';
+import { createTodo, mutateTodo } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
 import TodoIdentity from './TodoIdentity.vue';
 
-const props = defineProps<{ members: TodoMember[]; cancelTo: RouteLocationRaw }>();
-const emit = defineEmits<{ created: []; unavailable: [message: string] }>();
+const props = defineProps<{
+  members: TodoMember[];
+  cancelTo?: RouteLocationRaw;
+  todo?: ActiveTodo;
+}>();
+const emit = defineEmits<{
+  created: [];
+  edited: [];
+  cancel: [];
+  refresh: [];
+  writing: [busy: boolean];
+  unavailable: [message: string];
+}>();
 const session = useSessionController();
 const copy = messages.todos;
 const assignable = computed(() =>
   props.members.filter((m) => hasCapability(m.allowedActions, Capability.todoAssign)),
 );
-const title = ref('');
-const member = ref('');
-const date = ref('');
+const title = ref(props.todo?.title ?? '');
+const member = ref(props.todo?.assigneeMemberId ?? '');
+const date = ref(props.todo?.dueDate ?? '');
+const conflict = ref(false);
 const dateInput = ref<globalThis.HTMLInputElement | null>(null);
 const alert = ref<globalThis.HTMLElement | null>(null);
 const busy = ref(false);
@@ -62,8 +76,15 @@ async function showError(message: string) {
   alert.value?.focus();
 }
 
+function creationKey(draft: CreateTodoInput) {
+  if (!previous || !unchanged(draft))
+    previous = { input: draft, key: globalThis.crypto.randomUUID() };
+  return previous.key;
+}
+
 async function save() {
-  if (busy.value || session.capabilitiesStale.value) return;
+  if (busy.value || session.capabilitiesStale.value || conflict.value) return;
+  if (props.todo && !hasCapability(props.todo.allowedActions, Capability.todoEdit)) return;
   fields.value = {};
   error.value = '';
   const draft = input.value;
@@ -74,17 +95,26 @@ async function save() {
     fields.value.dueDate = messages.todoApi.dueDate;
   if (Object.keys(fields.value).length) return showError(copy.validation);
 
-  if (!previous || !unchanged(draft))
-    previous = { input: draft, key: globalThis.crypto.randomUUID() };
   busy.value = true;
+  emit('writing', true);
   const request = session.requestContext();
-  const result = await createTodo(request, draft, previous.key);
+  const result = props.todo
+    ? await mutateTodo(request, props.todo, 'edit', draft)
+    : await createTodo(request, draft, creationKey(draft));
   if (!current || !request.isCurrent()) return;
   if (result.kind === 'success') {
-    emit('created');
+    if (props.todo) emit('edited');
+    else emit('created');
     return;
   }
   busy.value = false;
+  emit('writing', false);
+  if (props.todo && result.conflict) {
+    conflict.value = true;
+    let message = messages.todoApi.conflict;
+    if (result.current) message += ' ' + todoConflictDetails(result.current, props.members);
+    return showError(message);
+  }
   if (result.denied) return emit('unavailable', copy.unavailable);
   for (const field of result.fieldErrors ?? []) {
     if (Object.hasOwn(fieldIds, field.field)) fields.value[field.field] = field.message;
@@ -164,16 +194,26 @@ async function save() {
     </div>
     <div class="form-actions mt-6">
       <button
-        v-if="assignable.length"
+        v-if="assignable.length && !conflict"
         type="submit"
         class="primary"
         :disabled="busy || session.capabilitiesStale.value"
       >
-        {{ busy ? copy.saving : retry ? messages.session.retry : copy.create }}
+        {{ busy ? copy.saving : retry ? messages.session.retry : todo ? copy.save : copy.create }}
       </button>
-      <RouterLink v-if="!busy" :to="cancelTo" replace class="link inline-flex items-center">{{
-        messages.familyManagement.cancel
-      }}</RouterLink>
+      <button v-if="conflict" class="secondary" type="button" @click="emit('refresh')">
+        {{ copy.discard }}
+      </button>
+      <button v-if="todo && !busy" type="button" class="link" @click="emit('cancel')">
+        {{ messages.familyManagement.cancel }}
+      </button>
+      <RouterLink
+        v-else-if="!busy && cancelTo"
+        :to="cancelTo"
+        replace
+        class="link inline-flex items-center"
+        >{{ messages.familyManagement.cancel }}</RouterLink
+      >
       <span v-else role="status" class="sr-only">{{ copy.saving }}</span>
     </div>
   </form>

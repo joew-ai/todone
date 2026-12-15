@@ -145,3 +145,27 @@ describe('credential cutoff persistence', () => {
     await expect(repository.advanceCredentialsValidAfter('missing', cutoff)).rejects.toThrow();
   });
 });
+
+it('scopes historical identity and rejects a mismatched reverse lookup even with a valid cutoff', async () => {
+  const fields = {
+    memberId: { S: 'child' },
+    username: { S: 'child-one' },
+    role: { S: 'child' },
+    activationState: { S: 'ACTIVE' },
+  };
+  const lookup = {
+    Item: { ...fields, householdId: { S: 'house' }, credentialsValidAfter: { S: cutoff } },
+  };
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(lookup)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(lookup)
+    .mockResolvedValueOnce({ Item: { ...fields, sub: { S: 'different' } } })
+    .mockResolvedValueOnce(lookup);
+  const repo = new DynamoHouseholdRepository('table', { send } as unknown as DynamoDBClient);
+  expect(await repo.getHistoryActor('other', 'child-sub')).toBeNull();
+  await expect(repo.getHistoryActor('house', 'child-sub')).rejects.toThrow();
+  expect(send.mock.calls.every(([cmd]) => cmd.input.ConsistentRead)).toBe(true);
+});

@@ -12,6 +12,8 @@ import {
 } from '../../../lambdas/households/repository';
 import {
   activeKey,
+  historyKey,
+  backfillCompletionHistory,
   type ActiveTodoRecord,
   type TodoCreateRequest,
 } from '../../../lambdas/todos/repository';
@@ -351,7 +353,8 @@ describe('Todo DynamoDB adapter', () => {
     const first = send.mock.calls[2]![0].input.TransactItems;
     const retry = transaction(send);
     expect(retry[0]!.ConditionCheck).toEqual(first[0].ConditionCheck);
-    expect(retry).toHaveLength(4);
+    expect(retry).toHaveLength(6);
+    expect(retry.filter((w) => w.Delete?.Key?.sk?.S?.startsWith('HISTORY#'))).toHaveLength(2);
     const deletion = retry.find((item) => item.Delete?.Key?.sk?.S === 'TODO#todo-1')!.Delete!;
     expect(Object.values(deletion.ExpressionAttributeValues!)).toEqual(
       expect.arrayContaining([{ S: 'id-3' }, { N: '2' }, { S: 'COMPLETE' }]),
@@ -461,7 +464,11 @@ describe('Todo DynamoDB adapter', () => {
     const completed = await todos.complete({ todo, ...assignee });
     expect(completed).toMatchObject({ completedAt: instant, completedBy: 'child-sub', version: 2 });
     const writes = transaction(send);
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(5);
+    expect(writes.flatMap((w) => w.Put?.Item?.sk?.S ?? [])).toEqual([
+      historyKey(completed!).sk,
+      historyKey(completed!, assignee.callerMemberId).sk,
+    ]);
     const update = writes.find((w) => w.Update)!.Update!;
     expect(update.Key!.sk).toEqual({ S: 'TODO#todo-1' });
     expect(Object.values(update.ExpressionAttributeNames!)).toEqual(
@@ -489,3 +496,248 @@ describe('Todo DynamoDB adapter', () => {
     expect(await todos.complete({ todo, ...assignee })).toBeNull();
   });
 });
+const parent = {
+  callerMemberId: input.callerMemberId,
+  callerSub: input.callerSub,
+};
+async function createFixture() {
+  const repository = await fixture();
+  const { todos } = repository;
+  const result = await todos.create(input);
+  if (result.kind !== 'created') throw new Error('fixture');
+  return { repository, todos, todo: result.todo };
+}
+describe('Todo lifecycle storage', () => {
+  it('moves assignment and purge keys atomically, clears date and preserves original creation replay', async () => {
+    const { todos, todo, repository } = await createFixture();
+    const edit = {
+      title: '  Reassigned  ',
+      assigneeMemberId: parent.callerMemberId,
+    };
+    const changed = await todos.edit({ todo, ...parent, input: edit });
+    expect(changed).toEqual({
+      ...todo,
+      title: 'Reassigned',
+      assigneeMemberId: parent.callerMemberId,
+      dueDate: undefined,
+      version: 2,
+    });
+    expect(changed).not.toHaveProperty('dueDate');
+    expect(await todos.listActive(input.householdId, assignee.callerMemberId)).toEqual([]);
+    expect(await todos.listActive(input.householdId, parent.callerMemberId)).toEqual([changed]);
+    expect(await todos.findCreateReplay(input)).toEqual({
+      kind: 'replayed',
+      todo: changed,
+    });
+    expect(await todos.edit({ todo, ...parent, input: edit })).toBeNull();
+    const context = await removalContext(repository);
+    await repository.childRemoval.begin(context);
+    expect(await todos.edit({ todo: changed!, ...parent, input })).toBeNull();
+    await repository.childRemoval.purge(context);
+    expect(await todos.listActive(input.householdId)).toEqual([changed]);
+  });
+  it('commits a single version and projection for competing edits, completion and archival', async () => {
+    const { todos, todo } = await createFixture();
+    const results = await Promise.all([
+      todos.edit({ todo, ...parent, input: { ...input, title: 'First' } }),
+      todos.edit({ todo, ...parent, input: { ...input, title: 'Second' } }),
+      todos.complete({ todo, ...assignee }),
+      todos.archive({ todo, ...parent }),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect([
+      ...(await todos.listHistory(input.householdId)),
+      ...(await todos.listActive(input.householdId)),
+    ]).toEqual(results.filter(Boolean));
+  });
+  it('sorts newest first across assignments, scopes the cursor, and keeps a stable tie break', async () => {
+    let t = Date.parse(instant);
+    const { todos } = await fixture(() => new Date(t));
+    for (const key of ['first', 'second', 'third']) {
+      const created = await todos.create({
+        ...input,
+        idempotencyKey: key,
+        title: key,
+        assigneeMemberId: key === 'third' ? parent.callerMemberId : assignee.callerMemberId,
+      });
+      if (created.kind !== 'created') throw new Error('fixture');
+      if (key === 'third') t += 60_000;
+      await todos.archive({ todo: created.todo, ...parent });
+    }
+    const all = await todos.listHistory(input.householdId);
+    expect(all.map((row) => row.title)).toEqual(['third', 'first', 'second']);
+    const scoped = await todos.listHistory(input.householdId, assignee.callerMemberId, {
+      limit: 1,
+    });
+    expect(scoped).toEqual([all[1]]);
+    const after = historyKey(scoped[0]!, assignee.callerMemberId).sk;
+    await todos.restore({ todo: scoped[0]!, ...parent });
+    expect(
+      await todos.listHistory(input.householdId, assignee.callerMemberId, {
+        after,
+        limit: 1,
+      }),
+    ).toEqual([all[2]]);
+    await expect(
+      todos.listHistory(input.householdId, undefined, { after, limit: 1 }),
+    ).rejects.toThrow();
+  });
+  it('restores active and completed states, retaining completion until reopen even at identical timestamps', async () => {
+    const { todos, todo } = await createFixture();
+    const archived = await todos.archive({ todo, ...parent });
+    expect(archived).toMatchObject({
+      preArchiveStatus: 'ACTIVE',
+      archivedAt: instant,
+      archivedBy: parent.callerSub,
+    });
+    expect(await todos.listActive(input.householdId)).toEqual([]);
+    expect(await todos.listHistory(input.householdId)).toEqual([archived]);
+    expect(await todos.delete({ todo, ...parent })).toBe(false);
+    const active = await todos.restore({ todo: archived!, ...parent });
+    expect(active).toEqual({ ...todo, version: 3 });
+    if (active?.status !== 'ACTIVE') throw new Error('fixture');
+    const done = await todos.complete({ todo: active, ...assignee });
+    const stored = await todos.archive({ todo: done!, ...parent });
+    expect(stored).toMatchObject({
+      completedBy: assignee.callerSub,
+      preArchiveStatus: 'COMPLETE',
+    });
+    expect(await todos.listHistory(input.householdId)).toEqual([stored]);
+    const restored = await todos.restore({ todo: stored!, ...parent });
+    expect(restored).toEqual({ ...done, version: 6 });
+    expect(await todos.listHistory(input.householdId)).toEqual([restored]);
+    if (restored?.status !== 'COMPLETE') throw new Error('fixture');
+    const reopened = await todos.reopen({ todo: restored, ...assignee });
+    expect(reopened).toEqual({ ...todo, version: 7 });
+    expect(await todos.listHistory(input.householdId)).toEqual([]);
+    expect(await todos.listActive(input.householdId)).toEqual([reopened]);
+  });
+  it.each(['active', 'complete', 'archived'])(
+    'deletes %s work, retains a full audit and blocks replay until account purge',
+    async (status) => {
+      const { repository, todos, todo } = await createFixture();
+      const complete = status === 'active' ? null : await todos.complete({ todo, ...assignee });
+      const record =
+        status === 'archived'
+          ? await todos.archive({ todo: complete!, ...parent })
+          : (complete ?? todo);
+      expect(await todos.delete({ todo: record!, ...parent })).toBe(true);
+      expect(await todos.delete({ todo: record!, ...parent })).toBe(false);
+      expect(await todos.get(input.householdId, todo.todoId)).toBeNull();
+      expect(await todos.listActive(input.householdId)).toEqual([]);
+      expect(await todos.listHistory(input.householdId)).toEqual([]);
+      expect(await todos.findCreateReplay(input)).toEqual({
+        kind: 'idempotency-conflict',
+      });
+      expect(await todos.create(input)).toEqual({
+        kind: 'idempotency-conflict',
+      });
+      // Read raw local rows only in this storage boundary test. Product repositories have no audit accessor.
+      const rows = Array.from(repository['pendingRows'].values());
+      expect(rows).toContainEqual(
+        expect.objectContaining({
+          ...record,
+          deletedBy: parent.callerSub,
+          deletedAt: instant,
+        }),
+      );
+      const context = await removalContext(repository);
+      await repository.childRemoval.begin(context);
+      await repository.childRemoval.purge(context);
+      expect(await todos.findCreateReplay(input)).toBeNull();
+      expect(JSON.stringify([...repository['pendingRows']])).not.toContain(todo.todoId);
+    },
+  );
+  it('blocks lifecycle writes after deactivation and purges both archived projections', async () => {
+    const { repository, todos, todo } = await createFixture();
+    const archived = await todos.archive({ todo, ...parent });
+    const context = await removalContext(repository);
+    await repository.childRemoval.begin(context);
+    expect(await todos.restore({ todo: archived!, ...parent })).toBeNull();
+    expect(await todos.delete({ todo: archived!, ...parent })).toBe(false);
+    await repository.childRemoval.purge(context);
+    expect(await todos.listHistory(input.householdId)).toEqual([]);
+    expect(await todos.listHistory(input.householdId, assignee.callerMemberId)).toEqual([]);
+    expect(JSON.stringify([...repository['pendingRows']])).not.toContain(todo.todoId);
+  });
+});
+async function removalContext(repository: InMemoryHouseholdRepository) {
+  const target = await repository.getHouseholdMemberTarget(
+    input.householdId,
+    assignee.callerMemberId,
+  );
+  return {
+    target: target!,
+    householdId: input.householdId,
+    owner: 'owner',
+    parentSubs: [parent.callerSub],
+  };
+}
+describe('history migration and removal recovery', () => {
+  it('repairs legacy completions per household, tolerates retries and rejects late writes', async () => {
+    const { repository, todos, todo } = await createFixture();
+    const done = await todos.complete({ todo, ...assignee });
+    const store = repository['recordStore'];
+    const removeProjections = () =>
+      store.transact(
+        [undefined, input.assigneeMemberId].map((scope) => ({
+          key: historyKey(done!, scope),
+          expected: { version: 2 },
+          delete: true,
+        })),
+      );
+    await removeProjections();
+    await backfillCompletionHistory(store, 'another');
+    expect(await todos.listHistory(input.householdId)).toEqual([]);
+    await backfillCompletionHistory(store, input.householdId);
+    await backfillCompletionHistory(store, input.householdId);
+    expect(await todos.listHistory(input.householdId)).toEqual([done]);
+    expect(await todos.listHistory(input.householdId, input.assigneeMemberId)).toEqual([done]);
+    await removeProjections();
+    const context = await removalContext(repository);
+    await repository.childRemoval.begin(context);
+    await expect(backfillCompletionHistory(store, input.householdId)).rejects.toThrow();
+    expect(await todos.listHistory(input.householdId)).toEqual([]);
+    await repository.childRemoval.purge(context);
+    expect(await todos.get(input.householdId, todo.todoId)).toBeNull();
+  });
+  it('preserves the removal boundary after a failed audit purge and resumes cleanly', async () => {
+    const { repository, todos, todo } = await createFixture();
+    const context = await removalContext(repository);
+    await todos.delete({ todo, ...parent });
+    await repository.childRemoval.begin(context);
+    const store = repository['recordStore'];
+    const step = childRemovalSteps.find((s) => s.kind === 'todos')!;
+    await expect(step.remove({ ...store, transact: async () => false }, context)).rejects.toThrow();
+    expect(await todos.findCreateReplay(input)).toEqual({
+      kind: 'idempotency-conflict',
+    });
+    await repository.childRemoval.purge(context);
+    expect(JSON.stringify([...repository['pendingRows']])).not.toContain(todo.todoId);
+  });
+});
+
+it.each(['live', 'deleted'])(
+  'blocks replay after a reassigned %s Todo is purged with its new assignee',
+  async (state) => {
+    const repository = await fixture();
+    const { todos } = repository;
+    const original = { ...input, assigneeMemberId: parent.callerMemberId };
+    const created = await todos.create(original);
+    if (created.kind !== 'created') throw new Error('fixture');
+    const changed = await todos.edit({ ...parent, todo: created.todo, input });
+    expect(changed).toMatchObject({ assigneeMemberId: input.assigneeMemberId });
+    if (state === 'deleted') expect(await todos.delete({ ...parent, todo: changed! })).toBe(true);
+    const context = await removalContext(repository);
+    await repository.childRemoval.begin(context);
+    await repository.childRemoval.purge(context);
+    expect(await todos.findCreateReplay(original)).toEqual({ kind: 'idempotency-conflict' });
+    expect(await todos.create(original)).toEqual({ kind: 'idempotency-conflict' });
+    expect(await todos.listActive(input.householdId)).toEqual([]);
+    expect(
+      [...repository['pendingRows']].filter(([key]) => key.includes('IDEMPOTENCY#TODO#')),
+    ).toEqual([[expect.stringMatching(/IDEMPOTENCY#TODO#[a-f0-9]{64}$/), {}]]);
+    expect(JSON.stringify([...repository['pendingRows']])).not.toContain(created.todo.todoId);
+    expect((await todos.create({ ...original, idempotencyKey: 'new' })).kind).toBe('created');
+  },
+);

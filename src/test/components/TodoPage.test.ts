@@ -8,7 +8,14 @@ import { applyMembershipContext } from '../../presentation/appContext';
 import { completionEffect } from '../../presentation/todoEffects';
 import { createSessionController } from '../../session/sessionController';
 import { sessionControllerKey } from '../../session/injection';
-import { completeTodo, createTodo, listTodoAssignees, listTodos } from '../../services/todoClient';
+import {
+  completeTodo,
+  createTodo,
+  listTodoAssignees,
+  listTodos,
+  listTodoHistory,
+  mutateTodo,
+} from '../../services/todoClient';
 import { Capability } from '../../../shared/authorizationCapabilities';
 import { TodoStatus, type TodoList } from '../../../shared/todoContract';
 import { parentCapabilities, childCapabilities } from '../../../tests/helpers/capabilityFixtures';
@@ -16,6 +23,8 @@ import { parentCapabilities, childCapabilities } from '../../../tests/helpers/ca
 vi.mock('../../services/todoClient', () => ({
   listTodoAssignees: vi.fn(),
   listTodos: vi.fn(),
+  listTodoHistory: vi.fn(),
+  mutateTodo: vi.fn(),
   createTodo: vi.fn(),
   completeTodo: vi.fn(),
 }));
@@ -363,5 +372,283 @@ describe('Todo lists', () => {
     await flushPromises();
     expect(wrapper.text()).not.toContain('Read a book');
     expect(wrapper.text()).not.toContain('All caught up!');
+  });
+});
+
+describe('Todo corrections and history', () => {
+  const completed = {
+    ...todo,
+    assignee: profile,
+    status: TodoStatus.complete,
+    completedBy: profile,
+    completedAt: '2026-12-14T02:10:00.000Z',
+    allowedActions: [Capability.todoReopen],
+  };
+
+  it('shows only returned actions, family time and current identities, then reloads after undo', async () => {
+    const other = {
+      ...completed,
+      title: 'Feed the cat',
+      todoId: 'other',
+      allowedActions: [],
+      completedBy: { ...profile, displayName: 'Alex' },
+    };
+    vi.mocked(listTodoHistory)
+      .mockResolvedValueOnce({ kind: 'success', data: { todos: [completed, other] } })
+      .mockResolvedValueOnce({ kind: 'success', data: { todos: [other] } });
+    const { wrapper } = await fixture('/todos/history');
+    const rows = wrapper.findAll('li');
+    expect(rows[0].text()).toContain('Completed by Jamie');
+    expect(rows[0].text()).toContain('Dec 13, 2026');
+    expect(rows[1].text()).toContain('Completed by Alex');
+    expect(rows[1].find('button').exists()).toBe(false);
+    await rows[0].get('button').trigger('click');
+    const undo = rows[0].get('button[data-action="reopen"]');
+    expect(undo.text()).toBe('Undo');
+    vi.mocked(mutateTodo).mockResolvedValue({ kind: 'success', data: undefined });
+    await undo.trigger('click');
+    await flushPromises();
+    expect(mutateTodo).toHaveBeenCalledWith(expect.anything(), completed, 'reopen');
+    expect(wrapper.findAll('li')).toHaveLength(1);
+    expect(wrapper.text()).toContain('Completion undone.');
+    expect(document.activeElement).toBe(wrapper.get('h2').element);
+  });
+
+  it('distinguishes read failure, retry and empty history', async () => {
+    vi.mocked(listTodoHistory)
+      .mockResolvedValueOnce(failure)
+      .mockResolvedValueOnce({ kind: 'success', data: { todos: [] } });
+    const { wrapper } = await fixture('/todos/history', true);
+    expect(wrapper.get('[role=alert]').text()).toContain(messages.todos.historyFailed);
+    expect(wrapper.text()).not.toContain(messages.todos.historyEmpty);
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(messages.todos.historyEmpty);
+    expect(wrapper.get('h2').text()).toBe('Family history');
+  });
+
+  it('keeps an edited draft after conflict and never silently overwrites the new version', async () => {
+    const list = data();
+    list.todos = [{ ...todo, dueDate: '2026-12-13', allowedActions: [Capability.todoEdit] }];
+    const { wrapper } = await fixture('/todos', true, list);
+    await wrapper.get('li button').trigger('click');
+    await wrapper.get('[data-action=edit]').trigger('click');
+    await flushPromises();
+    const form = wrapper.get('dialog form');
+    await form.get('#todo-title').setValue('   Read two books   ');
+    await form.get('#todo-date').setValue('');
+    vi.mocked(mutateTodo).mockResolvedValueOnce({
+      ...failure,
+      conflict: true,
+      current: { ...todo, title: 'Latest title', version: 4 },
+    });
+    await form.trigger('submit');
+    await flushPromises();
+    expect(mutateTodo).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ version: 3 }),
+      'edit',
+      { title: 'Read two books', assigneeMemberId: 'child' },
+    );
+    expect(form.get('[role=alert]').text()).toContain('Latest title');
+    expect((form.get('#todo-title').element as HTMLInputElement).value).toBe(
+      '   Read two books   ',
+    );
+    await form.trigger('submit');
+    expect(mutateTodo).toHaveBeenCalledOnce();
+  });
+
+  it('requires confirmation for deletion and clears the removed row even if the refresh fails', async () => {
+    const list = data();
+    list.todos = [{ ...todo, allowedActions: [Capability.todoDelete] }];
+    const { wrapper } = await fixture('/todos', true, list);
+    await wrapper.get('li button').trigger('click');
+    await wrapper.get('[data-action=delete]').trigger('click');
+    await flushPromises();
+    await wrapper.get('dialog button[type=button]').trigger('click');
+    await flushPromises();
+    expect(mutateTodo).not.toHaveBeenCalled();
+    await wrapper.get('li button').trigger('click');
+    await wrapper.get('[data-action=delete]').trigger('click');
+    await flushPromises();
+    vi.mocked(mutateTodo).mockResolvedValue({ kind: 'success', data: undefined });
+    vi.mocked(listTodos).mockResolvedValueOnce(failure);
+    await wrapper.get('dialog form').trigger('submit');
+    await flushPromises();
+    expect(mutateTodo).toHaveBeenCalledOnce();
+    expect(wrapper.text()).not.toContain(todo.title);
+    expect(wrapper.text()).toContain('Todo deleted.');
+    expect(wrapper.get('[role=alert]').text()).toContain(messages.todos.readFailed);
+  });
+
+  it('keeps a saving edit modal open on Escape and disables every competing change until recovery', async () => {
+    const list = data();
+    list.todos = list.todos.map((row) => ({
+      ...row,
+      allowedActions: [Capability.todoComplete, Capability.todoEdit, Capability.todoArchive],
+    }));
+    const { wrapper } = await fixture('/todos', true, list);
+    const trigger = wrapper.get('button[aria-label="Actions for Read a book"]');
+    await trigger.trigger('click');
+    await wrapper.get('[data-action=edit]').trigger('click');
+    await flushPromises();
+    let finish!: (result: typeof failure) => void;
+    vi.mocked(mutateTodo).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const form = wrapper.get('dialog form');
+    await form.get('#todo-title').setValue('Read chapter three');
+    await form.trigger('submit');
+    const cancel = new Event('cancel', { cancelable: true });
+    wrapper.get('dialog').element.dispatchEvent(cancel);
+    await flushPromises();
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(wrapper.get('dialog').attributes('open')).toBeDefined();
+    expect(wrapper.get('dialog button[type=submit]').attributes('disabled')).toBeDefined();
+    for (const button of wrapper.findAll(
+      '.todo-heading button,.todo-more,.todo-complete,[data-action]',
+    )) {
+      expect(button.attributes('disabled')).toBeDefined();
+    }
+    await form.trigger('submit');
+    expect(mutateTodo).toHaveBeenCalledOnce();
+    finish(failure);
+    await flushPromises();
+    expect(form.get('[role=alert]').text()).toContain(messages.todos.failed);
+    expect((form.get('#todo-title').element as HTMLInputElement).value).toBe('Read chapter three');
+    await wrapper.get('dialog').trigger('cancel');
+    expect(wrapper.find('dialog').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger.element);
+    for (const button of wrapper.findAll('.todo-heading button,.todo-more,.todo-complete')) {
+      expect(button.attributes('disabled')).toBeUndefined();
+    }
+  });
+
+  it('blocks other history actions while saving and shows only current controls after refresh', async () => {
+    const second = { ...completed, title: 'Feed the cat', todoId: 'other' };
+    vi.mocked(listTodoHistory)
+      .mockResolvedValueOnce({ kind: 'success', data: { todos: [completed, second] } })
+      .mockResolvedValueOnce({
+        kind: 'success',
+        data: { todos: [{ ...completed, version: 5 }, second] },
+      });
+    const { wrapper } = await fixture('/todos/history');
+    const buttons = wrapper.findAll('.todo-more');
+    await buttons[0].trigger('click');
+    let finish!: (result: typeof failure) => void;
+    vi.mocked(mutateTodo).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await wrapper.get('[data-action=reopen]').trigger('click');
+    expect(buttons[1].attributes('disabled')).toBeDefined();
+    expect(wrapper.get('.todo-heading button').attributes('disabled')).toBeDefined();
+    finish({ ...failure, conflict: true });
+    await flushPromises();
+    expect(wrapper.get('li [role=alert]').text()).toContain(messages.todoApi.conflict);
+    await wrapper.get('.todo-heading button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('li [role=alert]').exists()).toBe(false);
+    await wrapper.get('.todo-more').trigger('click');
+    expect(wrapper.get('[data-action=reopen]').attributes('disabled')).toBeUndefined();
+  });
+  it('explains a changed assignee and date even when the title is unchanged, preserving the draft', async () => {
+    const list = data();
+    list.members.push({
+      ...profile,
+      memberId: 'other',
+      displayName: 'River',
+      allowedActions: [Capability.todoAssign],
+    });
+    list.todos = [{ ...todo, allowedActions: [Capability.todoEdit] }];
+    const { wrapper } = await fixture('/todos', true, list);
+    await wrapper.get('li button').trigger('click');
+    await wrapper.get('[data-action=edit]').trigger('click');
+    await flushPromises();
+    const form = wrapper.get('dialog form');
+    await form.get('#todo-title').setValue('My draft');
+    vi.mocked(mutateTodo).mockResolvedValueOnce({
+      ...failure,
+      conflict: true,
+      current: { ...todo, assigneeMemberId: 'other', dueDate: '2026-12-19', version: 4 },
+    });
+    await form.trigger('submit');
+    await flushPromises();
+    const alert = form.get('[role=alert]').text();
+    expect(alert).toContain(todo.title);
+    expect(alert).toContain('Active');
+    expect(alert).toContain('Assigned to River');
+    expect(alert).toContain('Due Dec 19, 2026');
+    expect((form.get('#todo-title').element as HTMLInputElement).value).toBe('My draft');
+    expect((form.get('#todo-member-0').element as HTMLInputElement).checked).toBe(true);
+    expect((form.get('#todo-date').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('shows the current completed status and returned live assignee after an archive conflict', async () => {
+    const list = data();
+    list.todos = [{ ...todo, allowedActions: [Capability.todoArchive] }];
+    const { wrapper } = await fixture('/todos', true, list);
+    vi.mocked(mutateTodo).mockResolvedValueOnce({
+      ...failure,
+      conflict: true,
+      current: { ...completed, assignee: { ...profile, displayName: 'New name' }, version: 4 },
+    });
+    await wrapper.get('li button').trigger('click');
+    await wrapper.get('[data-action=archive]').trigger('click');
+    await flushPromises();
+    const alert = wrapper.get('li [role=alert]').text();
+    expect(alert).toContain(todo.title);
+    expect(alert).toContain('Completed');
+    expect(alert).toContain('Assigned to New name');
+    expect(alert).toContain('No due date');
+  });
+
+  it('shows archive details on a competing completion without claiming completion', async () => {
+    const { wrapper } = await fixture();
+    vi.mocked(completeTodo).mockResolvedValueOnce({
+      ...failure,
+      conflict: true,
+      current: {
+        ...todo,
+        status: TodoStatus.archived,
+        assignee: profile,
+        version: 4,
+        archivedBy: profile,
+        archivedAt: '2026-12-14T02:10:00.000Z',
+        preArchiveStatus: TodoStatus.active,
+      },
+    });
+    await wrapper.get('.todo-complete').trigger('click');
+    await flushPromises();
+    const alert = wrapper.get('li [role=alert]').text();
+    expect(alert).toContain('Archived');
+    expect(alert).toContain('Assigned to Jamie');
+    expect(alert).toContain('No due date');
+    expect(wrapper.find('[data-effect]').exists()).toBe(false);
+  });
+
+  it('never shows opaque ids or the former assignee as a fallback after a history reassignment', async () => {
+    vi.mocked(listTodoHistory).mockResolvedValueOnce({
+      kind: 'success',
+      data: { todos: [completed] },
+    });
+    const { wrapper } = await fixture('/todos/history', true);
+    vi.mocked(mutateTodo).mockResolvedValueOnce({
+      ...failure,
+      conflict: true,
+      current: { ...todo, assigneeMemberId: 'private-reference', version: 5 },
+    });
+    await wrapper.get('.todo-more').trigger('click');
+    await wrapper.get('[data-action=reopen]').trigger('click');
+    await flushPromises();
+    const alert = wrapper.get('li [role=alert]').text();
+    expect(alert).toContain('Refresh to see the assignee');
+    expect(alert).not.toContain('private-reference');
+    expect(alert).not.toContain('Jamie');
   });
 });

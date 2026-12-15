@@ -9,6 +9,9 @@ import { messages } from './i18n/messages';
 import { AppRouteName } from './router/routes';
 
 const route = useRoute();
+const inTodoSection = computed(
+  () => route?.name === AppRouteName.childHome || route?.name === AppRouteName.todoHistory,
+);
 const inFamilySection = computed(() =>
   [
     AppRouteName.family,
@@ -53,6 +56,8 @@ const hasApplicationNavigation = computed(() =>
             !hasCapability(activeCapabilities, Capability.childManage)
           "
           :to="{ name: AppRouteName.childHome }"
+          :class="{ 'router-link-exact-active': inTodoSection }"
+          :aria-current="inTodoSection ? 'page' : undefined"
           class="app-navigation-link"
         >
           <ListTodo :size="18" aria-hidden="true" />

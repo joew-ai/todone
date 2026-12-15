@@ -20,7 +20,10 @@ const context = computed(() => {
   return null;
 });
 const canRead = computed(() =>
-  hasCapability(context.value?.membership.capabilities, Capability.todoList),
+  hasCapability(
+    context.value?.membership.capabilities,
+    route.name === AppRouteName.todoHistory ? Capability.todoHistory : Capability.todoList,
+  ),
 );
 
 async function signOut(): Promise<void> {
@@ -56,13 +59,16 @@ onActivated(async () => {
       active &&
       context &&
       canRead &&
-      (route.name === AppRouteName.childHome || route.name === AppRouteName.newTodo)
+      (route.name === AppRouteName.childHome ||
+        route.name === AppRouteName.newTodo ||
+        route.name === AppRouteName.todoHistory)
     "
     :key="route.name"
     :membership="context.membership"
     :profile="context.profile"
     :creating="route.name === AppRouteName.newTodo"
     :created="created"
+    :history="route.name === AppRouteName.todoHistory"
     @created="showAssignment"
     @sign-out="signOut"
   />

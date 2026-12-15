@@ -140,7 +140,7 @@ Completed retries use explicit `request.completed.replay` decisions from caller-
 receipts without another side effect. Missing-target mutations still deny. Every registry key
 requires principal/context decision tables and endpoint security-negative coverage.
 
-## Active Todo operations
+## Todo operations
 
 Each route resolves the current verified subject, credential cutoff and active household membership first. Anonymous and stale callers receive 401, inactive, unattached and pending callers receive 403, and inconsistent membership fails closed with 500.
 
@@ -152,5 +152,15 @@ Each route resolves the current verified subject, credential cutoff and active h
 | `todo.assign` | Active parent | Target resolved within the household must be active. A missing or foreign member yields 404. A pending or inactive target yields 403. |
 | `todo.complete` | Assignee or active parent | Scoped active record, current positive version, conditional transition with active caller and assignee. Other assignments are hidden from children. |
 | `todo.completion.read` | Assignee or active parent | Only the current completed result of a completion request, with no actor data, history query, transition or reversal. Missing, hidden and foreign Todos yield the same 404. |
+| `todo.history` | Active member | Derive the child's member scope from the principal. Return only current assigned complete and archived work, including live actor names. |
+| `todo.history.household` | Active parent | Whole household history in event order. A cursor cannot widen scope. |
+| `todo.manage` | Active parent | Gate management requests before target access. Each write requires its own decision below. |
+| `todo.read` | Current assignee or active parent | Conflict readback requires a fresh authorized household record. Hidden, deleted and foreign targets are absent. |
+| `todo.identity.read` | Active member | Only an active same-household assignee or actor referenced by a separately authorized Todo. Never a directory grant. |
+| `todo.edit` | Active parent | Active Todo only. Check `todo.assign` for the replacement member. |
+| `todo.archive` | Active parent | Active or complete only. Preserve state and completion data. |
+| `todo.restore` | Active parent | Archived only. Recover the stored prior state. |
+| `todo.reopen` | Active parent or completing child | Complete only. A child must still be assigned and match the stored completion subject. |
+| `todo.delete` | Active parent | Any current household Todo with explicit confirmation. No member can read the resulting audit snapshot. |
 
-The first three keys are broad hints. Eligible assignment choices expose `todo.assign` and active rows expose `todo.complete` through contextual actions. Clients never submit actions. The central policy and repository guards run on each request.
+List, history, create and management grants describe the principal. The other decisions use trusted targets. Only permitted mutation actions appear on Todo rows. Clients never submit grants. Every transition requires a matching positive version, household and active membership. A stale request has no write authority, including after reassignment. A lifecycle operation never qualifies for receipt replay. A creation replay after product deletion cannot return the audit or recreate work.

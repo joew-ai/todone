@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { todoConflictDetails } from '../presentation/todoConflict';
 import { Check, Ellipsis } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
@@ -7,6 +8,7 @@ import { messages } from '../i18n/messages';
 import { completionEffect } from '../presentation/todoEffects';
 import { completeTodo } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
+import TodoActions from './TodoActions.vue';
 import TodoIdentity from './TodoIdentity.vue';
 
 const props = defineProps<{
@@ -14,16 +16,24 @@ const props = defineProps<{
   family: boolean;
   timezone: string;
   refreshing: boolean;
+  writing: boolean;
 }>();
 const emit = defineEmits<{
   writing: [busy: boolean];
   unavailable: [message: string];
   focusHeading: [];
+  reload: [message?: string];
 }>();
 const session = useSessionController();
 const copy = messages.todos;
 const rows = ref<globalThis.HTMLElement | null>(null);
 const announcement = ref('');
+const changing = ref(false);
+function setChanging(busy: boolean) {
+  changing.value = busy;
+  emit('writing', busy);
+}
+const conflicts = reactive(new Map<string, string>());
 const outcomes = reactive(
   new Map<string, 'saving' | 'failed' | 'conflict' | 'confirmed' | 'already' | 'removed'>(),
 );
@@ -73,6 +83,7 @@ watch(
   () => props.list,
   () => {
     outcomes.clear();
+    conflicts.clear();
     announcement.value = '';
   },
 );
@@ -120,6 +131,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
   const id = todo.todoId;
   if (
     props.refreshing ||
+    changing.value ||
     session.capabilitiesStale.value ||
     !hasCapability(todo.allowedActions, Capability.todoComplete)
   )
@@ -128,6 +140,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
   if (outcome && outcome !== 'failed' && outcome !== 'conflict') return;
   const previousFocus = globalThis.document.activeElement;
   const request = session.requestContext();
+  conflicts.delete(id);
   outcomes.set(id, 'saving');
   updateWriting();
   const result = await completeTodo(request, id, todo.version);
@@ -140,6 +153,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
       emit('unavailable', copy.unavailable);
       return;
     }
+    if (result.current) conflicts.set(id, todoConflictDetails(result.current, props.list.members));
     outcomes.set(id, result.conflict ? 'conflict' : 'failed');
     updateWriting();
     await nextTick();
@@ -206,6 +220,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                   todo.completed ||
                   todo.outcome === 'saving' ||
                   refreshing ||
+                  changing ||
                   session.capabilitiesStale.value
                 "
                 @click="complete(todo, $event)"
@@ -228,15 +243,26 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                 <span v-else-if="todo.outcome === 'saving'" role="status">{{ copy.saving }}</span>
                 <template v-else>{{ todo.due }}</template>
               </span>
+              <TodoActions
+                v-if="!todo.completed"
+                :key="todo.version"
+                :todo="todo"
+                :members="list.members"
+                :family="family"
+                :disabled="refreshing || writing"
+                @writing="setChanging"
+                @reload="emit('reload', $event)"
+                @unavailable="emit('unavailable', $event)"
+              />
               <p v-if="todo.outcome === 'conflict'" role="alert" class="todo-retry text-danger">
-                {{ copy.changed }}
+                {{ copy.changed }} {{ conflicts.get(todo.todoId) }}
               </p>
               <div v-else-if="todo.outcome === 'failed'" class="form-actions todo-retry">
                 <p role="alert" class="text-danger">{{ copy.completeFailed }}</p>
                 <button
                   type="button"
                   class="secondary"
-                  :disabled="refreshing || session.capabilitiesStale.value"
+                  :disabled="refreshing || changing || session.capabilitiesStale.value"
                   @click="complete(todo, $event)"
                 >
                   {{ messages.session.retry }}

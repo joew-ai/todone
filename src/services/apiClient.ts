@@ -9,7 +9,7 @@ export const HttpHeader = {
   idempotencyKey: 'idempotency-key',
 } as const;
 export const APPLICATION_JSON = 'application/json';
-export const HttpMethod = { get: 'GET', post: 'POST', put: 'PUT' } as const;
+export const HttpMethod = { get: 'GET', post: 'POST', put: 'PUT', delete: 'DELETE' } as const;
 const NO_STORE = 'no-store';
 
 export interface AuthenticatedJsonResponse<T> {

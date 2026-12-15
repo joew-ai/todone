@@ -41,7 +41,17 @@ export interface CompletedTodoRecord extends TodoFields {
   completedAt: string;
   completedBy: string;
 }
-export type TodoRecord = ActiveTodoRecord | CompletedTodoRecord;
+export interface ArchivedTodoRecord extends TodoFields {
+  status: typeof TodoStatus.archived;
+  preArchiveStatus: typeof TodoStatus.active | typeof TodoStatus.complete;
+  archivedAt: string;
+  archivedBy: string;
+  completedAt?: string;
+  completedBy?: string;
+}
+export type HistoryTodoRecord = CompletedTodoRecord | ArchivedTodoRecord;
+export type TodoRecord = ActiveTodoRecord | HistoryTodoRecord;
+
 interface Actor {
   callerSub: string;
   callerMemberId: string;
@@ -62,9 +72,25 @@ function requireInvariant(condition: unknown): asserts condition {
 function recordKey(householdId: string, sk: string): HouseholdStorageKey {
   return { pk: householdKey(householdId).pk, sk };
 }
+const TODO_PREFIX = 'TODO#';
+function auditKey(householdId: string, todoId: string) {
+  requireInvariant(isTodoIdentifier(todoId));
+  return recordKey(householdId, `AUDIT#TODO#${todoId}`);
+}
+export function historyPrefix(memberId?: string) {
+  if (memberId === undefined) return 'HISTORY#TODO#ALL#';
+  requireInvariant(isTodoIdentifier(memberId));
+  return `HISTORY#TODO#MEMBER#${memberId}#`;
+}
+export function historyKey(todo: HistoryTodoRecord, memberId?: string) {
+  const time = todo.status === TodoStatus.archived ? todo.archivedAt : todo.completedAt;
+  // Invert milliseconds so ascending sort-key queries page newest first.
+  const descending = (Number.MAX_SAFE_INTEGER - Date.parse(time)).toString().padStart(16, '0');
+  return recordKey(todo.householdId, `${historyPrefix(memberId)}${descending}#${todo.todoId}`);
+}
 function todoKey(householdId: string, todoId: string) {
   requireInvariant(isTodoIdentifier(todoId));
-  return recordKey(householdId, `TODO#${todoId}`);
+  return recordKey(householdId, TODO_PREFIX + todoId);
 }
 export function activePrefix(memberId?: string) {
   const prefix = 'ACTIVE#TODO#';
@@ -78,6 +104,7 @@ export function activeKey(todo: TodoFields) {
     `${activePrefix(todo.assigneeMemberId)}${todo.createdAt}#${todo.todoId}`,
   );
 }
+const MOVED_ASSIGNMENT = 1;
 function assignmentPrefix(memberId: string) {
   requireInvariant(isTodoIdentifier(memberId));
   return `TODO_ASSIGNMENT#${memberId}#`;
@@ -120,6 +147,9 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     status,
     completedBy,
     completedAt,
+    archivedBy,
+    archivedAt,
+    preArchiveStatus,
   } = row;
   requireInvariant(
     row.householdId === householdId &&
@@ -146,6 +176,31 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     createdAt,
     ...(dueDate === undefined ? {} : { dueDate }),
   };
+  if (status === TodoStatus.archived) {
+    requireInvariant(typeof archivedBy === 'string' && archivedBy && validInstant(archivedAt));
+    if (preArchiveStatus === TodoStatus.active) {
+      requireInvariant(completedAt === undefined && completedBy === undefined);
+      return { ...fields, status, archivedBy, archivedAt, preArchiveStatus };
+    }
+    requireInvariant(
+      preArchiveStatus === TodoStatus.complete &&
+        typeof completedBy === 'string' &&
+        completedBy &&
+        validInstant(completedAt),
+    );
+    return {
+      ...fields,
+      status,
+      archivedBy,
+      archivedAt,
+      preArchiveStatus,
+      completedBy,
+      completedAt,
+    };
+  }
+  requireInvariant(
+    archivedAt === undefined && archivedBy === undefined && preArchiveStatus === undefined,
+  );
   if (status === TodoStatus.active) {
     requireInvariant(completedAt === undefined && completedBy === undefined);
     return { ...fields, status };
@@ -183,11 +238,46 @@ function activeMemberGuards(
   }
   return guards;
 }
-function deleteActive(todo: ActiveTodoRecord): ConditionalRecordWrite {
+
+function versionGuard({ status, version, assigneeMemberId }: TodoRecord) {
+  return { status, version, assigneeMemberId };
+}
+function projectionKeys(todo: TodoRecord) {
+  if (todo.status === TodoStatus.active) return [activeKey(todo)];
+  return [historyKey(todo), historyKey(todo, todo.assigneeMemberId)];
+}
+// Replace overlapping keys in place (e.g. archive in the same millisecond as completion).
+function projections(before: TodoRecord, after?: TodoRecord): ConditionalRecordWrite[] {
+  const changes = new Map<string, ConditionalRecordWrite>();
+  for (const key of projectionKeys(before)) {
+    changes.set(key.sk, {
+      key,
+      expected: { todoId: before.todoId, version: before.version },
+      delete: true,
+    });
+  }
+  if (after)
+    for (const key of projectionKeys(after)) {
+      changes.set(key.sk, {
+        key,
+        expected: changes.get(key.sk)?.expected ?? { pk: undefined },
+        put: { ...after },
+      });
+    }
+  return [...changes.values()];
+}
+function nextFields(todo: TodoRecord): TodoFields {
+  const { todoId, householdId, createdAt, createdBy, title, dueDate, assigneeMemberId, version } =
+    todo;
   return {
-    key: activeKey(todo),
-    expected: { todoId: todo.todoId, version: todo.version },
-    delete: true,
+    todoId,
+    householdId,
+    createdAt,
+    createdBy,
+    title,
+    assigneeMemberId,
+    version: version + 1,
+    ...(dueDate === undefined ? {} : { dueDate }),
   };
 }
 
@@ -254,22 +344,43 @@ export class TodoRepository {
     });
   }
 
+  async listHistory(
+    householdId: string,
+    assigneeMemberId?: string,
+    page?: QueryPage,
+  ): Promise<HistoryTodoRecord[]> {
+    requireInvariant(this.store.query);
+    const prefix = historyPrefix(assigneeMemberId);
+    if (page)
+      requireInvariant(
+        Number.isSafeInteger(page.limit) &&
+          page.limit > 0 &&
+          (page.after === undefined || page.after.startsWith(prefix)),
+      );
+    const rows = await this.store.query(householdKey(householdId).pk, prefix, page);
+    return rows.map((row) => {
+      const todo = readTodo(householdId, row);
+      requireInvariant(
+        todo.status !== TodoStatus.active &&
+          row.sk === historyKey(todo, assigneeMemberId).sk &&
+          (assigneeMemberId === undefined || todo.assigneeMemberId === assigneeMemberId),
+      );
+      return todo;
+    });
+  }
   async findCreateReplay(input: TodoCreateRequest): Promise<CreateReplay | null> {
     const { key, digest } = createReceipt(input);
     const receipt = await this.store.read(key);
     if (!receipt) return null;
-    requireInvariant(
-      receipt.pk === key.pk && receipt.sk === key.sk && isTodoIdentifier(receipt.todoId),
-    );
+    requireInvariant(receipt.pk === key.pk && receipt.sk === key.sk);
+    if (receipt.todoId === undefined && receipt.digest === undefined)
+      return { kind: 'idempotency-conflict' };
+    requireInvariant(isTodoIdentifier(receipt.todoId));
     if (receipt.digest !== digest) return { kind: 'idempotency-conflict' };
     const todo = await this.get(input.householdId, receipt.todoId);
-    requireInvariant(
-      todo &&
-        todo.createdBy === input.callerSub &&
-        todo.assigneeMemberId === input.assigneeMemberId &&
-        todo.title === input.title.trim() &&
-        todo.dueDate === input.dueDate,
-    );
+    // Bind retries to the original digest. Edits may have changed all three input fields.
+    if (!todo) return { kind: 'idempotency-conflict' };
+    requireInvariant(todo.createdBy === input.callerSub);
     return { kind: 'replayed', todo };
   }
 
@@ -321,40 +432,169 @@ export class TodoRepository {
         expected: { status: TodoStatus.active, version, assigneeMemberId },
         set: transition,
       },
-      deleteActive(todo),
+      ...projections(todo, { ...todo, ...transition }),
     ]);
     if (!completed) return null;
     return { ...todo, ...transition };
   }
+  private async replace<T extends TodoRecord>(
+    actor: Actor,
+    before: TodoRecord,
+    after: T,
+  ): Promise<T | null> {
+    const { householdId, todoId, assigneeMemberId } = before;
+    const writes = activeMemberGuards(householdId, assigneeMemberId, actor);
+    if (after.assigneeMemberId !== assigneeMemberId) {
+      const assignment = await this.store.read(assignmentKey(before));
+      if (!assignment || assignment.todoId !== todoId || typeof assignment.receiptId !== 'string')
+        return null;
+      const receiptId = assignment.receiptId;
+      if (after.assigneeMemberId !== actor.callerMemberId) {
+        writes.push({
+          key: householdMemberKey(householdId, after.assigneeMemberId),
+          expected: {
+            activationState: MembershipActivationState.active,
+            memberId: after.assigneeMemberId,
+          },
+        });
+      }
+      writes.push(
+        { key: assignmentKey(before), expected: { todoId, receiptId }, delete: true },
+        {
+          key: assignmentKey(after),
+          expected: { pk: undefined },
+          put: { todoId, receiptId, moved: MOVED_ASSIGNMENT },
+        },
+      );
+    }
+    writes.push(
+      { key: todoKey(householdId, todoId), expected: versionGuard(before), put: { ...after } },
+      ...projections(before, after),
+    );
+    if (!(await writeTodo(this.store, writes))) return null;
+    return after;
+  }
+  async edit(
+    actor: Actor & { todo: ActiveTodoRecord; input: CreateTodoInput },
+  ): Promise<ActiveTodoRecord | null> {
+    const {
+      todo,
+      input: { title, dueDate, assigneeMemberId },
+    } = actor;
+    requireInvariant(
+      todo.status === TodoStatus.active &&
+        isValidTodoTitle(title) &&
+        isTodoIdentifier(assigneeMemberId) &&
+        (dueDate === undefined || isValidDueDate(dueDate)),
+    );
+    const next = nextFields(todo);
+    if (dueDate === undefined) delete next.dueDate;
+    else next.dueDate = dueDate;
+    return this.replace(actor, todo, {
+      ...next,
+      status: TodoStatus.active,
+      title: title.trim(),
+      assigneeMemberId,
+    });
+  }
+  async archive(actor: Actor & { todo: TodoRecord }): Promise<ArchivedTodoRecord | null> {
+    const { todo } = actor;
+    requireInvariant(todo.status !== TodoStatus.archived);
+    return this.replace(actor, todo, {
+      ...todo,
+      version: todo.version + 1,
+      status: TodoStatus.archived,
+      preArchiveStatus: todo.status,
+      archivedAt: this.now().toISOString(),
+      archivedBy: actor.callerSub,
+    });
+  }
+  async restore(
+    actor: Actor & { todo: TodoRecord },
+  ): Promise<ActiveTodoRecord | CompletedTodoRecord | null> {
+    const { todo } = actor;
+    requireInvariant(todo.status === TodoStatus.archived);
+    if (todo.preArchiveStatus === TodoStatus.complete) {
+      requireInvariant(todo.completedAt && todo.completedBy);
+      return this.replace(actor, todo, {
+        ...nextFields(todo),
+        status: TodoStatus.complete,
+        completedAt: todo.completedAt,
+        completedBy: todo.completedBy,
+      });
+    }
+    return this.replace(actor, todo, { ...nextFields(todo), status: TodoStatus.active });
+  }
+  async reopen(actor: Actor & { todo: TodoRecord }): Promise<ActiveTodoRecord | null> {
+    const { todo } = actor;
+    requireInvariant(todo.status === TodoStatus.complete);
+    return this.replace(actor, todo, { ...nextFields(todo), status: TodoStatus.active });
+  }
+  async delete(actor: Actor & { todo: TodoRecord }): Promise<boolean> {
+    const { todo } = actor;
+    const { householdId, todoId, assigneeMemberId } = todo;
+    const deletedAt = this.now().toISOString();
+    return writeTodo(this.store, [
+      ...activeMemberGuards(householdId, assigneeMemberId, actor),
+      { key: todoKey(householdId, todoId), expected: versionGuard(todo), delete: true },
+      ...projections(todo),
+      {
+        key: auditKey(householdId, todoId),
+        expected: { pk: undefined },
+        put: { ...todo, deletedBy: actor.callerSub, deletedAt },
+      },
+      { key: assignmentKey(todo), expected: { todoId, deletedAt: undefined }, set: { deletedAt } },
+    ]);
+  }
 }
 
+function removalGuard({
+  householdId,
+  target: { memberId, sub },
+  owner,
+}: ChildRemovalContext): ConditionalRecordWrite {
+  return {
+    key: membershipLookupKey(sub),
+    expected: {
+      householdId,
+      memberId,
+      activationState: MembershipActivationState.inactive,
+      removalOwner: owner,
+    },
+  };
+}
+// After reassignment, the original assignee may still be active. A key-only Put spends
+// the original request without retaining any Todo, payload digest or child fields.
+function purgeReceipt(
+  householdId: string,
+  receiptId: string,
+  todoId: string,
+  moved: number | undefined,
+): ConditionalRecordWrite {
+  const key = receiptKey(householdId, receiptId);
+  if (moved === MOVED_ASSIGNMENT) return { key, expected: { todoId }, put: {} };
+  return { key, expected: { todoId }, delete: true };
+}
 function removalWrites(
   context: ChildRemovalContext,
   todo: TodoRecord,
   receiptId: string,
+  moved: number | undefined,
 ): ConditionalRecordWrite[] {
-  const { householdId, target, owner } = context;
-  const { memberId, sub } = target;
+  const { householdId, target } = context;
+  const { memberId } = target;
   const { todoId, status, version } = todo;
   const writes: ConditionalRecordWrite[] = [
-    {
-      key: membershipLookupKey(sub),
-      expected: {
-        householdId,
-        memberId,
-        activationState: MembershipActivationState.inactive,
-        removalOwner: owner,
-      },
-    },
+    removalGuard(context),
     {
       key: todoKey(householdId, todoId),
       expected: { assigneeMemberId: memberId, version, status },
       delete: true,
     },
-    { key: assignmentKey(todo), expected: { todoId, receiptId }, delete: true },
-    { key: receiptKey(householdId, receiptId), expected: { todoId }, delete: true },
+    { key: assignmentKey(todo), expected: { todoId, receiptId, moved }, delete: true },
+    purgeReceipt(householdId, receiptId, todoId, moved),
   ];
-  if (todo.status === TodoStatus.active) writes.push(deleteActive(todo));
+  writes.push(...projections(todo));
   return writes;
 }
 
@@ -370,13 +610,48 @@ export async function removeAssignedTodos(
   const assignments = await store.query(pk, assignmentPrefix(memberId));
   const todos = new TodoRepository(store);
   for (const row of assignments) {
-    const { todoId, receiptId } = row;
+    const { todoId, receiptId, moved } = row;
+    requireInvariant(moved === undefined || moved === MOVED_ASSIGNMENT);
     requireInvariant(row.pk === pk && isTodoIdentifier(todoId) && typeof receiptId === 'string');
+    if (row.deletedAt !== undefined) {
+      requireInvariant(
+        validInstant(row.deletedAt) && row.sk === assignmentPrefix(memberId) + todoId,
+      );
+      if (
+        !(await writeTodo(store, [
+          removalGuard(context),
+          {
+            key: auditKey(householdId, todoId),
+            expected: { todoId, assigneeMemberId: memberId, deletedAt: row.deletedAt },
+            delete: true,
+          },
+          {
+            key: recordKey(householdId, row.sk),
+            expected: { todoId, receiptId, moved, deletedAt: row.deletedAt },
+            delete: true,
+          },
+          purgeReceipt(householdId, receiptId, todoId, moved),
+        ]))
+      )
+        throw new PendingParentFailure('conflict');
+      continue;
+    }
     const todo = await todos.get(householdId, todoId);
     requireInvariant(
       todo && todo.assigneeMemberId === memberId && row.sk === assignmentKey(todo).sk,
     );
-    if (await writeTodo(store, removalWrites(context, todo, receiptId))) continue;
+    const writes = removalWrites(context, todo, receiptId, moved);
+    // Older completions have no projections. A concurrent migration cannot add them once
+    // the child is inactive. Prove absence in the same transaction as the canonical delete.
+    if (todo.status === TodoStatus.complete) {
+      for (const key of projectionKeys(todo)) {
+        if (await store.read(key)) continue;
+        const index = writes.findIndex((write) => write.key.sk === key.sk);
+        requireInvariant(index >= 0);
+        writes[index] = { key, expected: { pk: undefined } };
+      }
+    }
+    if (await writeTodo(store, writes)) continue;
 
     // A winning completion has already deleted the active projection. Rebuild once
     // only for that transition, with the original owner, assignment and receipt guards.
@@ -392,7 +667,50 @@ export async function removeAssignedTodos(
       current.dueDate !== todo.dueDate
     )
       throw new PendingParentFailure('conflict');
-    if (!(await writeTodo(store, removalWrites(context, current, receiptId))))
+    if (!(await writeTodo(store, removalWrites(context, current, receiptId, moved))))
+      throw new PendingParentFailure('conflict');
+  }
+}
+/** Operator migration only. Rerun for this household if a conditional write loses a race. */
+export async function backfillCompletionHistory(
+  store: ConditionalRecordStore,
+  householdId: string,
+): Promise<void> {
+  requireInvariant(store.query);
+  const pk = householdKey(householdId).pk;
+  const rows = await store.query(pk, TODO_PREFIX);
+  for (const row of rows) {
+    const todo = readTodo(householdId, row);
+    if (todo.status !== TodoStatus.complete) continue;
+    const key = todoKey(householdId, todo.todoId);
+    requireInvariant(row.sk === key.sk);
+    const writes: ConditionalRecordWrite[] = [
+      { key, expected: versionGuard(todo) },
+      {
+        key: householdMemberKey(householdId, todo.assigneeMemberId),
+        expected: {
+          memberId: todo.assigneeMemberId,
+          activationState: MembershipActivationState.active,
+        },
+      },
+    ];
+    for (const projection of projectionKeys(todo)) {
+      const current = await store.read(projection);
+      if (current) {
+        requireInvariant(
+          current.todoId === todo.todoId &&
+            current.version === todo.version &&
+            current.status === todo.status,
+        );
+        continue;
+      }
+      writes.push({
+        key: projection,
+        expected: { pk: undefined },
+        put: { ...todo },
+      });
+    }
+    if (writes.length > 2 && !(await writeTodo(store, writes)))
       throw new PendingParentFailure('conflict');
   }
 }

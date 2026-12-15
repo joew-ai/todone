@@ -17,6 +17,12 @@ import { TodoApi } from '../shared/todoContract';
 import {
   createHandler as createTodo,
   listHandler as listTodos,
+  historyHandler as historyTodo,
+  editHandler as editTodo,
+  archiveHandler as archiveTodo,
+  restoreHandler as restoreTodo,
+  reopenHandler as reopenTodo,
+  deleteHandler as deleteTodo,
   completeHandler as completeTodo,
 } from '../lambdas/todos/handlers';
 import { simulateLambda } from './lambdaSimulator';
@@ -57,9 +63,15 @@ app.use(
 for (const [method, path, handler] of [
   ['get', TodoApi.list, listTodos],
   ['post', TodoApi.create, createTodo],
-  ['post', TodoApi.completionRoute.replace('{todoId}', ':todoId'), completeTodo],
+  ['get', TodoApi.history, historyTodo],
+  ['put', TodoApi.editRoute, editTodo],
+  ['post', TodoApi.archiveRoute, archiveTodo],
+  ['post', TodoApi.restoreRoute, restoreTodo],
+  ['post', TodoApi.reopenRoute, reopenTodo],
+  ['delete', TodoApi.deleteRoute, deleteTodo],
+  ['post', TodoApi.completionRoute, completeTodo],
 ] as const) {
-  app[method](path, async (req, res) =>
+  app[method](path.replace('{todoId}', ':todoId'), async (req, res) =>
     simulateLambda((event) => handler(event, { repository: householdRepository }), req, res),
   );
 }

@@ -47,6 +47,7 @@ export function sessionRouteDestination(
   if (hasCapability(capabilities, Capability.childManage)) home = AppRouteName.family;
   const required: Partial<Record<RouteName, CapabilityKey>> = {
     [AppRouteName.family]: Capability.childManage,
+    [AppRouteName.todoHistory]: Capability.todoHistory,
     [AppRouteName.newTodo]: Capability.todoCreate,
     [AppRouteName.newChild]: Capability.childCreate,
     [AppRouteName.newParent]: Capability.parentCreate,
@@ -68,6 +69,7 @@ export function sessionRouteDestination(
 
 // Only pages that can reopen by name alone can be a return destination.
 const todoCancelPages = [
+  AppRouteName.todoHistory,
   AppRouteName.childHome,
   AppRouteName.family,
   AppRouteName.profile,

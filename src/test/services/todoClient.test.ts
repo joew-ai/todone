@@ -1,5 +1,12 @@
 import { expect, it, vi } from 'vitest';
-import { createTodo, listTodoAssignees, listTodos, completeTodo } from '../../services/todoClient';
+import {
+  listTodoHistory,
+  mutateTodo,
+  createTodo,
+  listTodoAssignees,
+  listTodos,
+  completeTodo,
+} from '../../services/todoClient';
 import { TodoApi } from '../../../shared/todoContract';
 import { Capability } from '../../../shared/authorizationCapabilities';
 
@@ -7,7 +14,7 @@ const draft = { title: 'Feed the rabbit', assigneeMemberId: 'm1' };
 const todo = {
   ...draft,
   todoId: 'a',
-  status: 'ACTIVE',
+  status: 'ACTIVE' as const,
   version: 1,
   allowedActions: [Capability.todoComplete],
 };
@@ -119,4 +126,95 @@ it.each([401, 403, 404, 409, 500])('handles mutation failure %s without replay',
     conflict: status === 409,
   });
   expect(send).toHaveBeenCalledOnce();
+});
+
+const historical = {
+  ...todo,
+  status: 'COMPLETE' as const,
+  version: 2,
+  assignee: members[0]!,
+  completedBy: members[0]!,
+  completedAt: '2026-01-01T00:00:00.000Z',
+  allowedActions: [Capability.todoReopen],
+};
+it('keeps history order, renews scoped reads and never puts the cursor in the URL', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(response({}, 401))
+    .mockResolvedValueOnce(response({ todos: [historical], nextCursor: 'second' }))
+    .mockResolvedValueOnce(
+      response({ todos: [{ ...historical, todoId: 'b', allowedActions: ['unrecognized'] }] }),
+    );
+  const scope = session();
+  expect(await listTodoHistory(scope, send)).toEqual({
+    kind: 'success',
+    data: { todos: [historical, { ...historical, todoId: 'b', allowedActions: [] }] },
+  });
+  expect(scope.credentials.mock.calls).toEqual([[false], [true], [false]]);
+  expect(send.mock.calls[2][0]).toBe(TodoApi.history);
+  expect(send.mock.calls[2][1].headers[TodoApi.cursorHeader]).toBe('second');
+});
+it.each([
+  todo,
+  { ...historical, completedBy: undefined },
+  { ...historical, completedAt: 'bad' },
+  { ...historical, status: 'ARCHIVED' },
+])('rejects malformed history', async (row) => {
+  expect(
+    (await listTodoHistory(session(), vi.fn().mockResolvedValue(response({ todos: [row] })))).kind,
+  ).toBe('error');
+});
+it('stops repeated continuations and drops partial data', async () => {
+  const send = vi.fn().mockImplementation(async () => response({ todos: [], nextCursor: 'same' }));
+  expect((await listTodoHistory(session(), send)).kind).toBe('error');
+  expect(send).toHaveBeenCalledTimes(2);
+});
+it.each(['edit', 'archive', 'restore', 'reopen', 'delete'] as const)(
+  'sends only the version and required %s fields, never retries a stale write',
+  async (action) => {
+    const send = vi.fn().mockResolvedValueOnce(response({ current: historical }, 409));
+    const scope = session();
+    expect(
+      await mutateTodo(scope, todo, action, { ...todo, title: ' Feed the rabbit ' }, send),
+    ).toMatchObject({ kind: 'error', conflict: true, current: historical });
+    expect(send).toHaveBeenCalledOnce();
+    const [path, init] = send.mock.calls[0];
+    expect(path).toBe(TodoApi[action](todo.todoId));
+    expect(init.signal).toBe(scope.signal);
+    expect(init.method).toBe(action === 'edit' ? 'PUT' : action === 'delete' ? 'DELETE' : 'POST');
+    expect(JSON.parse(init.body)).toEqual({
+      version: 1,
+      ...(action === 'delete' ? { confirmation: true } : action === 'edit' ? draft : {}),
+    });
+  },
+);
+it('accepts an empty confirmed deletion and rejects mismatched write confirmations', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(response({ todo: { ...todo, todoId: 'other', version: 2 } }));
+  expect((await mutateTodo(session(), todo, 'delete', undefined, send)).kind).toBe('success');
+  expect((await mutateTodo(session(), todo, 'edit', draft, send)).kind).toBe('error');
+});
+
+it('keeps the current position and actions when a restored completion moves to a later page', async () => {
+  const archived = {
+    ...historical,
+    status: 'ARCHIVED',
+    preArchiveStatus: 'COMPLETE',
+    archivedBy: members[0],
+    archivedAt: '2026-01-02T00:00:00.000Z',
+    version: 3,
+    allowedActions: [Capability.todoRestore],
+  };
+  const other = { ...historical, todoId: 'other' };
+  const restored = { ...historical, version: 4 };
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(response({ todos: [archived, other], nextCursor: 'after' }))
+    .mockResolvedValueOnce(response({ todos: [restored] }));
+  expect(await listTodoHistory(session(), send)).toEqual({
+    kind: 'success',
+    data: { todos: [other, restored] },
+  });
 });

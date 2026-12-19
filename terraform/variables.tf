@@ -21,7 +21,7 @@ variable "allowed_origins" {
 }
 
 variable "lambda_artifacts" {
-  description = "Release-supplied S3 key and base64 SHA-256 for every Lambda artifact."
+  description = "Release-supplied S3 key and base64 SHA-256 for every deployable Lambda artifact."
   type = map(object({
     s3_key           = string
     source_code_hash = string
@@ -29,10 +29,10 @@ variable "lambda_artifacts" {
 
   validation {
     condition = alltrue([
-      for name in ["session", "current-membership", "create-household", "profile", "family-directory", "create-child", "reset-child-password", "create-parent", "activate-parent", "pending-parent-actions", "recovery-email", "remove-child", "pre-signup"] :
+      for name in ["session", "current-membership", "create-household", "profile", "family-directory", "create-child", "reset-child-password", "create-parent", "activate-parent", "pending-parent-actions", "recovery-email", "remove-child", "todos", "pre-signup"] :
       contains(keys(var.lambda_artifacts), name)
     ])
-    error_message = "lambda_artifacts must include every bootstrap Lambda."
+    error_message = "lambda_artifacts must include every deployable Lambda."
   }
 }
 

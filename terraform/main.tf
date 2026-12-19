@@ -331,6 +331,7 @@ module "lambdas" {
     create-household   = var.lambda_artifacts["create-household"]
     profile            = var.lambda_artifacts["profile"]
     family-directory   = var.lambda_artifacts["family-directory"]
+    todos              = var.lambda_artifacts["todos"]
   }
 
   function_name    = each.key
@@ -514,6 +515,78 @@ module "api" {
       route_key     = "DELETE /api/v1/family-members/{memberId}"
       function_arn  = module.parent_account_lambdas["remove-child"].invoke_arn
       function_name = module.parent_account_lambdas["remove-child"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "GET /api/v1/todos"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "GET /api/v1/todos/history"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "GET /api/v1/todos/labels"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos/labels"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "PUT /api/v1/todos/{todoId}"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "PUT /api/v1/todos/{todoId}/label"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos/{todoId}/archives"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos/{todoId}/restorations"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos/{todoId}/reopenings"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "DELETE /api/v1/todos/{todoId}"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/todos/{todoId}/completions"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
       auth_required = true
     },
   ]

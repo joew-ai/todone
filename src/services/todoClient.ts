@@ -5,13 +5,19 @@ import {
   TodoStatus,
   isTodoIdentifier,
   isValidDueDate,
+  isValidTodoLabelName,
   isValidTodoTitle,
   type ActiveTodo,
   type HistoricalTodo,
   type TodoIdentity,
+  type TodoLabel,
+  type TodoLabelAssignmentInput,
+  type TodoLabelList,
+  type TodoLabelOption,
   type TodoMutation,
   type CompletedTodo,
   type CreateTodoInput,
+  type EditTodoInput,
   type TodoAssignees,
   type TodoList,
   type TodoMember,
@@ -36,6 +42,16 @@ type Failure = {
   fieldErrors?: Array<{ field: string; code: string; message: string }>;
 };
 export type TodoResult<T> = { kind: 'success'; data: T } | Failure;
+export interface TodoReadOptions {
+  send?: typeof fetch;
+}
+export interface TodoListOptions extends TodoReadOptions {
+  labelId?: string;
+}
+export interface TodoLabelListOptions extends TodoReadOptions {
+  prefix?: string;
+  signal?: AbortSignal;
+}
 type ApiFailure = {
   current?: ActiveTodo | HistoricalTodo;
   error?: { fieldErrors?: Failure['fieldErrors'] };
@@ -60,17 +76,39 @@ function normalizeMembers(members: TodoMember[]): TodoMember[] {
     allowedActions: serializeCapabilities(member.allowedActions ?? []),
   }));
 }
+function validLabel(label: TodoLabel) {
+  return isTodoIdentifier(label?.labelId) && isValidTodoLabelName(label?.displayName);
+}
+function normalizeLabels<T extends TodoLabel>(labels: T[]): T[] | null {
+  if (!Array.isArray(labels)) return null;
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const label of labels) {
+    if (!validLabel(label) || seen.has(label.labelId)) return null;
+    seen.add(label.labelId);
+    result.push({
+      ...label,
+      displayName: label.displayName.trim(),
+    });
+  }
+  return result;
+}
+function normalizeLabelOptions(labels: TodoLabelOption[]): TodoLabelOption[] | null {
+  if (!Array.isArray(labels)) return null;
+  if (labels.some((label) => typeof label.usedByCaller !== 'boolean')) return null;
+  return normalizeLabels(labels);
+}
 
 export async function listTodoAssignees(
   session: CredentialSource,
-  send: typeof fetch = fetch,
+  options: TodoReadOptions = {},
 ): Promise<TodoResult<TodoAssignees>> {
   try {
     const { response, body } = await fetchAuthenticatedJson<TodoAssignees & ApiFailure>(
       TodoApi.list,
       session,
       { method: HttpMethod.get, headers: { [TodoApi.viewHeader]: TodoApi.assigneesView } },
-      send,
+      options.send ?? fetch,
     );
     if (!response.ok || !Array.isArray(body?.members)) return failure(response.status, body);
     return { kind: 'success', data: { members: normalizeMembers(body.members) } };
@@ -95,6 +133,7 @@ function validRow(todo: ActiveTodo | HistoricalTodo) {
     !isTodoIdentifier(todo.assigneeMemberId) ||
     !isValidTodoTitle(todo.title) ||
     (todo.dueDate !== undefined && !isValidDueDate(todo.dueDate)) ||
+    (todo.labelId !== undefined && !isTodoIdentifier(todo.labelId)) ||
     !Number.isSafeInteger(todo.version) ||
     todo.version < 1
   )
@@ -110,30 +149,47 @@ function validRow(todo: ActiveTodo | HistoricalTodo) {
   return validEvent(todo.completedBy, todo.completedAt);
 }
 
+function filteredUrl(url: string, labelId?: string): string | null {
+  if (labelId === undefined) return url;
+  if (!isTodoIdentifier(labelId)) return null;
+  return `${url}?${TodoApi.labelQuery}=${encodeURIComponent(labelId)}`;
+}
+
 async function readPages<T extends ActiveTodo | HistoricalTodo>(
   session: CredentialSource,
   send: typeof fetch,
   url: string,
   accepts: (row: ActiveTodo | HistoricalTodo) => row is T,
-): Promise<TodoResult<{ todos: T[]; members: TodoMember[] }>> {
+  labelId?: string,
+  includeMembers = false,
+): Promise<TodoResult<{ todos: T[]; members: TodoMember[]; labels: TodoLabelOption[] }>> {
+  const target = filteredUrl(url, labelId);
+  if (!target) return failure();
   const rows = new Map<string, T>();
   const seen = new Set<string>();
   let members: TodoMember[] | undefined;
+  let labels: TodoLabelOption[] | undefined;
   let cursor: string | undefined;
   try {
     do {
       const { response, body } = await fetchAuthenticatedJson<
         (TodoPage | TodoHistoryPage) & ApiFailure
       >(
-        url,
+        target,
         session,
         { method: HttpMethod.get, headers: cursor ? { [TodoApi.cursorHeader]: cursor } : {} },
         send,
       );
       if (!response.ok || !Array.isArray(body?.todos)) return failure(response.status, body);
-      if (url === TodoApi.list && members === undefined) {
+      if (includeMembers && members === undefined) {
         if (!('members' in body) || !Array.isArray(body.members)) return failure();
         members = normalizeMembers(body.members);
+      }
+      if (labels === undefined) {
+        if (!('labels' in body) || !Array.isArray(body.labels)) return failure();
+        const normalized = normalizeLabelOptions(body.labels);
+        if (!normalized) return failure();
+        labels = normalized;
       }
       for (const todo of body.todos) {
         if (!accepts(todo) || !validRow(todo)) return failure();
@@ -148,7 +204,10 @@ async function readPages<T extends ActiveTodo | HistoricalTodo>(
       }
       cursor = body.nextCursor;
       if (cursor === undefined)
-        return { kind: 'success', data: { todos: [...rows.values()], members: members ?? [] } };
+        return {
+          kind: 'success',
+          data: { todos: [...rows.values()], members: members ?? [], labels: labels ?? [] },
+        };
       if (typeof cursor !== 'string' || !cursor || seen.has(cursor)) return failure();
       seen.add(cursor);
     } while (cursor);
@@ -159,34 +218,90 @@ async function readPages<T extends ActiveTodo | HistoricalTodo>(
 }
 export function listTodos(
   session: CredentialSource,
-  send: typeof fetch = fetch,
+  options: TodoListOptions = {},
 ): Promise<TodoResult<TodoList>> {
   return readPages(
     session,
-    send,
+    options.send ?? fetch,
     TodoApi.list,
     (row): row is ActiveTodo => row.status === TodoStatus.active,
+    options.labelId,
+    true,
   );
 }
 export async function listTodoHistory(
   session: CredentialSource,
-  send: typeof fetch = fetch,
-): Promise<TodoResult<{ todos: HistoricalTodo[] }>> {
+  options: TodoListOptions = {},
+): Promise<TodoResult<{ todos: HistoricalTodo[]; labels: TodoLabelOption[] }>> {
   const result = await readPages(
     session,
-    send,
+    options.send ?? fetch,
     TodoApi.history,
     (row): row is HistoricalTodo =>
       row.status === TodoStatus.complete || row.status === TodoStatus.archived,
+    options.labelId,
   );
   if (result.kind === 'error') return result;
-  return { kind: 'success', data: { todos: result.data.todos } };
+  return {
+    kind: 'success',
+    data: { todos: result.data.todos, labels: result.data.labels },
+  };
+}
+export async function listTodoLabels(
+  session: CredentialSource,
+  options: TodoLabelListOptions = {},
+): Promise<TodoResult<TodoLabelList>> {
+  try {
+    const { prefix, signal } = options;
+    const url =
+      prefix === undefined
+        ? TodoApi.labels
+        : `${TodoApi.labels}?${TodoApi.prefixQuery}=${encodeURIComponent(prefix)}`;
+    const { response, body } = await fetchAuthenticatedJson<TodoLabelList & ApiFailure>(
+      url,
+      session,
+      { method: HttpMethod.get, ...(signal ? { signal } : {}) },
+      options.send ?? fetch,
+    );
+    if (!response.ok || !Array.isArray(body?.labels)) return failure(response.status, body);
+    const labels = normalizeLabels(body.labels);
+    if (!labels) return failure();
+    return { kind: 'success', data: { labels } };
+  } catch {
+    return failure();
+  }
+}
+export async function createTodoLabel(
+  session: CredentialSource,
+  name: string,
+  send: typeof fetch = fetch,
+): Promise<TodoResult<TodoLabel>> {
+  try {
+    const { response, body } = await fetchAuthenticatedJson<ApiFailure & { label?: TodoLabel }>(
+      TodoApi.labels,
+      session,
+      {
+        method: HttpMethod.post,
+        headers: { [HttpHeader.contentType]: APPLICATION_JSON },
+        body: JSON.stringify({ name }),
+      },
+      send,
+    );
+    if (!response.ok || !body?.label || !validLabel(body.label))
+      return failure(response.status, body);
+    return {
+      kind: 'success',
+      data: { labelId: body.label.labelId, displayName: body.label.displayName.trim() },
+    };
+  } catch {
+    return failure();
+  }
 }
 export async function mutateTodo(
   session: CredentialSource,
   todo: ActiveTodo | HistoricalTodo,
   action: TodoMutation,
-  input?: CreateTodoInput,
+  input?: CreateTodoInput | EditTodoInput | TodoLabelAssignmentInput,
   send: typeof fetch = fetch,
 ): Promise<TodoResult<void>> {
   const { todoId, version } = todo;
@@ -196,14 +311,21 @@ export async function mutateTodo(
     method = HttpMethod.delete;
     payload = { version, confirmation: true };
   } else if (action === 'edit') {
-    if (!input) return failure();
+    if (!input || !('title' in input)) return failure();
     method = HttpMethod.put;
+    const edit = input as EditTodoInput;
     payload = {
       version,
-      title: input.title.trim(),
-      assigneeMemberId: input.assigneeMemberId,
-      dueDate: input.dueDate,
+      title: edit.title.trim(),
+      assigneeMemberId: edit.assigneeMemberId,
+      ...(edit.dueDate === undefined ? {} : { dueDate: edit.dueDate }),
+      ...(edit.labelId === undefined ? {} : { labelId: edit.labelId }),
     };
+  } else if (action === 'label') {
+    if (!input || !('labelId' in input)) return failure();
+    if (input.labelId !== null && !isTodoIdentifier(input.labelId)) return failure();
+    method = HttpMethod.put;
+    payload = { version, labelId: input.labelId };
   }
   try {
     const { response, body } = await fetchAuthenticatedJson<
@@ -240,7 +362,7 @@ export async function createTodo(
   send: typeof fetch = fetch,
 ): Promise<TodoResult<{ todoId: string }>> {
   try {
-    const { title, assigneeMemberId, dueDate } = input;
+    const { title, assigneeMemberId, dueDate, labelId } = input;
     const { response, body } = await fetchAuthenticatedJson<
       ApiFailure & { todo?: ActiveTodo | CompletedTodo }
     >(
@@ -252,7 +374,12 @@ export async function createTodo(
           [HttpHeader.contentType]: APPLICATION_JSON,
           [HttpHeader.idempotencyKey]: idempotencyKey,
         },
-        body: JSON.stringify({ title: title.trim(), assigneeMemberId, dueDate }),
+        body: JSON.stringify({
+          title: title.trim(),
+          assigneeMemberId,
+          ...(dueDate === undefined ? {} : { dueDate }),
+          ...(labelId === undefined ? {} : { labelId }),
+        }),
       },
       send,
     );

@@ -5,6 +5,8 @@ import {
   createTodo,
   listTodoAssignees,
   listTodos,
+  listTodoLabels,
+  createTodoLabel,
   completeTodo,
 } from '../../services/todoClient';
 import { TodoApi } from '../../../shared/todoContract';
@@ -38,13 +40,14 @@ it('renews safe reads, follows a continuation only in headers, and strips unknow
       response({
         todos: [{ ...todo, allowedActions: ['unknown', Capability.todoComplete] }],
         members,
+        labels: [],
         nextCursor: 'next',
       }),
     )
-    .mockResolvedValueOnce(response({ todos: [{ ...todo, todoId: 'b' }] }));
-  await expect(listTodos(scope, send)).resolves.toEqual({
+    .mockResolvedValueOnce(response({ todos: [{ ...todo, todoId: 'b' }], labels: [] }));
+  await expect(listTodos(scope, { send })).resolves.toEqual({
     kind: 'success',
-    data: { todos: [todo, { ...todo, todoId: 'b' }], members },
+    data: { todos: [todo, { ...todo, todoId: 'b' }], members, labels: [] },
   });
   expect(scope.credentials.mock.calls).toEqual([[false], [true], [false]]);
   expect(send.mock.calls[2][0]).toBe('/api/v1/todos');
@@ -56,7 +59,7 @@ it('renews safe reads, follows a continuation only in headers, and strips unknow
 });
 it('loads assignment choices in a single members-only request', async () => {
   const send = vi.fn().mockResolvedValue(response({ members, nextCursor: 'unused' }));
-  await expect(listTodoAssignees(session(), send)).resolves.toEqual({
+  await expect(listTodoAssignees(session(), { send })).resolves.toEqual({
     kind: 'success',
     data: { members },
   });
@@ -76,8 +79,8 @@ it('rejects missing or malformed response data without inventing an empty list o
     .mockResolvedValueOnce(
       response({ todo: { todoId: 'b', status: 'COMPLETE', version: 2 }, alreadyCompleted: false }),
     );
-  expect((await listTodos(session(), send)).kind).toBe('error');
-  expect((await listTodos(session(), send)).kind).toBe('error');
+  expect((await listTodos(session(), { send })).kind).toBe('error');
+  expect((await listTodos(session(), { send })).kind).toBe('error');
   expect((await completeTodo(session(), 'a', 1, send)).kind).toBe('error');
   expect((await completeTodo(session(), 'a', 1, send)).kind).toBe('error');
 });
@@ -141,14 +144,20 @@ it('keeps history order, renews scoped reads and never puts the cursor in the UR
   const send = vi
     .fn()
     .mockResolvedValueOnce(response({}, 401))
-    .mockResolvedValueOnce(response({ todos: [historical], nextCursor: 'second' }))
+    .mockResolvedValueOnce(response({ todos: [historical], labels: [], nextCursor: 'second' }))
     .mockResolvedValueOnce(
-      response({ todos: [{ ...historical, todoId: 'b', allowedActions: ['unrecognized'] }] }),
+      response({
+        todos: [{ ...historical, todoId: 'b', allowedActions: ['unrecognized'] }],
+        labels: [],
+      }),
     );
   const scope = session();
-  expect(await listTodoHistory(scope, send)).toEqual({
+  expect(await listTodoHistory(scope, { send })).toEqual({
     kind: 'success',
-    data: { todos: [historical, { ...historical, todoId: 'b', allowedActions: [] }] },
+    data: {
+      todos: [historical, { ...historical, todoId: 'b', allowedActions: [] }],
+      labels: [],
+    },
   });
   expect(scope.credentials.mock.calls).toEqual([[false], [true], [false]]);
   expect(send.mock.calls[2][0]).toBe(TodoApi.history);
@@ -161,12 +170,18 @@ it.each([
   { ...historical, status: 'ARCHIVED' },
 ])('rejects malformed history', async (row) => {
   expect(
-    (await listTodoHistory(session(), vi.fn().mockResolvedValue(response({ todos: [row] })))).kind,
+    (
+      await listTodoHistory(session(), {
+        send: vi.fn().mockResolvedValue(response({ todos: [row], labels: [] })),
+      })
+    ).kind,
   ).toBe('error');
 });
 it('stops repeated continuations and drops partial data', async () => {
-  const send = vi.fn().mockImplementation(async () => response({ todos: [], nextCursor: 'same' }));
-  expect((await listTodoHistory(session(), send)).kind).toBe('error');
+  const send = vi
+    .fn()
+    .mockImplementation(async () => response({ todos: [], labels: [], nextCursor: 'same' }));
+  expect((await listTodoHistory(session(), { send })).kind).toBe('error');
   expect(send).toHaveBeenCalledTimes(2);
 });
 it.each(['edit', 'archive', 'restore', 'reopen', 'delete'] as const)(
@@ -211,10 +226,98 @@ it('keeps the current position and actions when a restored completion moves to a
   const restored = { ...historical, version: 4 };
   const send = vi
     .fn()
-    .mockResolvedValueOnce(response({ todos: [archived, other], nextCursor: 'after' }))
-    .mockResolvedValueOnce(response({ todos: [restored] }));
-  expect(await listTodoHistory(session(), send)).toEqual({
+    .mockResolvedValueOnce(response({ todos: [archived, other], labels: [], nextCursor: 'after' }))
+    .mockResolvedValueOnce(response({ todos: [restored], labels: [] }));
+  expect(await listTodoHistory(session(), { send })).toEqual({
     kind: 'success',
-    data: { todos: [other, restored] },
+    data: { todos: [other, restored], labels: [] },
   });
+});
+
+it('reads label suggestions with a query prefix and validates label payloads', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ labels: [{ labelId: 'bedtime', displayName: '  Bedtime  ' }] }),
+    )
+    .mockResolvedValueOnce(response({ labels: [{ labelId: 'bad#id', displayName: 'Bad' }] }))
+    .mockResolvedValueOnce(
+      response(
+        {
+          error: {
+            code: 'VALIDATION_FAILED',
+            fieldErrors: [{ field: 'name', code: 'TODO_LABEL_DUPLICATE', message: 'Exists.' }],
+          },
+        },
+        422,
+      ),
+    )
+    .mockResolvedValueOnce(
+      response({ label: { labelId: 'morning', displayName: 'Morning' } }, 201),
+    );
+  await expect(listTodoLabels(session(), { send, prefix: 'be' })).resolves.toEqual({
+    kind: 'success',
+    data: { labels: [{ labelId: 'bedtime', displayName: 'Bedtime' }] },
+  });
+  expect(send.mock.calls[0][0]).toBe('/api/v1/todos/labels?prefix=be');
+  expect((await listTodoLabels(session(), { send, prefix: '' })).kind).toBe('error');
+  await expect(createTodoLabel(session(), 'Bedtime', send)).resolves.toMatchObject({
+    kind: 'error',
+    fieldErrors: [{ field: 'name', code: 'TODO_LABEL_DUPLICATE' }],
+  });
+  await expect(createTodoLabel(session(), ' Morning ', send)).resolves.toEqual({
+    kind: 'success',
+    data: { labelId: 'morning', displayName: 'Morning' },
+  });
+  expect(send.mock.calls[3][1]).toMatchObject({
+    method: 'POST',
+    body: JSON.stringify({ name: ' Morning ' }),
+  });
+});
+it('filters list and history with a label and sends only explicit label mutations', async () => {
+  const listSend = vi.fn().mockResolvedValueOnce(
+    response({
+      members,
+      todos: [],
+      labels: [{ labelId: 'bedtime', displayName: 'Bedtime', usedByCaller: true }],
+    }),
+  );
+  await expect(listTodos(session(), { send: listSend, labelId: 'bedtime' })).resolves.toEqual({
+    kind: 'success',
+    data: {
+      members,
+      todos: [],
+      labels: [{ labelId: 'bedtime', displayName: 'Bedtime', usedByCaller: true }],
+    },
+  });
+  expect(listSend.mock.calls[0][0]).toBe('/api/v1/todos?labelId=bedtime');
+  const historySend = vi.fn().mockResolvedValueOnce(response({ todos: [], labels: [] }));
+  await expect(
+    listTodoHistory(session(), { send: historySend, labelId: 'bedtime' }),
+  ).resolves.toEqual({
+    kind: 'success',
+    data: { todos: [], labels: [] },
+  });
+  expect(historySend.mock.calls[0][0]).toBe('/api/v1/todos/history?labelId=bedtime');
+  const write = vi
+    .fn()
+    .mockResolvedValueOnce(response({ todo: { ...todo, labelId: 'bedtime', version: 2 } }));
+  expect(await mutateTodo(session(), todo, 'label', { labelId: 'bedtime' }, write)).toEqual({
+    kind: 'success',
+    data: undefined,
+  });
+  expect(write.mock.calls[0][0]).toBe('/api/v1/todos/a/label');
+  expect(write.mock.calls[0][1]).toMatchObject({
+    method: 'PUT',
+    body: JSON.stringify({ version: 1, labelId: 'bedtime' }),
+  });
+  expect((await mutateTodo(session(), todo, 'label', { labelId: 'bad#id' }, vi.fn())).kind).toBe(
+    'error',
+  );
+  const clear = vi.fn().mockResolvedValueOnce(response({ todo: { ...todo, version: 2 } }));
+  expect(await mutateTodo(session(), todo, 'label', { labelId: null }, clear)).toEqual({
+    kind: 'success',
+    data: undefined,
+  });
+  expect(clear.mock.calls[0][1].body).toBe(JSON.stringify({ version: 1, labelId: null }));
 });

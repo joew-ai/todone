@@ -2,12 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import {
+  MAX_HOUSEHOLD_LABELS,
+  MAX_TODO_LABEL_SUGGESTIONS,
   TodoApi,
   TodoStatus,
   isTodoIdentifier,
   isValidDueDate,
+  isValidTodoLabelName,
   isValidTodoTitle,
+  normalizeTodoLabelName,
+  todoLabelComparisonKey,
   type CreateTodoInput,
+  type EditTodoInput,
+  type TodoLabel,
 } from '../../shared/todoContract';
 import type { ChildRemovalContext } from '../households/childRemoval';
 import { MembershipActivationState } from '../households/constants';
@@ -51,6 +58,15 @@ export interface ArchivedTodoRecord extends TodoFields {
 }
 export type HistoryTodoRecord = CompletedTodoRecord | ArchivedTodoRecord;
 export type TodoRecord = ActiveTodoRecord | HistoryTodoRecord;
+export interface LabelRecord extends TodoLabel {
+  householdId: string;
+  comparisonKey: string;
+}
+export type CreateLabelResult =
+  | { kind: 'created'; label: LabelRecord }
+  | { kind: 'duplicate' }
+  | { kind: 'limit' }
+  | { kind: 'conflict' };
 
 interface Actor {
   callerSub: string;
@@ -73,20 +89,67 @@ function recordKey(householdId: string, sk: string): HouseholdStorageKey {
   return { pk: householdKey(householdId).pk, sk };
 }
 const TODO_PREFIX = 'TODO#';
+const LABEL_PREFIX = 'LABEL#';
 function auditKey(householdId: string, todoId: string) {
   requireInvariant(isTodoIdentifier(todoId));
   return recordKey(householdId, `AUDIT#TODO#${todoId}`);
+}
+function labelKey(householdId: string, labelId: string) {
+  requireInvariant(isTodoIdentifier(labelId));
+  return recordKey(householdId, LABEL_PREFIX + labelId);
+}
+function labelUniqueKey(householdId: string, comparisonKey: string) {
+  requireInvariant(comparisonKey.length > 0);
+  return recordKey(householdId, `LABEL_UNIQUE#${comparisonKey}`);
+}
+function labelSuggestionKey(householdId: string, comparisonKey: string, labelId: string) {
+  requireInvariant(comparisonKey.length > 0 && isTodoIdentifier(labelId));
+  return recordKey(householdId, `LABEL_SUGGEST#${comparisonKey}#${labelId}`);
+}
+function labelSuggestionPrefix(prefix: string) {
+  return `LABEL_SUGGEST#${prefix}`;
+}
+function labelCountKey(householdId: string) {
+  return recordKey(householdId, 'LABEL_COUNT');
+}
+function readLabelCount(row: HouseholdRecordValue | null): number {
+  if (!row) return 0;
+  const { count } = row;
+  requireInvariant(
+    typeof count === 'number' &&
+      Number.isSafeInteger(count) &&
+      count >= 1 &&
+      count <= MAX_HOUSEHOLD_LABELS,
+  );
+  return count;
 }
 export function historyPrefix(memberId?: string) {
   if (memberId === undefined) return 'HISTORY#TODO#ALL#';
   requireInvariant(isTodoIdentifier(memberId));
   return `HISTORY#TODO#MEMBER#${memberId}#`;
 }
-export function historyKey(todo: HistoryTodoRecord, memberId?: string) {
+function historyPosition(todo: HistoryTodoRecord) {
   const time = todo.status === TodoStatus.archived ? todo.archivedAt : todo.completedAt;
   // Invert milliseconds so ascending sort-key queries page newest first.
-  const descending = (Number.MAX_SAFE_INTEGER - Date.parse(time)).toString().padStart(16, '0');
+  return (Number.MAX_SAFE_INTEGER - Date.parse(time)).toString().padStart(16, '0');
+}
+export function historyKey(todo: HistoryTodoRecord, memberId?: string) {
+  const descending = historyPosition(todo);
   return recordKey(todo.householdId, `${historyPrefix(memberId)}${descending}#${todo.todoId}`);
+}
+export function historyLabelPrefix(labelId: string, memberId?: string) {
+  requireInvariant(isTodoIdentifier(labelId));
+  if (memberId === undefined) return `HISTORY_LABEL#TODO#ALL#${labelId}#`;
+  requireInvariant(isTodoIdentifier(memberId));
+  return `HISTORY_LABEL#TODO#MEMBER#${labelId}#${memberId}#`;
+}
+export function historyLabelKey(todo: HistoryTodoRecord, memberId?: string) {
+  requireInvariant(todo.labelId !== undefined);
+  const descending = historyPosition(todo);
+  return recordKey(
+    todo.householdId,
+    `${historyLabelPrefix(todo.labelId, memberId)}${descending}#${todo.todoId}`,
+  );
 }
 function todoKey(householdId: string, todoId: string) {
   requireInvariant(isTodoIdentifier(todoId));
@@ -102,6 +165,20 @@ export function activeKey(todo: TodoFields) {
   return recordKey(
     todo.householdId,
     `${activePrefix(todo.assigneeMemberId)}${todo.createdAt}#${todo.todoId}`,
+  );
+}
+export function activeLabelPrefix(labelId: string, memberId?: string) {
+  requireInvariant(isTodoIdentifier(labelId));
+  const base = `ACTIVE_LABEL#TODO#${labelId}#`;
+  if (memberId === undefined) return base;
+  requireInvariant(isTodoIdentifier(memberId));
+  return `${base}${memberId}#`;
+}
+export function activeLabelKey(todo: TodoFields) {
+  requireInvariant(todo.labelId !== undefined);
+  return recordKey(
+    todo.householdId,
+    `${activeLabelPrefix(todo.labelId, todo.assigneeMemberId)}${todo.createdAt}#${todo.todoId}`,
   );
 }
 const MOVED_ASSIGNMENT = 1;
@@ -124,6 +201,7 @@ function createReceipt(input: TodoCreateRequest) {
     input.assigneeMemberId,
     input.title.trim(),
     input.dueDate ?? '',
+    ...(input.labelId === undefined ? [] : [input.labelId]),
   );
   return { receiptId, digest, key: receiptKey(input.householdId, receiptId) };
 }
@@ -150,6 +228,7 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     archivedBy,
     archivedAt,
     preArchiveStatus,
+    labelId,
   } = row;
   requireInvariant(
     row.householdId === householdId &&
@@ -159,6 +238,7 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
       isValidTodoTitle(title) &&
       title.trim() === title &&
       (dueDate === undefined || isValidDueDate(dueDate)) &&
+      (labelId === undefined || isTodoIdentifier(labelId)) &&
       typeof version === 'number' &&
       Number.isSafeInteger(version) &&
       version > 0 &&
@@ -175,6 +255,7 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     createdBy,
     createdAt,
     ...(dueDate === undefined ? {} : { dueDate }),
+    ...(labelId === undefined ? {} : { labelId }),
   };
   if (status === TodoStatus.archived) {
     requireInvariant(typeof archivedBy === 'string' && archivedBy && validInstant(archivedAt));
@@ -214,6 +295,20 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
   return { ...fields, status, completedAt, completedBy };
 }
 
+function readLabel(householdId: string, row: HouseholdRecordValue): LabelRecord {
+  const { labelId, displayName, comparisonKey } = row;
+  requireInvariant(
+    row.householdId === householdId &&
+      row.pk === householdKey(householdId).pk &&
+      isTodoIdentifier(labelId) &&
+      isValidTodoLabelName(displayName) &&
+      displayName === normalizeTodoLabelName(displayName) &&
+      typeof comparisonKey === 'string' &&
+      comparisonKey === todoLabelComparisonKey(displayName),
+  );
+  return { householdId, labelId, displayName, comparisonKey };
+}
+
 // DynamoDB disallows two operations on the same item. The caller may also be the assignee.
 function activeMemberGuards(
   householdId: string,
@@ -243,8 +338,13 @@ function versionGuard({ status, version, assigneeMemberId }: TodoRecord) {
   return { status, version, assigneeMemberId };
 }
 function projectionKeys(todo: TodoRecord) {
-  if (todo.status === TodoStatus.active) return [activeKey(todo)];
-  return [historyKey(todo), historyKey(todo, todo.assigneeMemberId)];
+  if (todo.status === TodoStatus.active) {
+    return todo.labelId === undefined ? [activeKey(todo)] : [activeKey(todo), activeLabelKey(todo)];
+  }
+  const keys = [historyKey(todo), historyKey(todo, todo.assigneeMemberId)];
+  if (todo.labelId !== undefined)
+    keys.push(historyLabelKey(todo), historyLabelKey(todo, todo.assigneeMemberId));
+  return keys;
 }
 // Replace overlapping keys in place (e.g. archive in the same millisecond as completion).
 function projections(before: TodoRecord, after?: TodoRecord): ConditionalRecordWrite[] {
@@ -266,9 +366,29 @@ function projections(before: TodoRecord, after?: TodoRecord): ConditionalRecordW
     }
   return [...changes.values()];
 }
+function applyLabel(next: TodoFields, labelId: string | null | undefined) {
+  if (labelId === null) delete next.labelId;
+  else if (labelId !== undefined) next.labelId = labelId;
+}
+function labelGuard(
+  householdId: string,
+  labelId: string | null | undefined,
+): ConditionalRecordWrite[] {
+  if (labelId === undefined || labelId === null) return [];
+  return [{ key: labelKey(householdId, labelId), expected: { labelId } }];
+}
 function nextFields(todo: TodoRecord): TodoFields {
-  const { todoId, householdId, createdAt, createdBy, title, dueDate, assigneeMemberId, version } =
-    todo;
+  const {
+    todoId,
+    householdId,
+    createdAt,
+    createdBy,
+    title,
+    dueDate,
+    assigneeMemberId,
+    labelId,
+    version,
+  } = todo;
   return {
     todoId,
     householdId,
@@ -278,6 +398,7 @@ function nextFields(todo: TodoRecord): TodoFields {
     assigneeMemberId,
     version: version + 1,
     ...(dueDate === undefined ? {} : { dueDate }),
+    ...(labelId === undefined ? {} : { labelId }),
   };
 }
 
@@ -319,13 +440,137 @@ export class TodoRepository {
     return readTodo(householdId, row);
   }
 
+  async getLabel(householdId: string, labelId: string): Promise<LabelRecord | null> {
+    if (!isTodoIdentifier(labelId)) return null;
+    const key = labelKey(householdId, labelId);
+    const row = await this.store.read(key);
+    if (!row) return null;
+    requireInvariant(row.sk === key.sk && row.labelId === labelId);
+    return readLabel(householdId, row);
+  }
+
+  private async findLabelByComparisonKey(
+    householdId: string,
+    comparisonKey: string,
+  ): Promise<LabelRecord | null> {
+    const unique = await this.store.read(labelUniqueKey(householdId, comparisonKey));
+    if (!unique) return null;
+    requireInvariant(
+      unique.householdId === householdId &&
+        unique.comparisonKey === comparisonKey &&
+        isTodoIdentifier(unique.labelId),
+    );
+    return this.getLabel(householdId, unique.labelId);
+  }
+
+  async listLabels(householdId: string): Promise<LabelRecord[]> {
+    requireInvariant(this.store.query);
+    const rows = await this.store.query(householdKey(householdId).pk, LABEL_PREFIX, {
+      limit: MAX_HOUSEHOLD_LABELS,
+    });
+    const labels = rows.map((row) => readLabel(householdId, row));
+    return labels.sort(
+      (a, b) =>
+        a.comparisonKey.localeCompare(b.comparisonKey) || a.labelId.localeCompare(b.labelId),
+    );
+  }
+
+  async suggestLabels(householdId: string, prefix: string): Promise<LabelRecord[]> {
+    requireInvariant(this.store.query);
+    const normalizedPrefix = normalizeTodoLabelName(prefix).toLowerCase();
+    requireInvariant([...normalizedPrefix].length <= 40);
+    const rows = await this.store.query(
+      householdKey(householdId).pk,
+      labelSuggestionPrefix(normalizedPrefix),
+      { limit: MAX_TODO_LABEL_SUGGESTIONS },
+    );
+    const labels = rows.map((row) => {
+      const label = readLabel(householdId, row);
+      requireInvariant(label.comparisonKey.startsWith(normalizedPrefix));
+      return label;
+    });
+    return labels.sort(
+      (a, b) =>
+        a.comparisonKey.localeCompare(b.comparisonKey) || a.labelId.localeCompare(b.labelId),
+    );
+  }
+
+  async createLabel(householdId: string, displayName: string): Promise<CreateLabelResult> {
+    requireInvariant(
+      isValidTodoLabelName(displayName) && displayName === normalizeTodoLabelName(displayName),
+    );
+    const comparisonKey = todoLabelComparisonKey(displayName);
+    const countKey = labelCountKey(householdId);
+    const absent = { pk: undefined };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const [existing, countRow] = await Promise.all([
+        this.findLabelByComparisonKey(householdId, comparisonKey),
+        this.store.read(countKey),
+      ]);
+      if (existing) return { kind: 'duplicate' };
+      const count = readLabelCount(countRow);
+      if (count >= MAX_HOUSEHOLD_LABELS) return { kind: 'limit' };
+      const label: LabelRecord = {
+        householdId,
+        labelId: this.id(),
+        displayName,
+        comparisonKey,
+      };
+      const value = {
+        householdId,
+        labelId: label.labelId,
+        displayName: label.displayName,
+        comparisonKey: label.comparisonKey,
+      };
+      const countWrite: ConditionalRecordWrite = countRow
+        ? { key: countKey, expected: { count }, set: { count: count + 1 } }
+        : { key: countKey, expected: absent, put: { count: 1 } };
+      const created = await writeTodo(this.store, [
+        { key: labelKey(householdId, label.labelId), expected: absent, put: value },
+        { key: labelUniqueKey(householdId, comparisonKey), expected: absent, put: value },
+        {
+          key: labelSuggestionKey(householdId, comparisonKey, label.labelId),
+          expected: absent,
+          put: value,
+        },
+        countWrite,
+      ]);
+      if (created) return { kind: 'created', label };
+    }
+    if (await this.findLabelByComparisonKey(householdId, comparisonKey))
+      return { kind: 'duplicate' };
+    if (readLabelCount(await this.store.read(countKey)) >= MAX_HOUSEHOLD_LABELS)
+      return { kind: 'limit' };
+    return { kind: 'conflict' };
+  }
+
+  async labelUsedByMember(
+    householdId: string,
+    memberId: string,
+    labelId: string,
+  ): Promise<boolean> {
+    requireInvariant(this.store.query);
+    requireInvariant(isTodoIdentifier(memberId) && isTodoIdentifier(labelId));
+    const pk = householdKey(householdId).pk;
+    const [active, history] = await Promise.all([
+      this.store.query(pk, activeLabelPrefix(labelId, memberId), { limit: 1 }),
+      this.store.query(pk, historyLabelPrefix(labelId, memberId), { limit: 1 }),
+    ]);
+    return active.length > 0 || history.length > 0;
+  }
+
   async listActive(
     householdId: string,
     assigneeMemberId?: string,
     page?: QueryPage,
+    labelId?: string,
   ): Promise<ActiveTodoRecord[]> {
     requireInvariant(this.store.query);
-    const prefix = activePrefix(assigneeMemberId);
+    if (labelId !== undefined) requireInvariant(isTodoIdentifier(labelId));
+    const prefix =
+      labelId === undefined
+        ? activePrefix(assigneeMemberId)
+        : activeLabelPrefix(labelId, assigneeMemberId);
     if (page)
       requireInvariant(
         Number.isSafeInteger(page.limit) &&
@@ -335,9 +580,11 @@ export class TodoRepository {
     const rows = await this.store.query(householdKey(householdId).pk, prefix, page);
     return rows.map((row) => {
       const todo = readTodo(householdId, row);
+      const expected = labelId === undefined ? activeKey(todo).sk : activeLabelKey(todo).sk;
       requireInvariant(
         todo.status === TodoStatus.active &&
-          row.sk === activeKey(todo).sk &&
+          row.sk === expected &&
+          (labelId === undefined || todo.labelId === labelId) &&
           (assigneeMemberId === undefined || todo.assigneeMemberId === assigneeMemberId),
       );
       return todo;
@@ -348,9 +595,14 @@ export class TodoRepository {
     householdId: string,
     assigneeMemberId?: string,
     page?: QueryPage,
+    labelId?: string,
   ): Promise<HistoryTodoRecord[]> {
     requireInvariant(this.store.query);
-    const prefix = historyPrefix(assigneeMemberId);
+    if (labelId !== undefined) requireInvariant(isTodoIdentifier(labelId));
+    const prefix =
+      labelId === undefined
+        ? historyPrefix(assigneeMemberId)
+        : historyLabelPrefix(labelId, assigneeMemberId);
     if (page)
       requireInvariant(
         Number.isSafeInteger(page.limit) &&
@@ -360,9 +612,14 @@ export class TodoRepository {
     const rows = await this.store.query(householdKey(householdId).pk, prefix, page);
     return rows.map((row) => {
       const todo = readTodo(householdId, row);
+      requireInvariant(todo.status !== TodoStatus.active);
+      const expected =
+        labelId === undefined
+          ? historyKey(todo, assigneeMemberId).sk
+          : historyLabelKey(todo, assigneeMemberId).sk;
       requireInvariant(
-        todo.status !== TodoStatus.active &&
-          row.sk === historyKey(todo, assigneeMemberId).sk &&
+        row.sk === expected &&
+          (labelId === undefined || todo.labelId === labelId) &&
           (assigneeMemberId === undefined || todo.assigneeMemberId === assigneeMemberId),
       );
       return todo;
@@ -389,7 +646,8 @@ export class TodoRepository {
     requireInvariant(
       isTodoIdentifier(assigneeMemberId) &&
         isValidTodoTitle(input.title) &&
-        (dueDate === undefined || isValidDueDate(dueDate)),
+        (dueDate === undefined || isValidDueDate(dueDate)) &&
+        (input.labelId === undefined || isTodoIdentifier(input.labelId)),
     );
     const { receiptId, key, digest } = createReceipt(input);
     const todo: ActiveTodoRecord = {
@@ -398,6 +656,7 @@ export class TodoRepository {
       todoId: this.id(),
       title: input.title.trim(),
       ...(dueDate === undefined ? {} : { dueDate }),
+      ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
       status: TodoStatus.active,
       version: 1,
       createdBy: input.callerSub,
@@ -405,13 +664,21 @@ export class TodoRepository {
     };
     const { todoId } = todo;
     const absent = { pk: undefined };
-    const created = await writeTodo(this.store, [
+    const writes: ConditionalRecordWrite[] = [
       ...activeMemberGuards(householdId, assigneeMemberId, input),
       { key: todoKey(householdId, todoId), expected: absent, put: { ...todo } },
       { key: activeKey(todo), expected: absent, put: { ...todo } },
       { key: assignmentKey(todo), expected: absent, put: { todoId, receiptId } },
       { key, expected: absent, put: { todoId, digest } },
-    ]);
+    ];
+    if (todo.labelId !== undefined) {
+      writes.push(...labelGuard(householdId, todo.labelId), {
+        key: activeLabelKey(todo),
+        expected: absent,
+        put: { ...todo },
+      });
+    }
+    const created = await writeTodo(this.store, writes);
     if (created) return { kind: 'created', todo };
     return (await this.findCreateReplay(input)) ?? { kind: 'conflict' };
   }
@@ -441,9 +708,10 @@ export class TodoRepository {
     actor: Actor,
     before: TodoRecord,
     after: T,
+    extraGuards: ConditionalRecordWrite[] = [],
   ): Promise<T | null> {
     const { householdId, todoId, assigneeMemberId } = before;
-    const writes = activeMemberGuards(householdId, assigneeMemberId, actor);
+    const writes = [...activeMemberGuards(householdId, assigneeMemberId, actor), ...extraGuards];
     if (after.assigneeMemberId !== assigneeMemberId) {
       const assignment = await this.store.read(assignmentKey(before));
       if (!assignment || assignment.todoId !== todoId || typeof assignment.receiptId !== 'string')
@@ -475,27 +743,60 @@ export class TodoRepository {
     return after;
   }
   async edit(
-    actor: Actor & { todo: ActiveTodoRecord; input: CreateTodoInput },
+    actor: Actor & { todo: ActiveTodoRecord; input: EditTodoInput },
   ): Promise<ActiveTodoRecord | null> {
     const {
       todo,
-      input: { title, dueDate, assigneeMemberId },
+      input: { title, dueDate, assigneeMemberId, labelId },
     } = actor;
     requireInvariant(
       todo.status === TodoStatus.active &&
         isValidTodoTitle(title) &&
         isTodoIdentifier(assigneeMemberId) &&
-        (dueDate === undefined || isValidDueDate(dueDate)),
+        (dueDate === undefined || isValidDueDate(dueDate)) &&
+        (labelId === undefined || labelId === null || isTodoIdentifier(labelId)),
     );
     const next = nextFields(todo);
     if (dueDate === undefined) delete next.dueDate;
     else next.dueDate = dueDate;
-    return this.replace(actor, todo, {
-      ...next,
-      status: TodoStatus.active,
-      title: title.trim(),
-      assigneeMemberId,
-    });
+    applyLabel(next, labelId);
+    const guards = labelGuard(todo.householdId, labelId);
+    return this.replace(
+      actor,
+      todo,
+      {
+        ...next,
+        status: TodoStatus.active,
+        title: title.trim(),
+        assigneeMemberId,
+      },
+      guards,
+    );
+  }
+
+  async setLabel(
+    actor: Actor & { todo: TodoRecord; labelId: string | null },
+  ): Promise<ActiveTodoRecord | CompletedTodoRecord | null> {
+    const { todo, labelId } = actor;
+    requireInvariant(
+      todo.status !== TodoStatus.archived && (labelId === null || isTodoIdentifier(labelId)),
+    );
+    const next = nextFields(todo);
+    applyLabel(next, labelId);
+    const guards = labelGuard(todo.householdId, labelId);
+    if (todo.status === TodoStatus.active)
+      return this.replace(actor, todo, { ...next, status: TodoStatus.active }, guards);
+    return this.replace(
+      actor,
+      todo,
+      {
+        ...next,
+        status: TodoStatus.complete,
+        completedAt: todo.completedAt,
+        completedBy: todo.completedBy,
+      },
+      guards,
+    );
   }
   async archive(actor: Actor & { todo: TodoRecord }): Promise<ArchivedTodoRecord | null> {
     const { todo } = actor;
@@ -664,7 +965,8 @@ export async function removeAssignedTodos(
       current.createdAt !== todo.createdAt ||
       current.createdBy !== todo.createdBy ||
       current.title !== todo.title ||
-      current.dueDate !== todo.dueDate
+      current.dueDate !== todo.dueDate ||
+      current.labelId !== todo.labelId
     )
       throw new PendingParentFailure('conflict');
     if (!(await writeTodo(store, removalWrites(context, current, receiptId, moved))))

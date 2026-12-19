@@ -180,7 +180,7 @@ completion boundary. Migrating existing resource/state ownership requires separa
 
 ## Family Todo release wiring
 
-The build-only command packages `todos.zip` with nine named exports. Configure JWT-protected API Gateway routes using the same artifact with the following Lambda entry points.
+The build-only command packages `todos.zip` with twelve named exports. Configure JWT-protected API Gateway routes using the same artifact with the following Lambda entry points.
 
 | Route | Handler |
 | --- | --- |
@@ -188,13 +188,16 @@ The build-only command packages `todos.zip` with nine named exports. Configure J
 | POST /api/v1/todos | `index.createHandler` |
 | POST /api/v1/todos/{todoId}/completions | `index.completeHandler` |
 | GET /api/v1/todos/history | `index.historyHandler` |
+| GET /api/v1/todos/labels | `index.todoLabelsHandler` |
+| POST /api/v1/todos/labels | `index.createTodoLabelHandler` |
 | PUT /api/v1/todos/{todoId} | `index.editHandler` |
+| PUT /api/v1/todos/{todoId}/label | `index.labelHandler` |
 | POST /api/v1/todos/{todoId}/archives | `index.archiveHandler` |
 | POST /api/v1/todos/{todoId}/restorations | `index.restoreHandler` |
 | POST /api/v1/todos/{todoId}/reopenings | `index.reopenHandler` |
 | DELETE /api/v1/todos/{todoId} | `index.deleteHandler` |
 
-Pass the existing table configuration, verified authorizer claims, `todoId` path parameter, and the `Idempotency-Key`, `x-todo-cursor` and `x-todo-view` headers. Allow those headers in the Todo routes' CORS configuration. Disable protected response caching. Scope reads to GetItem and Query on the Todone table. Permit only the needed transaction item operations and condition checks for writes and the updated child purge. No Todo handler needs Cognito administration. Allow GET, POST, PUT and DELETE on the matching routes and forward JSON bodies including the DELETE confirmation. History uses projections in the existing table.
+Pass the existing table configuration, verified authorizer claims, `todoId` path parameter, the `Idempotency-Key`, `x-todo-cursor` and `x-todo-view` headers, and the validated `labelId`/`prefix` query parameters. Allow those custom headers in the Todo routes' CORS configuration. Disable protected response caching. Scope reads to GetItem and Query on the Todone table. Permit only the needed transaction item operations and condition checks for writes and the updated child purge. No Todo handler needs Cognito administration. Allow GET, POST, PUT and DELETE on the matching routes and forward JSON bodies including the DELETE confirmation. History and label filters use the existing table projections, including the bounded `LABEL_COUNT`, `ACTIVE_LABEL#TODO#...` and `HISTORY_LABEL#TODO#...` projection rows.
 
 Before enabling lifecycle writes, roll out the compatible readers, projection-writing completion handler and updated child purge. Use the operator-controlled `backfillCompletionHistory` helper per existing household to populate both history projections for earlier completions. Verify household and assignee history against canonical records before exposing history.
 

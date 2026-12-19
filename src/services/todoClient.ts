@@ -42,6 +42,16 @@ type Failure = {
   fieldErrors?: Array<{ field: string; code: string; message: string }>;
 };
 export type TodoResult<T> = { kind: 'success'; data: T } | Failure;
+export interface TodoReadOptions {
+  send?: typeof fetch;
+}
+export interface TodoListOptions extends TodoReadOptions {
+  labelId?: string;
+}
+export interface TodoLabelListOptions extends TodoReadOptions {
+  prefix?: string;
+  signal?: AbortSignal;
+}
 type ApiFailure = {
   current?: ActiveTodo | HistoricalTodo;
   error?: { fieldErrors?: Failure['fieldErrors'] };
@@ -91,14 +101,14 @@ function normalizeLabelOptions(labels: TodoLabelOption[]): TodoLabelOption[] | n
 
 export async function listTodoAssignees(
   session: CredentialSource,
-  send: typeof fetch = fetch,
+  options: TodoReadOptions = {},
 ): Promise<TodoResult<TodoAssignees>> {
   try {
     const { response, body } = await fetchAuthenticatedJson<TodoAssignees & ApiFailure>(
       TodoApi.list,
       session,
       { method: HttpMethod.get, headers: { [TodoApi.viewHeader]: TodoApi.assigneesView } },
-      send,
+      options.send ?? fetch,
     );
     if (!response.ok || !Array.isArray(body?.members)) return failure(response.status, body);
     return { kind: 'success', data: { members: normalizeMembers(body.members) } };
@@ -208,30 +218,28 @@ async function readPages<T extends ActiveTodo | HistoricalTodo>(
 }
 export function listTodos(
   session: CredentialSource,
-  send: typeof fetch = fetch,
-  labelId?: string,
+  options: TodoListOptions = {},
 ): Promise<TodoResult<TodoList>> {
   return readPages(
     session,
-    send,
+    options.send ?? fetch,
     TodoApi.list,
     (row): row is ActiveTodo => row.status === TodoStatus.active,
-    labelId,
+    options.labelId,
     true,
   );
 }
 export async function listTodoHistory(
   session: CredentialSource,
-  send: typeof fetch = fetch,
-  labelId?: string,
+  options: TodoListOptions = {},
 ): Promise<TodoResult<{ todos: HistoricalTodo[]; labels: TodoLabelOption[] }>> {
   const result = await readPages(
     session,
-    send,
+    options.send ?? fetch,
     TodoApi.history,
     (row): row is HistoricalTodo =>
       row.status === TodoStatus.complete || row.status === TodoStatus.archived,
-    labelId,
+    options.labelId,
   );
   if (result.kind === 'error') return result;
   return {
@@ -241,11 +249,10 @@ export async function listTodoHistory(
 }
 export async function listTodoLabels(
   session: CredentialSource,
-  send: typeof fetch = fetch,
-  prefix?: string,
-  signal?: AbortSignal,
+  options: TodoLabelListOptions = {},
 ): Promise<TodoResult<TodoLabelList>> {
   try {
+    const { prefix, signal } = options;
     const url =
       prefix === undefined
         ? TodoApi.labels
@@ -254,7 +261,7 @@ export async function listTodoLabels(
       url,
       session,
       { method: HttpMethod.get, ...(signal ? { signal } : {}) },
-      send,
+      options.send ?? fetch,
     );
     if (!response.ok || !Array.isArray(body?.labels)) return failure(response.status, body);
     const labels = normalizeLabels(body.labels);

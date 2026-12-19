@@ -18,4 +18,8 @@ access or live-provider check occurred.
   states reviewed. Labels remain secondary text; create versus select is explicit; filters stack
   without overflow and clear-filter focus returns to the select.
 
+- Remaining review notes also addressed: read client helpers use named option objects instead of
+  positional `send`/`labelId` arguments, and Terraform now validates with the `todos` Lambda and
+  all twelve JWT-protected Todo routes, including label endpoints, registered.
+
 Detailed evidence and limitations: `docs/testing/todo-labels-verification.md`.

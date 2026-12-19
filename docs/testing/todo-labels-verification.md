@@ -16,7 +16,9 @@ first page of active/history reads, with own-used labels marked via bounded limi
 probes rather than full-history scans; continuation pages skip repeated label-option computation.
 Label search input is debounced by 200 ms and superseded requests are aborted. Active and history
 filtering runs on the server after role scoping and returns an empty authorized result for
-sibling-only or cross-household labels.
+sibling-only or cross-household labels. Read client helpers now take named options objects rather
+than positional `send`/`labelId` arguments, and `terraform/main.tf` registers the `todos` artifact
+and all twelve JWT-protected Todo routes including the label endpoints.
 
 New authorization keys `todo.labels.read`, `todo.label.create` and `todo.label.assign` are registered
 in the shared capability registry and central policy. Filtering reuses `todo.list` and
@@ -31,7 +33,8 @@ in the shared capability registry and central policy. Filtering reuses `todo.lis
 | Chromium compact e2e/a11y | Full `tests/e2e tests/a11y` suite passed 87 tests after fixture updates for additive label metadata. |
 | Label accessibility captures | `tests/a11y/todo-labels.spec.ts` passed 10 tests, checking axe WCAG A/AA, 320-pixel reflow and 200-percent enlargement while capturing suggestion, selected, create, and filtered-empty states. |
 | Manual visual review | Reviewed captured compact create/no-match/create and child filtered-empty/320-pixel states. Labels remain quiet secondary text, create-versus-select wording is explicit, filter controls stack without overflow, and dynamic focus returns to the filter after clearing. |
-| Diff/scope | `git diff --check`; no infrastructure changes and no dependency additions. |
+| Terraform wiring | `terraform fmt -check -diff terraform` and `terraform -chdir=terraform validate` passed after registering the `todos` Lambda and routes. No plan, apply, publication or live deployment was run. |
+| Diff/scope | `git diff --check`; no dependency additions. |
 
 Browser tests use the documented local Vite webServer and synthetic HTTP boundaries; they never
 target production. Local service-boundary and build evidence is not evidence of an authenticated

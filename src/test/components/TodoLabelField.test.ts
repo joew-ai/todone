@@ -41,7 +41,7 @@ describe('TodoLabelField', () => {
     const wrapper = mountField();
     await flushPromises();
     expect(listTodoLabels).toHaveBeenCalledTimes(1);
-    const firstSignal = vi.mocked(listTodoLabels).mock.calls[0]![3]!;
+    const firstSignal = vi.mocked(listTodoLabels).mock.calls[0]![1]!.signal!;
     expect(firstSignal.aborted).toBe(false);
     const input = wrapper.get('input');
     await input.setValue('b');
@@ -54,7 +54,8 @@ describe('TodoLabelField', () => {
     await flushPromises();
     expect(firstSignal.aborted).toBe(true);
     expect(listTodoLabels).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(listTodoLabels).mock.calls[1]?.slice(1, 3)).toEqual([undefined, 'bed']);
+    expect(vi.mocked(listTodoLabels).mock.calls[1]?.[1]).toMatchObject({ prefix: 'bed' });
+    expect(vi.mocked(listTodoLabels).mock.calls[1]?.[1]?.signal).toBeInstanceOf(AbortSignal);
     resolveFirst({
       kind: 'success',
       data: { labels: [{ labelId: 'stale', displayName: 'Stale' }] },

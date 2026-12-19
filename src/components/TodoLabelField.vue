@@ -76,7 +76,10 @@ async function search(prefix: string) {
   loading.value = true;
   loadError.value = false;
   const request = session.requestContext();
-  const result = await listTodoLabels(request, undefined, prefix, nextController.signal);
+  const result = await listTodoLabels(request, {
+    prefix,
+    signal: nextController.signal,
+  });
   if (!current || !request.isCurrent() || requestId !== sequence || nextController.signal.aborted)
     return;
   controller = null;

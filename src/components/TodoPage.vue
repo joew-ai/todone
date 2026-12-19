@@ -98,8 +98,14 @@ async function load() {
   const { mode, result } = props.creating
     ? { mode: 'assignees' as const, result: await listTodoAssignees(request) }
     : props.history
-      ? { mode: 'history' as const, result: await listTodoHistory(request, undefined, filter) }
-      : { mode: 'todos' as const, result: await listTodos(request, undefined, filter) };
+      ? {
+          mode: 'history' as const,
+          result: await listTodoHistory(request, filter ? { labelId: filter } : undefined),
+        }
+      : {
+          mode: 'todos' as const,
+          result: await listTodos(request, filter ? { labelId: filter } : undefined),
+        };
   if (!current || !request.isCurrent()) return;
   loading.value = false;
   if (result.kind === 'success') {

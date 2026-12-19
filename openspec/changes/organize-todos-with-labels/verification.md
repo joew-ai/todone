@@ -3,8 +3,12 @@
 Local evidence, 2026-12-15. No deployment, authenticated Terraform plan/apply, AWS credential
 access or live-provider check occurred.
 
-- `npm run verify-local`: format, lint, typecheck, 895 unit tests, 80 integration tests, production
+- `npm run verify-local`: format, lint, typecheck, 898 unit tests, 80 integration tests, production
   build, 13 build-only Lambda artifacts and strict OpenSpec validation passed.
+- Review follow-up: capped households at 100 labels with conditional `LABEL_COUNT` updates, limited
+  suggestions to 20 rows, replaced full-history usage scans with bounded per-label projection probes,
+  skipped label-option recomputation on continuation pages, and debounced/aborted label searches.
+  Added cap/limit and debounce/cancellation coverage.
 - `npx playwright test tests/e2e/todo-labels.spec.ts tests/a11y/todo-labels.spec.ts`: 25 passed
   across Chromium compact/medium/wide, Firefox wide and WebKit wide.
 - Full Chromium compact `tests/e2e tests/a11y`: 87 passed after additive label fixture updates.

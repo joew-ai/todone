@@ -25,6 +25,28 @@ export interface AuthenticatedRequestSession {
 }
 export type CredentialSource = string | AuthenticatedRequestSession;
 
+function combineSignals(
+  sessionSignal: AbortSignal | undefined,
+  requestSignal: AbortSignal | null | undefined,
+): AbortSignal | undefined {
+  if (!sessionSignal) return requestSignal ?? undefined;
+  if (!requestSignal) return sessionSignal;
+  if (sessionSignal.aborted || requestSignal.aborted) {
+    const controller = new globalThis.AbortController();
+    controller.abort();
+    return controller.signal;
+  }
+  const anySignal = (
+    AbortSignal as typeof AbortSignal & { any?: (signals: AbortSignal[]) => AbortSignal }
+  ).any;
+  if (anySignal) return anySignal.call(AbortSignal, [sessionSignal, requestSignal]);
+  const controller = new globalThis.AbortController();
+  const abort = () => controller.abort();
+  sessionSignal.addEventListener('abort', abort, { once: true });
+  requestSignal.addEventListener('abort', abort, { once: true });
+  return controller.signal;
+}
+
 /** Applies the application's non-cacheable bearer-token JSON request contract. */
 export async function fetchAuthenticatedJson<T>(
   url: string,
@@ -41,9 +63,10 @@ export async function fetchAuthenticatedJson<T>(
     requireCurrentGeneration();
     const token = session ? await session.credentials(forceRenewal) : idToken;
     requireCurrentGeneration();
+    const signal = combineSignals(session?.signal, init.signal);
     const response = await fetchImpl(url, {
       ...init,
-      ...(session ? { signal: session.signal } : {}),
+      ...(signal ? { signal } : {}),
       headers: {
         [HttpHeader.accept]: APPLICATION_JSON,
         ...init.headers,

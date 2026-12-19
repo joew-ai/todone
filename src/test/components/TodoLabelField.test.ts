@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import TodoLabelField from '../../components/TodoLabelField.vue';
+import { listTodoLabels } from '../../services/todoClient';
+import { sessionControllerKey } from '../../session/injection';
+
+vi.mock('../../services/todoClient', () => ({
+  listTodoLabels: vi.fn(),
+  createTodoLabel: vi.fn(),
+}));
+
+function mountField() {
+  const request = {
+    credentials: vi.fn(),
+    isCurrent: () => true,
+    signal: new AbortController().signal,
+  };
+  const session = { requestContext: () => request } as never;
+  return mount(TodoLabelField, {
+    props: { modelValue: '', inputId: 'label' },
+    global: { provide: { [sessionControllerKey as symbol]: session } },
+  });
+}
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
+describe('TodoLabelField', () => {
+  it('debounces rapid label searches to the last prefix and cancels in-flight requests', async () => {
+    vi.useFakeTimers();
+    let resolveFirst!: (value: Awaited<ReturnType<typeof listTodoLabels>>) => void;
+    vi.mocked(listTodoLabels)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({ kind: 'success', data: { labels: [] } });
+    const wrapper = mountField();
+    await flushPromises();
+    expect(listTodoLabels).toHaveBeenCalledTimes(1);
+    const firstSignal = vi.mocked(listTodoLabels).mock.calls[0]![3]!;
+    expect(firstSignal.aborted).toBe(false);
+    const input = wrapper.get('input');
+    await input.setValue('b');
+    await input.setValue('be');
+    await input.setValue('bed');
+    expect(listTodoLabels).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(199);
+    expect(listTodoLabels).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(firstSignal.aborted).toBe(true);
+    expect(listTodoLabels).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(listTodoLabels).mock.calls[1]?.slice(1, 3)).toEqual([undefined, 'bed']);
+    resolveFirst({
+      kind: 'success',
+      data: { labels: [{ labelId: 'stale', displayName: 'Stale' }] },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Stale');
+    wrapper.unmount();
+  });
+
+  it('stops a debounced lookup and clears loading when input exceeds the label limit', async () => {
+    vi.useFakeTimers();
+    vi.mocked(listTodoLabels).mockResolvedValue({ kind: 'success', data: { labels: [] } });
+    const wrapper = mountField();
+    await flushPromises();
+    await wrapper.get('input').setValue('a'.repeat(41));
+    await vi.advanceTimersByTimeAsync(250);
+    await flushPromises();
+    expect(listTodoLabels).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[role=alert]').text()).toContain('Enter a label of 1 to 40 characters.');
+    wrapper.unmount();
+  });
+});

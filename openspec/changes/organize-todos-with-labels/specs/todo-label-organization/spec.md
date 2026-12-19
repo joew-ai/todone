@@ -27,8 +27,15 @@ A parent SHALL be able to assign zero or one household-scoped label while creati
 - **WHEN** a parent creates a label whose trimmed case-folded name matches an existing household label
 - **THEN** creation is rejected with an informative field-level error and the existing label remains available for explicit selection
 
+### Requirement: Household Label Set Limit
+Each household SHALL have at most 100 labels. Creation beyond the limit SHALL be rejected with an informative field-level error and no write.
+
+#### Scenario: Household label limit reached
+- **WHEN** a parent attempts to create a label in a household that already has 100 labels
+- **THEN** creation is rejected with an informative field-level error and the household label set remains unchanged
+
 ### Requirement: Label Suggestion
-When a parent edits a Todo label, the application SHALL suggest existing labels whose case-folded display names start with the case-folded trimmed input and SHALL provide an explicit option to create a new valid label. The interface SHALL distinguish selection from creation.
+When a parent edits a Todo label, the application SHALL suggest existing labels whose case-folded display names start with the case-folded trimmed input and SHALL provide an explicit option to create a new valid label. Suggestions SHALL return at most 20 matching labels ordered deterministically by comparison key and SHALL be debounced in the browser rather than issued per keystroke. The interface SHALL distinguish selection from creation.
 
 #### Scenario: Matching label exists
 - **WHEN** a parent enters text matching an existing household label

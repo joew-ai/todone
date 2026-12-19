@@ -230,7 +230,9 @@ describe('Todo label persistence', () => {
       created.todo,
     ]);
     expect(await todos.listActive('id-1', 'id-3', undefined, second.label.labelId)).toEqual([]);
-    expect(await todos.listUsedLabelIds('id-1', 'id-3')).toEqual(new Set([first.label.labelId]));
+    expect(await todos.labelUsedByMember('id-1', 'id-3', first.label.labelId)).toBe(true);
+    expect(await todos.labelUsedByMember('id-1', 'id-3', second.label.labelId)).toBe(false);
+    expect(await todos.labelUsedByMember('id-1', 'id-2', first.label.labelId)).toBe(false);
     const edited = await todos.edit({
       ...input,
       todo: created.todo,
@@ -272,7 +274,24 @@ describe('Todo label persistence', () => {
     expect(cleared?.labelId).toBeUndefined();
     expect(await todos.listHistory('id-1', 'id-3', undefined, first.label.labelId)).toEqual([]);
     expect(await todos.listHistory('id-1', 'id-3')).toEqual([cleared]);
-    expect(await todos.listUsedLabelIds('id-1', 'id-3')).toEqual(new Set());
+    expect(await todos.labelUsedByMember('id-1', 'id-3', first.label.labelId)).toBe(false);
+  });
+
+  it('caps household labels and bounds prefix suggestions', async () => {
+    const repository = await fixture();
+    const { todos } = repository;
+    for (let index = 0; index < 100; index++) {
+      expect(
+        await todos.createLabel('id-1', `Label ${String(index).padStart(3, '0')}`),
+      ).toMatchObject({
+        kind: 'created',
+      });
+    }
+    expect(await todos.createLabel('id-1', 'One too many')).toEqual({ kind: 'limit' });
+    expect(await todos.listLabels('id-1')).toHaveLength(100);
+    expect((await todos.suggestLabels('id-1', '')).map((label) => label.displayName)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `Label ${String(index).padStart(3, '0')}`),
+    );
   });
 
   it('rejects cross-household labels and archived relabeling at the storage boundary', async () => {

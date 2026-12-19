@@ -243,6 +243,7 @@ export async function listTodoLabels(
   session: CredentialSource,
   send: typeof fetch = fetch,
   prefix?: string,
+  signal?: AbortSignal,
 ): Promise<TodoResult<TodoLabelList>> {
   try {
     const url =
@@ -252,7 +253,7 @@ export async function listTodoLabels(
     const { response, body } = await fetchAuthenticatedJson<TodoLabelList & ApiFailure>(
       url,
       session,
-      { method: HttpMethod.get },
+      { method: HttpMethod.get, ...(signal ? { signal } : {}) },
       send,
     );
     if (!response.ok || !Array.isArray(body?.labels)) return failure(response.status, body);

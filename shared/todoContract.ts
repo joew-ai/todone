@@ -43,9 +43,12 @@ export const TodoError = {
   label: 'INVALID_TODO_LABEL',
   labelName: 'INVALID_TODO_LABEL_NAME',
   labelDuplicate: 'TODO_LABEL_DUPLICATE',
+  labelLimit: 'TODO_LABEL_LIMIT_REACHED',
 } as const;
 export const MAX_TODO_TITLE_LENGTH = 200;
 export const MAX_TODO_LABEL_LENGTH = 40;
+export const MAX_HOUSEHOLD_LABELS = 100;
+export const MAX_TODO_LABEL_SUGGESTIONS = 20;
 export interface TodoMessages {
   confirmation: string;
   parent: string;
@@ -56,6 +59,7 @@ export interface TodoMessages {
   label: string;
   labelName: string;
   labelDuplicate: string;
+  labelLimit: string;
   version: string;
   invalidRequest: string;
   invalidKey: string;
@@ -106,7 +110,7 @@ export interface HistoricalTodo extends Omit<ActiveTodo, 'status'> {
 }
 export interface TodoHistoryPage {
   todos: HistoricalTodo[];
-  labels: TodoLabelOption[];
+  labels?: TodoLabelOption[];
   nextCursor?: string;
 }
 export interface TodoMember extends TodoIdentity {

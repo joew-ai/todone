@@ -245,14 +245,14 @@ async function listMembers(
 
 async function labelOptions({ repository, principal }: Context): Promise<TodoLabelOption[]> {
   const { householdId, memberId } = principal;
-  const [labels, used] = await Promise.all([
-    repository.todos.listLabels(householdId),
-    repository.todos.listUsedLabelIds(householdId, memberId),
-  ]);
-  return labels.map(({ labelId, displayName }) => ({
+  const labels = await repository.todos.listLabels(householdId);
+  const used = await Promise.all(
+    labels.map((label) => repository.todos.labelUsedByMember(householdId, memberId, label.labelId)),
+  );
+  return labels.map(({ labelId, displayName }, index) => ({
     labelId,
     displayName,
-    usedByCaller: used.has(labelId),
+    usedByCaller: used[index] === true,
   }));
 }
 
@@ -315,7 +315,7 @@ export const listHandler = todoHandler(
             { after, limit: PAGE_SIZE + 1 },
             labelId,
           ),
-      labelOptions(context),
+      after === undefined ? labelOptions(context) : Promise.resolve(undefined),
     ]);
     const page = records.slice(0, PAGE_SIZE);
     const memberIds = new Set(members?.map((member) => member.memberId));
@@ -354,7 +354,12 @@ export const listHandler = todoHandler(
         : (labelId === undefined ? activeKey(last) : activeLabelKey(last)).sk;
     const nextCursor =
       records.length > PAGE_SIZE && lastKey !== undefined ? cursorFor(lastKey) : undefined;
-    return json(HttpStatus.ok, { members, todos, labels, nextCursor });
+    return json(HttpStatus.ok, {
+      members,
+      todos,
+      ...(labels === undefined ? {} : { labels }),
+      nextCursor,
+    });
   },
   [TodoApi.labelQuery],
 );
@@ -600,7 +605,7 @@ export const historyHandler = todoHandler(
             { after, limit: PAGE_SIZE + 1 },
             labelId,
           ),
-      labelOptions(context),
+      after === undefined ? labelOptions(context) : Promise.resolve(undefined),
     ]);
     const page = records.slice(0, PAGE_SIZE);
     const todos = (await Promise.all(page.map(historyPresenter(context)))).filter(
@@ -613,7 +618,11 @@ export const historyHandler = todoHandler(
         : (labelId === undefined ? historyKey(last, scope) : historyLabelKey(last, scope)).sk;
     const nextCursor =
       records.length > PAGE_SIZE && lastKey !== undefined ? cursorFor(lastKey) : undefined;
-    return json(HttpStatus.ok, { todos, labels, nextCursor });
+    return json(HttpStatus.ok, {
+      todos,
+      ...(labels === undefined ? {} : { labels }),
+      nextCursor,
+    });
   },
   [TodoApi.labelQuery],
 );
@@ -816,6 +825,10 @@ export const createTodoLabelHandler = todoHandler(
           code: TodoError.labelDuplicate,
           message: messages.todoApi.labelDuplicate,
         },
+      ]);
+    if (result.kind === 'limit')
+      return validationFailedResponse(requestId, [
+        { field: 'name', code: TodoError.labelLimit, message: messages.todoApi.labelLimit },
       ]);
     if (result.kind === 'conflict') return conflict(requestId);
     return json(HttpStatus.created, {

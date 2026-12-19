@@ -25,6 +25,7 @@
       'label': 'Choose a valid household label.',
       'labelName': 'Enter a label of 1 to {limit} characters.',
       'labelDuplicate': 'That label already exists in this household. Select the existing label instead.',
+      'labelLimit': 'This household already has the maximum of 100 labels.',
       'version': 'Refresh the list and try again.',
       'invalidRequest': 'We could not read this Todo request.',
       'confirmation': 'Confirm deletion to remove this Todo.',

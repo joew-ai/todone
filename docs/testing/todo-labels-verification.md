@@ -10,9 +10,13 @@ label-name snapshot on Todos. Label creation is explicit from the parent Todo fl
 with a field-level error and leave the existing label selectable. Prefix suggestions are
 case-insensitive. Todos may carry zero or one same-household label, including on completed Todos
 without changing completion metadata or projections. Archived Todos reject every label mutation.
-Children receive all household labels as filter options with own-used labels marked for client-side
-feature ordering, while active and history filtering runs on the server after role scoping and
-returns an empty authorized result for sibling-only or cross-household labels.
+Households are capped at 100 labels with atomic conditional count updates, and prefix suggestions
+return at most 20 ordered matches. Children receive all household labels as filter options on the
+first page of active/history reads, with own-used labels marked via bounded limit-1 label-projection
+probes rather than full-history scans; continuation pages skip repeated label-option computation.
+Label search input is debounced by 200 ms and superseded requests are aborted. Active and history
+filtering runs on the server after role scoping and returns an empty authorized result for
+sibling-only or cross-household labels.
 
 New authorization keys `todo.labels.read`, `todo.label.create` and `todo.label.assign` are registered
 in the shared capability registry and central policy. Filtering reuses `todo.list` and
@@ -22,7 +26,7 @@ in the shared capability registry and central policy. Filtering reuses `todo.lis
 
 | Check | Evidence |
 | --- | --- |
-| `npm run verify-local` | Passed format, lint, typecheck, 895 unit tests, 80 integration tests, production PWA build, 13 build-only Lambda artifacts and strict OpenSpec validation after the final label changes. |
+| `npm run verify-local` | Passed format, lint, typecheck, 898 unit tests, 80 integration tests, production PWA build, 13 build-only Lambda artifacts and strict OpenSpec validation after review follow-up changes. |
 | Label browser coverage | `npx playwright test tests/e2e/todo-labels.spec.ts tests/a11y/todo-labels.spec.ts` passed 25 tests across Chromium compact/medium/wide, Firefox wide and WebKit wide. |
 | Chromium compact e2e/a11y | Full `tests/e2e tests/a11y` suite passed 87 tests after fixture updates for additive label metadata. |
 | Label accessibility captures | `tests/a11y/todo-labels.spec.ts` passed 10 tests, checking axe WCAG A/AA, 320-pixel reflow and 200-percent enlargement while capturing suggestion, selected, create, and filtered-empty states. |

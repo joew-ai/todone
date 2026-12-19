@@ -351,10 +351,7 @@ describe('Todo HTTP contracts and authorization', () => {
       ...target!,
       activationState: 'INACTIVE',
     });
-    expect(JSON.parse((await next('parent', page.nextCursor)).body!)).toEqual({
-      todos: [],
-      labels: [],
-    });
+    expect(JSON.parse((await next('parent', page.nextCursor)).body!)).toEqual({ todos: [] });
     expect((await next('parent', page.nextCursor + '1')).statusCode).toBe(400);
     for (const sub of ['child', 'outsider'])
       expect((await next(sub, page.nextCursor)).statusCode).toBe(400);
@@ -798,6 +795,16 @@ describe('Todo labels', () => {
       expect.objectContaining({ field: 'name', code: TodoError.labelDuplicate }),
     ]);
     expect(await data.repository.todos.listLabels('id-1')).toHaveLength(1);
+    const createLimit = vi
+      .spyOn(data.repository.todos, 'createLabel')
+      .mockResolvedValueOnce({ kind: 'limit' });
+    const limit = await createTodoLabelHandler(request('parent', { name: 'Overflow' }), data);
+    expect(limit.statusCode).toBe(422);
+    expect(JSON.parse(limit.body!).error.fieldErrors[0]).toMatchObject({
+      field: 'name',
+      code: TodoError.labelLimit,
+    });
+    createLimit.mockRestore();
     for (const name of ['   ', 'a'.repeat(41), ['Bedtime']]) {
       const invalid = await createTodoLabelHandler(request('parent', { name }), data);
       expect(invalid.statusCode).toBe(422);

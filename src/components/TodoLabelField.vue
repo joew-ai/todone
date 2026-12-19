@@ -32,6 +32,9 @@ const fieldError = ref('');
 const announcement = ref('');
 let sequence = 0;
 let current = true;
+let debounceTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+let controller: { abort: () => void } | null = null;
+const SEARCH_DEBOUNCE_MS = 200;
 
 const trimmed = computed(() => query.value.trim());
 const validName = computed(() => isValidTodoLabelName(trimmed.value));
@@ -56,13 +59,27 @@ function rememberLabels(found: TodoLabel[]) {
   labels.value = [...known.values()];
 }
 
+function cancelPendingSearch() {
+  if (debounceTimer !== null) {
+    globalThis.clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+  controller?.abort();
+  controller = null;
+}
+
 async function search(prefix: string) {
+  cancelPendingSearch();
   const requestId = ++sequence;
+  const nextController = new globalThis.AbortController();
+  controller = nextController;
   loading.value = true;
   loadError.value = false;
   const request = session.requestContext();
-  const result = await listTodoLabels(request, undefined, prefix);
-  if (!current || !request.isCurrent() || requestId !== sequence) return;
+  const result = await listTodoLabels(request, undefined, prefix, nextController.signal);
+  if (!current || !request.isCurrent() || requestId !== sequence || nextController.signal.aborted)
+    return;
+  controller = null;
   loading.value = false;
   loaded.value = true;
   if (result.kind === 'success') {
@@ -86,18 +103,31 @@ function onInput() {
   fieldError.value = '';
   createError.value = '';
   announcement.value = '';
+  cancelPendingSearch();
+  sequence++;
+  loadError.value = false;
   const prefix = trimmed.value;
-  if ([...prefix].length > 40) {
-    sequence++;
+  if (!prefix) {
     loading.value = false;
-    loadError.value = false;
     suggestions.value = [];
     return;
   }
-  void search(prefix);
+  if ([...prefix].length > 40) {
+    loading.value = false;
+    suggestions.value = [];
+    return;
+  }
+  loading.value = true;
+  debounceTimer = globalThis.setTimeout(() => {
+    debounceTimer = null;
+    void search(prefix);
+  }, SEARCH_DEBOUNCE_MS);
 }
 
 function select(label: TodoLabel) {
+  cancelPendingSearch();
+  sequence++;
+  loading.value = false;
   emit('update:modelValue', label.labelId);
   query.value = '';
   fieldError.value = '';
@@ -106,6 +136,9 @@ function select(label: TodoLabel) {
 }
 
 function clear() {
+  cancelPendingSearch();
+  sequence++;
+  loading.value = false;
   emit('update:modelValue', '');
   query.value = '';
   fieldError.value = '';
@@ -115,6 +148,8 @@ function clear() {
 
 async function create() {
   if (props.disabled || creating.value || !validName.value || exactMatch.value) return;
+  cancelPendingSearch();
+  loading.value = false;
   creating.value = true;
   createError.value = '';
   fieldError.value = '';
@@ -145,6 +180,7 @@ async function create() {
 onMounted(loadInitial);
 onBeforeUnmount(() => {
   current = false;
+  cancelPendingSearch();
 });
 </script>
 
@@ -154,6 +190,17 @@ onBeforeUnmount(() => {
       <span v-if="selectedName">{{
         copy.labelSelected.replace('{name}', () => selectedName)
       }}</span>
+      <span v-else-if="loadError" role="alert" class="error">
+        {{ copy.labelLoadFailed }}
+        <button
+          type="button"
+          class="secondary"
+          :disabled="disabled || creating"
+          @click="search('')"
+        >
+          {{ messages.session.retry }}
+        </button>
+      </span>
       <span v-else role="status">{{ copy.labelLoading }}</span>
       <button type="button" class="secondary" :disabled="disabled || creating" @click="clear">
         {{ copy.labelClear }}

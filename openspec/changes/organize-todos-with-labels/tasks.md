@@ -1,7 +1,7 @@
 ## 1. Label Domain and API
 
 - [x] 1.1 Add household label records with trimmed maximum-40-character display name, case-folded uniqueness key, and optional Todo label ID; completion: empty, over-length, duplicate, and cross-household values are rejected without name snapshots.
-- [x] 1.2 Add explicit parent label creation, existing-label selection, case-insensitive prefix suggestion, and clear-label APIs; completion: duplicate creation errors rather than silently reusing a label.
+- [x] 1.2 Add explicit parent label creation, existing-label selection, case-insensitive prefix suggestion, and clear-label APIs; completion: duplicate creation errors rather than silently reusing a label, households are capped at 100 labels, suggestions return at most 20 ordered results, and browser search is debounced with cancellation.
 - [x] 1.3 Enforce label mutation on active and completed Todos and denial on archived Todos; completion: clearing and completed relabeling work without changing completion metadata.
 - [x] 1.4 Add role-scoped active/history filtering and child label-option metadata; completion: all household labels are available, own-used labels can be featured, and filters cannot expose sibling or other-household Todos.
 
@@ -13,7 +13,7 @@
 
 ## 3. Verification
 
-- [x] 3.1 Add unit and integration tests for trimming, display-case preservation, case-folded duplicate rejection, max length, prefix suggestions, clear-label, active/completed/archive rules, filters, and tenant/role denial; completion: labels cannot cross households or broaden a child query.
+- [x] 3.1 Add unit and integration tests for trimming, display-case preservation, case-folded duplicate rejection, max length, label cap, bounded prefix suggestions, debounce/cancellation, clear-label, active/completed/archive rules, filters, and tenant/role denial; completion: labels cannot cross households or broaden a child query.
 - [x] 3.2 Add Playwright and accessibility tests for label selection, no-match creation, filters, and clear filters; completion: configured browser tests pass.
 - [x] 3.3 Capture and manually review label entry, suggestion, selection, duplicate, filtered, and filtered-empty states at compact, medium, wide, 320-pixel reflow, and 200-percent zoom; completion: text remains the primary label cue, dynamic focus is stable, and metadata does not overwhelm Todo actions.
 - [x] 3.4 Run format, lint, typecheck, unit tests, integration tests, build, Playwright, and accessibility checks; completion: all required checks pass.

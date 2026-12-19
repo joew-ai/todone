@@ -4,9 +4,9 @@ As household work accumulates, parents need a lightweight way to group and narro
 
 ## What Changes
 
-- Add household-scoped labels and allow one optional label per Todo.
+- Add household-scoped labels, capped at 100 per household, and allow one optional label per Todo.
 - Allow parents to add, change, or clear labels on active and completed Todos while keeping archived Todos fully immutable.
-- Suggest existing labels during Todo editing and allow parents to create a new trimmed, maximum-40-character label through the same flow; case-insensitive duplicates are rejected.
+- Suggest up to 20 existing labels during Todo editing and allow parents to create a new trimmed, maximum-40-character label through the same flow; case-insensitive duplicates and household-cap overflow are rejected.
 - Add accessible active-list and history filtering by label.
 - Expose household labels as child filter options while featuring labels already used on that child's Todos; filtering never expands Todo visibility.
 

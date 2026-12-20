@@ -519,4 +519,32 @@ describe('generated Todo lifecycle and missed correction HTTP contracts', () => 
     );
     expect(history.status).toBe(TodoStatus.complete);
   });
+  it('returns a field error when the household template ceiling is reached', async () => {
+    const d = await fixture();
+    for (let index = 0; index < 100; index++)
+      expect(
+        (
+          await createRecurrenceTemplateHandler(
+            request('parent', {
+              method: 'POST',
+              body: { ...draft, title: `Routine ${index}` },
+              key: `ceiling-${index}`,
+            }),
+            d,
+          )
+        ).statusCode,
+      ).toBe(201);
+    const limited = await createRecurrenceTemplateHandler(
+      request('parent', { method: 'POST', body: draft, key: 'ceiling-overflow' }),
+      d,
+    );
+    expect(limited.statusCode).toBe(422);
+    expect(JSON.parse(limited.body!).error.fieldErrors).toEqual([
+      {
+        field: 'title',
+        code: RecurrenceError.templateLimit,
+        message: 'This household already has the maximum of 100 daily routines.',
+      },
+    ]);
+  });
 });

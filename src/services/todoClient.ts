@@ -29,18 +29,13 @@ import {
   fetchAuthenticatedJson,
   HttpHeader,
   HttpMethod,
+  requestFailure,
+  type ApiFailureEnvelope,
+  type ClientFailure,
   type CredentialSource,
 } from './apiClient';
 
-type Failure = {
-  kind: 'error';
-  message: string;
-  recoverable: boolean;
-  denied: boolean;
-  conflict: boolean;
-  current?: ActiveTodo | HistoricalTodo;
-  fieldErrors?: Array<{ field: string; code: string; message: string }>;
-};
+type Failure = ClientFailure<ActiveTodo | HistoricalTodo>;
 export type TodoResult<T> = { kind: 'success'; data: T } | Failure;
 export interface TodoReadOptions {
   send?: typeof fetch;
@@ -52,22 +47,18 @@ export interface TodoLabelListOptions extends TodoReadOptions {
   prefix?: string;
   signal?: AbortSignal;
 }
-type ApiFailure = {
-  current?: ActiveTodo | HistoricalTodo;
-  error?: { fieldErrors?: Failure['fieldErrors'] };
-};
+type ApiFailure = ApiFailureEnvelope;
 
+function isValidTodoRow(value: unknown): value is ActiveTodo | HistoricalTodo {
+  if (!value || typeof value !== 'object') return false;
+  return validRow(value as ActiveTodo | HistoricalTodo);
+}
 function failure(status?: number, body?: ApiFailure | null): Failure {
-  const denied = status === 401 || status === 403 || status === 404;
-  return {
-    kind: 'error',
-    message: denied ? messages.todoApi.unavailable : messages.todoApi.failure,
-    recoverable: !denied,
-    denied,
-    conflict: status === 409,
-    ...(status === 409 && body?.current && validRow(body.current) ? { current: body.current } : {}),
-    fieldErrors: body?.error?.fieldErrors,
-  };
+  return requestFailure(status, body, {
+    deniedMessage: messages.todoApi.unavailable,
+    failureMessage: messages.todoApi.failure,
+    isValidCurrent: isValidTodoRow,
+  });
 }
 
 function normalizeMembers(members: TodoMember[]): TodoMember[] {

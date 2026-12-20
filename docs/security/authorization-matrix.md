@@ -72,7 +72,7 @@ perform no side effects; uncertain external outcomes retain the guard for operat
 | Undo completion | Own assignment only when child was completion actor | Reopen any household completion | One conditional completed-to-active transition. |
 | Archive active/complete Todo | Deny | Allow | Preserve pre-archive state; generated rollover-bound Todo becomes `SKIPPED`. |
 | Restore archived Todo | Deny | Allow | Restore exact pre-archive active/complete state; `SKIPPED` is irreversible. |
-| Delete Todo from product | Deny | Allow with confirmation | Active, complete, or archived; writes restricted audit snapshot. |
+| Delete Todo from product | Deny | Allow with confirmation | Active, complete, archived, missed, or skipped; writes restricted audit snapshot. |
 | Read restricted deletion audit | Deny | Deny | Separately authorized operator path only; never a product API. |
 | Correct generated `MISSED` to `COMPLETED` | Deny | Allow | `recurrence.missed.correct`; same household; generated Todo currently `MISSED`; records parent and correction time and clears missed state. |
 

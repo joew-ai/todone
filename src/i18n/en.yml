@@ -44,6 +44,7 @@
       'invalidKey': 'This request needs a valid idempotency key.',
       'keyConflict': 'This request has already been used with different details.',
       'unavailable': 'This daily routine is unavailable.',
+      'templateLimit': 'This household already has the maximum of 100 daily routines.',
       'failure': 'We could not confirm the result. Please try again.',
     },
   'todos':

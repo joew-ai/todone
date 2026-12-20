@@ -33,12 +33,12 @@ credential access, paid monitoring provisioning, or live-provider verification o
 
 | Check | Evidence |
 | --- | --- |
-| `npm run verify-local` | Passed format, lint, typecheck, 979 unit tests, 85 integration tests, production PWA build, 15 build-only Lambda artifacts including `recurrence`, and strict OpenSpec validation (12 passed). |
+| `npm run verify-local` | Passed format, lint, typecheck, 982 unit tests, 86 integration tests, production PWA build, 15 build-only Lambda artifacts including `recurrence`, and strict OpenSpec validation (12 passed) after PR review follow-up. |
 | Full E2E browser suite | `npm run test:e2e` passed 380 tests across Chromium compact/medium/wide, Firefox wide and WebKit wide, including 25 recurrence browser cases (run before the final routine empty-state button placement polish). |
 | Full accessibility suite | `npm run test:a11y` passed 100 tests, including 20 recurrence cases checking axe WCAG A/AA, 320-pixel reflow and 200-percent text enlargement (run before the final routine empty-state layout polish). |
-| Targeted recurrence browser suite | `npx playwright test tests/e2e/recurrence.spec.ts tests/a11y/recurrence.spec.ts` passed 45 tests across all configured projects after the final layout polish. |
+| Targeted recurrence browser suite | `npx playwright test tests/e2e/recurrence.spec.ts tests/a11y/recurrence.spec.ts` passed 50 tests across all configured projects after PR review follow-up. |
 | Terraform | `terraform fmt -check -diff terraform` and `terraform -chdir=terraform validate` passed after adding the recurrence artifact, routes and hourly EventBridge rule. No plan/apply/publication was run. |
-| Unit/integration coverage | Covers next-day activation, DST local date conversion, idempotent repeated/concurrent generation, current-only multi-day reconciliation, template edit/retirement, Archive-as-skip, missed correction, due/reopen detachment, labels, deletion preserving template, child-removal purge, tenant isolation, scheduler service boundary/privacy-safe logs, endpoint role/lifecycle/stale-version/replay/denial-before-side-effect behavior. |
+| Unit/integration coverage | Covers next-day activation, DST local date conversion, idempotent repeated/concurrent generation, current-only multi-day reconciliation, template edit/retirement, Archive-as-skip, missed correction, due/reopen detachment, labels, deletion preserving template, child-removal purge, preserved reassigned rounds, template ceiling/count release, deterministic precondition skips, tenant isolation, scheduler service boundary/privacy-safe logs, endpoint role/lifecycle/stale-version/replay/denial-before-side-effect behavior. |
 | Diff/scope | `git diff --check`; no dependency changes. |
 
 ## Accessibility, responsive and visual review
@@ -72,3 +72,15 @@ credential access, paid monitoring provisioning, or live-provider verification o
   before accepting new writes. No data migration is required for one-off Todos or unlabeled Todos.
 - Release publication, authenticated Terraform planning/apply and live smoke remain human
   release-owner responsibilities; only local verification evidence is supplied here.
+
+
+## PR review follow-up
+
+Review feedback was addressed without weakening the approved behavior:
+
+- Child removal now preserves generated rounds reassigned to another active member; active rollover-bound preserved rounds are detached as ordinary work, round markers are batch-deleted, and the template/count/index/receipt cleanup remains fail-closed. Added repository coverage for reassigned active and completed rounds.
+- Removed the unused `HouseholdRepository.getHousehold()` addition instead of maintaining dead interface code.
+- Reconcile generation now treats deterministic inactive-assignee or missing-label preconditions as skips rather than perpetual `GenerationFailures`; added a deterministic-precondition test.
+- Added a household ceiling of 100 retained templates with conditional creation/release during child removal, cached `Intl.DateTimeFormat` per timezone, batched round-marker deletion, and tests for the ceiling and capacity release.
+- Updated the authorization matrix delete row; closed the retire dialog on denied responses with a focused recoverable alert test; made `parseGlobalRow` synchronous; shared the API failure shape/status mapping through `apiClient.ts`; removed the unreachable nullable-label create branch; and ordered contextual template capability checks before version conflicts.
+- Full E2E (380) and accessibility (100) suites were run before this follow-up; after the follow-up, `verify-local` (982 unit, 86 integration), Terraform validation, and the targeted recurrence browser suite (50) passed.

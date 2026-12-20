@@ -17,6 +17,47 @@ export interface AuthenticatedJsonResponse<T> {
   body: T | null;
 }
 
+export interface ApiFieldErrorBody {
+  field: string;
+  code: string;
+  message: string;
+}
+export interface ApiFailureEnvelope {
+  current?: unknown;
+  error?: { fieldErrors?: ApiFieldErrorBody[] };
+}
+export interface ClientFailure<TCurrent = never> {
+  kind: 'error';
+  message: string;
+  recoverable: boolean;
+  denied: boolean;
+  conflict: boolean;
+  current?: TCurrent;
+  fieldErrors?: ApiFieldErrorBody[];
+}
+export function requestFailure<TCurrent = never>(
+  status: number | undefined,
+  body: ApiFailureEnvelope | null | undefined,
+  options: {
+    deniedMessage: string;
+    failureMessage: string;
+    isValidCurrent?: (value: unknown) => value is TCurrent;
+  },
+): ClientFailure<TCurrent> {
+  const denied = status === 401 || status === 403 || status === 404;
+  return {
+    kind: 'error',
+    message: denied ? options.deniedMessage : options.failureMessage,
+    recoverable: !denied,
+    denied,
+    conflict: status === 409,
+    ...(status === 409 && body?.current !== undefined && options.isValidCurrent?.(body.current)
+      ? { current: body.current }
+      : {}),
+    fieldErrors: body?.error?.fieldErrors,
+  };
+}
+
 export interface AuthenticatedRequestSession {
   credentials(forceRenewal?: boolean): Promise<string>;
   isCurrent(): boolean;

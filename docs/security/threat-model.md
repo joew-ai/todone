@@ -180,7 +180,10 @@ idempotent without duplicates, and current-only reconciliation never backfills e
 Household timezone comes from stored bootstrap data, never browser input. Missed/skipped metadata
 is immutable in product APIs; children can read only their own history and cannot correct missed
 rounds. Archive on active generated work is an irreversible `SKIPPED` transition without reason.
-Child removal purges assigned templates, generated Todos, round markers, recurrence projections,
-and restricted audit snapshots fail-closed before identity deletion and username release.
+Child removal purges assigned templates, round markers, template indexes/receipts/count, and Todos
+and restricted audit snapshots still owned by that child through the assignment index fail-closed
+before identity deletion and username release. Generated Todos reassigned to another active
+member survive as detached ordinary work; active preserved rollover rounds are detached from
+automatic rollover during template removal.
 Generation logs and free embedded metrics contain only route/job outcome counters and coarse error
 codes, never titles, member IDs, schedule content, or raw dependencies.

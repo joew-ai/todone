@@ -28,7 +28,9 @@ datastores.
    `RoundsGenerated`, `RoundsMissed`, and `GenerationFailures`. A non-zero
    `GenerationFailures` count on a run indicates at least one template/household could not be
    reconciled; the next hourly run retries safely because round creation is conditioned on one
-   marker per `(templateId, householdLocalDate)`.
+   marker per `(templateId, householdLocalDate)`. Deterministic preconditions (an inactive or
+   removed assignee member record, or a missing label) are skipped without incrementing
+   `GenerationFailures`; active household template records are capped at 100.
 4. For persistent failures, check generic Lambda health (invocation errors, throttles, table
    availability) and confirm the configured table environment variable exists. Do not add Todo,
    template, or member identifiers to log filters or tickets; use the request ID and aggregate

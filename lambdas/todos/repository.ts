@@ -18,6 +18,7 @@ import {
   type TodoLabel,
 } from '../../shared/todoContract';
 import {
+  MAX_HOUSEHOLD_RECURRENCE_TEMPLATES,
   RecurrenceApi,
   RecurrenceTemplateStatus,
   type CreateRecurrenceTemplateInput,
@@ -104,6 +105,7 @@ type RecurrenceTemplateReplay =
 type RecurrenceTemplateCreateResult =
   | RecurrenceTemplateReplay
   | { kind: 'created'; template: RecurrenceTemplateRecord }
+  | { kind: 'limit' }
   | { kind: 'conflict' };
 export interface RecurrenceReconcileSummary {
   generated: number;
@@ -229,6 +231,20 @@ function readLabelCount(row: HouseholdRecordValue | null): number {
       Number.isSafeInteger(count) &&
       count >= 1 &&
       count <= MAX_HOUSEHOLD_LABELS,
+  );
+  return count;
+}
+function templateCountKey(householdId: string) {
+  return recordKey(householdId, 'RECURRENCE_TEMPLATE_COUNT');
+}
+function readTemplateCount(row: HouseholdRecordValue | null): number {
+  if (!row) return 0;
+  const { count } = row;
+  requireInvariant(
+    typeof count === 'number' &&
+      Number.isSafeInteger(count) &&
+      count >= 1 &&
+      count <= MAX_HOUSEHOLD_RECURRENCE_TEMPLATES,
   );
   return count;
 }
@@ -974,28 +990,42 @@ export class TodoRepository {
       creationReceiptId: receiptId,
     };
     const absent = { pk: undefined };
-    const writes: ConditionalRecordWrite[] = [
-      ...activeMemberGuards(householdId, assigneeMemberId, input),
-      {
-        key: templateKey(householdId, template.templateId),
-        expected: absent,
-        put: { ...template },
-      },
-      {
-        key: templateAssigneeKey(householdId, assigneeMemberId, template.templateId),
-        expected: absent,
-        put: { templateId: template.templateId, householdId, assigneeMemberId },
-      },
-      {
-        key: templateScheduleKey(householdId, template.templateId),
-        expected: absent,
-        put: { householdId, templateId: template.templateId },
-      },
-      { key, expected: absent, put: { templateId: template.templateId, digest } },
-      ...labelGuard(householdId, template.labelId),
-    ];
-    if (await writeTodo(this.store, writes)) return { kind: 'created', template };
-    return (await this.findTemplateCreateReplay(input)) ?? { kind: 'conflict' };
+    const countKey = templateCountKey(householdId);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const countRow = await this.store.read(countKey);
+      const count = readTemplateCount(countRow);
+      if (count >= MAX_HOUSEHOLD_RECURRENCE_TEMPLATES) return { kind: 'limit' };
+      const countWrite: ConditionalRecordWrite = countRow
+        ? { key: countKey, expected: { count }, set: { count: count + 1 } }
+        : { key: countKey, expected: absent, put: { count: 1 } };
+      const writes: ConditionalRecordWrite[] = [
+        ...activeMemberGuards(householdId, assigneeMemberId, input),
+        {
+          key: templateKey(householdId, template.templateId),
+          expected: absent,
+          put: { ...template },
+        },
+        {
+          key: templateAssigneeKey(householdId, assigneeMemberId, template.templateId),
+          expected: absent,
+          put: { templateId: template.templateId, householdId, assigneeMemberId },
+        },
+        {
+          key: templateScheduleKey(householdId, template.templateId),
+          expected: absent,
+          put: { householdId, templateId: template.templateId },
+        },
+        { key, expected: absent, put: { templateId: template.templateId, digest } },
+        ...labelGuard(householdId, template.labelId),
+        countWrite,
+      ];
+      if (await writeTodo(this.store, writes)) return { kind: 'created', template };
+      const replay = await this.findTemplateCreateReplay(input);
+      if (replay) return replay;
+    }
+    if (readTemplateCount(await this.store.read(countKey)) >= MAX_HOUSEHOLD_RECURRENCE_TEMPLATES)
+      return { kind: 'limit' };
+    return { kind: 'conflict' };
   }
 
   async editTemplate(
@@ -1121,9 +1151,12 @@ export class TodoRepository {
     return { kind: 'updated', template: next };
   }
 
-  private async parseGlobalRow(
-    row: HouseholdRecordValue,
-  ): Promise<{ householdId: string; templateId: string; todoId: string; roundDate: string }> {
+  private parseGlobalRow(row: HouseholdRecordValue): {
+    householdId: string;
+    templateId: string;
+    todoId: string;
+    roundDate: string;
+  } {
     const { householdId, templateId, todoId, roundDate } = row;
     requireInvariant(
       isTodoIdentifier(householdId) &&
@@ -1176,7 +1209,7 @@ export class TodoRepository {
     let failures = 0;
     for (const row of rolloverRows) {
       try {
-        const entry = await this.parseGlobalRow(row);
+        const entry = this.parseGlobalRow(row);
         requireInvariant(entry.todoId && entry.roundDate);
         const timezone = await timezoneFor(entry.householdId);
         if (!timezone) {
@@ -1239,7 +1272,7 @@ export class TodoRepository {
     }
     for (const row of templateRows) {
       try {
-        const entry = await this.parseGlobalRow(row);
+        const entry = this.parseGlobalRow(row);
         const timezone = await timezoneFor(entry.householdId);
         if (!timezone) {
           failures++;
@@ -1320,6 +1353,18 @@ export class TodoRepository {
         }
         const winningMarker = await this.store.read(markerKey);
         if (winningMarker && isTodoIdentifier(winningMarker.todoId)) continue;
+        const assignee = await this.store.read(
+          householdMemberKey(entry.householdId, template.assigneeMemberId),
+        );
+        const labelPresent =
+          template.labelId === undefined ||
+          (await this.store.read(labelKey(entry.householdId, template.labelId))) !== null;
+        if (
+          !assignee ||
+          assignee.activationState !== MembershipActivationState.active ||
+          !labelPresent
+        )
+          continue;
         failures++;
       } catch {
         failures++;
@@ -1767,131 +1812,91 @@ export async function removeAssignedTodos(
       throw new PendingParentFailure('conflict');
   }
 }
-function assignmentExpected(row: HouseholdRecordValue | null, todoId: string) {
-  return {
-    todoId,
-    ...(row && typeof row.receiptId === 'string' ? { receiptId: row.receiptId } : {}),
-    ...(row && typeof row.moved === 'number' ? { moved: row.moved } : {}),
-    ...(row && typeof row.deletedAt === 'string' ? { deletedAt: row.deletedAt } : {}),
-  };
-}
+const ROUND_DELETE_BATCH_SIZE = 99;
 
-async function purgeRecurrenceRound(
+async function detachPreservedRolloverTodos(
   store: ConditionalRecordStore,
   context: ChildRemovalContext,
   templateId: string,
-  marker: HouseholdRecordValue,
 ): Promise<void> {
-  const { householdId } = context;
-  const { todoId, roundDate } = marker;
-  requireInvariant(
-    isTodoIdentifier(todoId) && isValidDueDate(roundDate) && marker.templateId === templateId,
+  const { householdId, target } = context;
+  const { memberId } = target;
+  requireInvariant(store.query);
+  const rolloverRows = await store.query(
+    GLOBAL_ROLLOVER_PK,
+    `${GLOBAL_ROLLOVER_PREFIX}${householdId}#`,
   );
   const todos = new TodoRepository(store);
-  const live = await todos.get(householdId, todoId);
-  const rawAudit = await store.read(auditKey(householdId, todoId));
-  let snapshot: TodoRecord | null = live;
-  if (!snapshot && rawAudit) {
-    try {
-      snapshot = readTodo(householdId, rawAudit);
-    } catch {
-      snapshot = null;
-    }
-  }
-  const writes: ConditionalRecordWrite[] = [
-    removalGuard(context),
-    {
-      key: roundKey(householdId, templateId, roundDate),
-      expected: { templateId, todoId, roundDate },
-      delete: true,
-    },
-  ];
-  if (live) {
-    writes.push({
-      key: todoKey(householdId, todoId),
-      expected: {
-        assigneeMemberId: live.assigneeMemberId,
-        version: live.version,
-        status: live.status,
-      },
-      delete: true,
-    });
-    writes.push(...projections(live), ...rolloverRemovalGuard(live));
-    const assignment = await store.read(assignmentKey(live));
-    if (assignment) {
-      writes.push({
-        key: assignmentKey(live),
-        expected: assignmentExpected(assignment, todoId),
-        delete: true,
-      });
-    }
-    writes.push(
-      ...purgeReceipt(
-        householdId,
-        typeof assignment?.receiptId === 'string' ? assignment.receiptId : undefined,
-        todoId,
-        typeof assignment?.moved === 'number' ? assignment.moved : undefined,
-      ),
-    );
-    if (rawAudit) {
-      writes.push({
-        key: auditKey(householdId, todoId),
-        expected: { todoId },
-        delete: true,
-      });
-    }
-  } else if (snapshot) {
-    if (rawAudit) {
-      writes.push({
-        key: auditKey(householdId, todoId),
-        expected: {
-          todoId,
-          ...(typeof rawAudit.deletedAt === 'string' ? { deletedAt: rawAudit.deletedAt } : {}),
-        },
-        delete: true,
-      });
-    }
-    for (const key of projectionKeys(snapshot)) {
-      const row = await store.read(key);
-      if (row)
-        writes.push({
-          key,
+  for (const row of rolloverRows) {
+    if (row.templateId !== templateId) continue;
+    const { todoId, roundDate } = row;
+    requireInvariant(isTodoIdentifier(todoId) && isValidDueDate(roundDate));
+    const todo = await todos.get(householdId, todoId);
+    if (
+      !todo ||
+      !isRolloverBound(todo) ||
+      todo.templateId !== templateId ||
+      todo.roundDate !== roundDate
+    )
+      continue;
+    if (todo.assigneeMemberId === memberId) throw new PendingParentFailure('conflict');
+    const next: ActiveTodoRecord = {
+      ...nextFields(todo),
+      status: TodoStatus.active,
+      detachedFromRollover: 1,
+    };
+    if (
+      !(await writeTodo(store, [
+        removalGuard(context),
+        {
+          key: todoKey(householdId, todoId),
           expected: {
-            todoId,
-            ...(typeof row.version === 'number' ? { version: row.version } : {}),
+            status: TodoStatus.active,
+            version: todo.version,
+            assigneeMemberId: todo.assigneeMemberId,
+            templateId,
+            roundDate,
           },
-          delete: true,
-        });
-    }
-    const assignment = await store.read(assignmentKey(snapshot));
-    if (assignment) {
-      writes.push({
-        key: assignmentKey(snapshot),
-        expected: assignmentExpected(assignment, todoId),
-        delete: true,
-      });
-    }
-    writes.push(
-      ...purgeReceipt(
-        householdId,
-        typeof assignment?.receiptId === 'string' ? assignment.receiptId : undefined,
-        todoId,
-        typeof assignment?.moved === 'number' ? assignment.moved : undefined,
-      ),
-    );
-    const rollover = rolloverIndexKey(householdId, todoId);
-    const rolloverRow = await store.read(rollover);
-    if (rolloverRow)
-      writes.push({
-        key: rollover,
-        expected: { todoId },
-        delete: true,
-      });
+          put: { ...next },
+        },
+        ...projections(todo, next),
+        ...rolloverRemovalGuard(todo),
+      ]))
+    )
+      throw new PendingParentFailure('conflict');
   }
-  if (!(await writeTodo(store, writes))) throw new PendingParentFailure('conflict');
 }
 
-/** Purges every template assigned to a removed child plus its rounds, Todos and audits. */
+async function deleteTemplateRoundMarkers(
+  store: ConditionalRecordStore,
+  context: ChildRemovalContext,
+  templateId: string,
+): Promise<void> {
+  requireInvariant(store.query);
+  const { householdId } = context;
+  const pk = householdKey(householdId).pk;
+  const markers = await store.query(pk, roundPrefix(templateId));
+  for (let index = 0; index < markers.length; index += ROUND_DELETE_BATCH_SIZE) {
+    const writes: ConditionalRecordWrite[] = [removalGuard(context)];
+    for (const marker of markers.slice(index, index + ROUND_DELETE_BATCH_SIZE)) {
+      const { todoId, roundDate } = marker;
+      requireInvariant(
+        marker.templateId === templateId && isTodoIdentifier(todoId) && isValidDueDate(roundDate),
+      );
+      writes.push({
+        key: roundKey(householdId, templateId, roundDate),
+        expected: { templateId, todoId, roundDate },
+        delete: true,
+      });
+    }
+    if (!(await writeTodo(store, writes))) throw new PendingParentFailure('conflict');
+  }
+}
+
+/**
+ * Purges templates assigned to a removed child plus their round markers. Generated Todos
+ * reassigned to another active member survive as detached ordinary work.
+ */
 export async function removeAssignedRecurrenceTemplates(
   store: ConditionalRecordStore,
   context: ChildRemovalContext,
@@ -1909,9 +1914,9 @@ export async function removeAssignedRecurrenceTemplates(
         row.sk === templateAssigneePrefix(memberId) + String(templateId) &&
         isTodoIdentifier(templateId),
     );
+    await detachPreservedRolloverTodos(store, context, templateId);
+    await deleteTemplateRoundMarkers(store, context, templateId);
     const template = await todos.getTemplate(householdId, templateId);
-    const markers = await store.query(pk, roundPrefix(templateId));
-    for (const marker of markers) await purgeRecurrenceRound(store, context, templateId, marker);
     const writes: ConditionalRecordWrite[] = [removalGuard(context)];
     const templateKeyObj = templateKey(householdId, templateId);
     if (template) {
@@ -1925,6 +1930,16 @@ export async function removeAssignedRecurrenceTemplates(
         },
         delete: true,
       });
+      const countKey = templateCountKey(householdId);
+      const countRow = await store.read(countKey);
+      if (countRow) {
+        const count = readTemplateCount(countRow);
+        writes.push(
+          count === 1
+            ? { key: countKey, expected: { count }, delete: true }
+            : { key: countKey, expected: { count }, set: { count: count - 1 } },
+        );
+      }
     } else {
       const current = await store.read(templateKeyObj);
       if (current)

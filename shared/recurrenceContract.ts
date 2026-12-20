@@ -31,6 +31,7 @@ export const RecurrenceError = {
   invalidKey: 'INVALID_RECURRENCE_IDEMPOTENCY_KEY',
   keyConflict: 'RECURRENCE_IDEMPOTENCY_CONFLICT',
   unavailable: 'RECURRENCE_TEMPLATE_UNAVAILABLE',
+  templateLimit: 'RECURRENCE_TEMPLATE_LIMIT_REACHED',
   failure: 'RECURRENCE_FAILURE',
 } as const;
 
@@ -40,8 +41,11 @@ export interface RecurrenceMessages {
   invalidKey: string;
   keyConflict: string;
   unavailable: string;
+  templateLimit: string;
   failure: string;
 }
+
+export const MAX_HOUSEHOLD_RECURRENCE_TEMPLATES = 100;
 
 export interface CreateRecurrenceTemplateInput {
   title: string;

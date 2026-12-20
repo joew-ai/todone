@@ -70,10 +70,6 @@ export async function routineFixture(
       expect(caller).toBe('parentone');
       const request = route.request();
       const path = new URL(request.url()).pathname;
-      if (options.onTemplateWrite) {
-        state.writes.push(request.method());
-        return options.onTemplateWrite(route, request.method());
-      }
       if (request.method() === 'GET' && path === RecurrenceApi.templates) {
         if (state.failTemplates)
           return route.fulfill({
@@ -86,6 +82,7 @@ export async function routineFixture(
           json: { templates: state.templates, labels: [] },
         });
       }
+      if (options.onTemplateWrite) return options.onTemplateWrite(route, request.method());
       state.writes.push(request.method());
       if (request.method() === 'POST' && path === RecurrenceApi.templates) {
         expect(request.headers()[IDEMPOTENCY_HEADER]).toBeTruthy();

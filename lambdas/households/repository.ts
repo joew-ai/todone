@@ -187,18 +187,6 @@ export class DynamoHouseholdRepository implements HouseholdRepository {
     }
   }
 
-  async getHousehold(householdId: string): Promise<Household | null> {
-    const item = await this.getItem(householdKey(householdId));
-    if (!item) return null;
-    return {
-      householdId: requiredStringAttribute(item.householdId),
-      name: requiredStringAttribute(item.name),
-      timezone: requiredStringAttribute(item.timezone),
-      createdAt: requiredStringAttribute(item.createdAt),
-      version: requiredNumberAttribute(item.version),
-    };
-  }
-
   async getProfile(householdId: string, memberId: string): Promise<Profile | null> {
     const item = await this.getItem(profileKey(householdId, memberId));
     return item ? profileFromItem(item) : null;
@@ -621,11 +609,6 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
     });
     this.replays.set(replayKey, { hash: inputHash, membership: structuredClone(membership) });
     return { kind: 'created', membership };
-  }
-
-  async getHousehold(householdId: string): Promise<Household | null> {
-    const household = this.households.get(householdId);
-    return household ? structuredClone(household) : null;
   }
 
   async getProfile(householdId: string, memberId: string): Promise<Profile | null> {

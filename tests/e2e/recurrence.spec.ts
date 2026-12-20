@@ -168,3 +168,29 @@ test('active generated work shows recurrence context and archive requires irreve
   await expect(page.locator('.history-status').filter({ hasText: 'Skipped' })).toBeVisible();
   expect(state.steps).toEqual([]);
 });
+test('a denied retirement closes the confirmation dialog and focuses the recoverable alert', async ({
+  page,
+}) => {
+  await routineFixture(page, {
+    templates: [routine],
+    onTemplateWrite: async (route, method) => {
+      expect(method).toBe('DELETE');
+      await route.fulfill({
+        status: 403,
+        headers: { 'cache-control': 'no-store' },
+        json: { error: { code: 'MEMBER_ACCESS_UNAVAILABLE' } },
+      });
+    },
+  });
+  await page.getByRole('link', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Retire Brush teeth', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Retire routine', exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert')).toBeFocused();
+  await expect(page.getByText('No daily routines yet.')).toHaveCount(0);
+});

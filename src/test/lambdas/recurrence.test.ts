@@ -474,4 +474,136 @@ describe('daily recurrence domain and repository', () => {
     });
     expect(replay).toEqual({ kind: 'idempotency-conflict' });
   });
+  it('preserves reassigned generated Todos for another member and detaches active rollover work during child removal', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day8] = await f.repository.todos.listActive('id-1');
+    const moved8 = await f.repository.todos.edit({
+      ...parent,
+      todo: day8!,
+      input: { title: day8!.title, assigneeMemberId: 'id-4' },
+    });
+    const completed8 = await f.repository.todos.complete({
+      callerSub: 'sibling',
+      callerMemberId: 'id-4',
+      todo: moved8!,
+    });
+    expect(completed8?.assigneeMemberId).toBe('id-4');
+
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day9] = (await f.repository.todos.listActive('id-1')).filter(
+      (todo) => todo.roundDate === '2026-03-09',
+    );
+    const moved9 = await f.repository.todos.edit({
+      ...parent,
+      todo: day9!,
+      input: { title: day9!.title, assigneeMemberId: 'id-4' },
+    });
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await f.repository.childRemoval.purge(removal);
+
+    expect(await f.repository.todos.getTemplate('id-1', template.templateId)).toBeNull();
+    expect(await f.repository.todos.listActive('id-1', 'id-3')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1', 'id-3')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1', 'id-4')).toHaveLength(1);
+    expect(await f.repository.todos.listHistory('id-1', 'id-4')).toEqual([
+      expect.objectContaining({
+        todoId: moved8!.todoId,
+        status: TodoStatus.complete,
+        assigneeMemberId: 'id-4',
+      }),
+    ]);
+    const preserved = await f.repository.todos.listActive('id-1', 'id-4');
+    expect(preserved).toEqual([
+      expect.objectContaining({
+        todoId: moved9!.todoId,
+        status: TodoStatus.active,
+        assigneeMemberId: 'id-4',
+        detachedFromRollover: 1,
+        templateId: template.templateId,
+        roundDate: '2026-03-09',
+      }),
+    ]);
+    f.setNow('2026-03-12T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1', 'id-4')).toEqual(preserved);
+  });
+
+  it('skips deterministic generation preconditions without reporting hourly failures', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    await f.repository.childRemoval.begin({
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    });
+    f.setNow('2026-03-08T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+  });
+
+  it('caps household templates at 100 and releases capacity when child removal deletes them', async () => {
+    const f = await fixture();
+    for (let index = 0; index < 100; index++) {
+      const result = await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: `routine-${index}`,
+        title: `Routine ${index}`,
+        assigneeMemberId: 'id-3',
+      });
+      expect(result.kind).toBe('created');
+    }
+    expect(
+      await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: 'overflow',
+        title: 'Overflow',
+        assigneeMemberId: 'id-3',
+      }),
+    ).toEqual({ kind: 'limit' });
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await f.repository.childRemoval.purge(removal);
+    expect(await f.repository.todos.listTemplates('id-1')).toEqual([]);
+    expect(
+      await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: 'after-removal',
+        title: 'After removal',
+        assigneeMemberId: 'id-2',
+      }),
+    ).toMatchObject({ kind: 'created' });
+  });
 });

@@ -167,7 +167,12 @@ async function confirmRetire() {
     return;
   }
   writing.value = false;
-  if (result.denied) return unavailable(copy.unavailable);
+  if (result.denied) {
+    dialog.value?.close();
+    retireTarget.value = null;
+    retireError.value = '';
+    return unavailable(copy.unavailable);
+  }
   retireError.value = result.conflict ? messages.recurrenceApi.conflict : result.message;
   await nextTick();
   alert.value?.focus();

@@ -952,14 +952,6 @@ function validateTemplateMetadata(
     },
   };
 }
-function templateInvalid(requestId: string) {
-  return errorResponse(
-    HttpStatus.badRequest,
-    RecurrenceError.invalidRequest,
-    messages.recurrenceApi.invalidRequest,
-    requestId,
-  );
-}
 function templateUnavailable(requestId: string) {
   return errorResponse(
     HttpStatus.notFound,
@@ -1022,7 +1014,6 @@ export const createRecurrenceTemplateHandler = todoHandler(
     if ('error' in parsed) return parsed.error;
     const validated = validateTemplateMetadata(parsed.body, requestId, false);
     if ('error' in validated) return validated.error;
-    if (validated.input.labelId === null) return templateInvalid(requestId);
     const { householdId, memberId, sub } = principal;
     const target = await repository.getHouseholdMemberTarget(
       householdId,
@@ -1055,6 +1046,14 @@ export const createRecurrenceTemplateHandler = todoHandler(
         messages.recurrenceApi.keyConflict,
         requestId,
       );
+    if (result.kind === 'limit')
+      return validationFailedResponse(requestId, [
+        {
+          field: 'title',
+          code: RecurrenceError.templateLimit,
+          message: messages.recurrenceApi.templateLimit,
+        },
+      ]);
     if (result.kind === 'conflict') return templateConflict(requestId);
     if (
       result.kind === 'replayed' &&
@@ -1090,9 +1089,9 @@ export const editRecurrenceTemplateHandler = todoHandler(
     if ('error' in validated) return validated.error;
     const template = await repository.todos.getTemplate(principal.householdId, templateId);
     if (!template) return templateUnavailable(requestId);
-    if (template.version !== version) return templateConflictResponse(context, template);
     if (!enforceCapability(principal, Capability.recurrenceTemplateEdit, templateContext(template)))
       return templateConflictResponse(context, template);
+    if (template.version !== version) return templateConflictResponse(context, template);
     const target = await repository.getHouseholdMemberTarget(
       principal.householdId,
       validated.input.assigneeMemberId,
@@ -1137,11 +1136,11 @@ export const retireRecurrenceTemplateHandler = todoHandler(
       ]);
     const template = await repository.todos.getTemplate(principal.householdId, templateId);
     if (!template) return templateUnavailable(requestId);
-    if (template.version !== version) return templateConflictResponse(context, template);
     if (
       !enforceCapability(principal, Capability.recurrenceTemplateRetire, templateContext(template))
     )
       return templateConflictResponse(context, template);
+    if (template.version !== version) return templateConflictResponse(context, template);
     const result = await repository.todos.retireTemplate({
       callerSub: principal.sub,
       callerMemberId: principal.memberId,

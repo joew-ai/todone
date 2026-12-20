@@ -20,53 +20,39 @@ import {
   fetchAuthenticatedJson,
   HttpHeader,
   HttpMethod,
+  requestFailure,
+  type ApiFailureEnvelope,
+  type ClientFailure,
   type CredentialSource,
 } from './apiClient';
 
-type Failure = {
-  kind: 'error';
-  message: string;
-  recoverable: boolean;
-  denied: boolean;
-  conflict: boolean;
-  current?: RecurrenceTemplate;
-  fieldErrors?: Array<{ field: string; code: string; message: string }>;
-};
-export type RecurrenceResult<T> = { kind: 'success'; data: T } | Failure;
-type ApiFailure = {
-  current?: RecurrenceTemplate;
-  error?: { fieldErrors?: Failure['fieldErrors'] };
-};
+export type RecurrenceResult<T> = { kind: 'success'; data: T } | ClientFailure<RecurrenceTemplate>;
+type ApiFailure = ApiFailureEnvelope;
 
-function failure(status?: number, body?: ApiFailure | null): Failure {
-  const denied = status === 401 || status === 403 || status === 404;
-  return {
-    kind: 'error',
-    message: denied ? messages.routines.unavailable : messages.routines.failed,
-    recoverable: !denied,
-    denied,
-    conflict: status === 409,
-    ...(status === 409 && body?.current && validTemplate(body.current)
-      ? { current: body.current }
-      : {}),
-    fieldErrors: body?.error?.fieldErrors,
-  };
+function failure(status?: number, body?: ApiFailure | null): ClientFailure<RecurrenceTemplate> {
+  return requestFailure(status, body, {
+    deniedMessage: messages.routines.unavailable,
+    failureMessage: messages.routines.failed,
+    isValidCurrent: validTemplate,
+  });
 }
-function validTemplate(template: RecurrenceTemplate): template is RecurrenceTemplate {
+function validTemplate(value: unknown): value is RecurrenceTemplate {
+  if (!value || typeof value !== 'object') return false;
+  const template = value as Partial<RecurrenceTemplate>;
   return (
-    isTodoIdentifier(template?.templateId) &&
-    isValidTodoTitle(template?.title) &&
-    isTodoIdentifier(template?.assigneeMemberId) &&
-    (template?.labelId === undefined || isTodoIdentifier(template.labelId)) &&
-    (template?.status === RecurrenceTemplateStatus.active ||
-      template?.status === RecurrenceTemplateStatus.retired) &&
-    Number.isSafeInteger(template?.version) &&
-    template.version >= 1 &&
-    isValidDueDate(template?.startsOn) &&
-    Array.isArray(template?.allowedActions)
+    isTodoIdentifier(template.templateId) &&
+    isValidTodoTitle(template.title) &&
+    isTodoIdentifier(template.assigneeMemberId) &&
+    (template.labelId === undefined || isTodoIdentifier(template.labelId)) &&
+    (template.status === RecurrenceTemplateStatus.active ||
+      template.status === RecurrenceTemplateStatus.retired) &&
+    Number.isSafeInteger(template.version) &&
+    (template.version ?? 0) >= 1 &&
+    isValidDueDate(template.startsOn) &&
+    Array.isArray(template.allowedActions)
   );
 }
-function normalizeTemplate(template: RecurrenceTemplate): RecurrenceTemplate | null {
+function normalizeTemplate(template: unknown): RecurrenceTemplate | null {
   if (!validTemplate(template)) return null;
   return {
     ...template,

@@ -19,6 +19,8 @@ export function todoConflictDetails(todo: ActiveTodo | HistoricalTodo, members?:
     [TodoStatus.active]: copy.active,
     [TodoStatus.complete]: copy.completed,
     [TodoStatus.archived]: copy.archivedStatus,
+    [TodoStatus.missed]: copy.missedStatus,
+    [TodoStatus.skipped]: copy.skippedStatus,
   }[todo.status];
   const assignee =
     todo.status === TodoStatus.active

@@ -12,6 +12,7 @@ export const AppRouteName = {
   childHome: 'child-home',
   todoHistory: 'todo-history',
   newTodo: 'new-todo',
+  routines: 'routines',
   householdSetup: 'household-setup',
   profileSetup: 'profile-setup',
   family: 'family',
@@ -120,6 +121,12 @@ export const appRouteDefinitions: Record<AppRouteName, AppRouteDefinition> = {
     title: messages.todos.create,
     bootstrapScreen: null,
     todoPage: true,
+  },
+  [AppRouteName.routines]: {
+    name: AppRouteName.routines,
+    path: '/routines',
+    title: messages.navigation.routinesTitle,
+    bootstrapScreen: null,
   },
   [AppRouteName.householdSetup]: {
     name: AppRouteName.householdSetup,

@@ -24,6 +24,12 @@ import {
   type EditTodoInput,
 } from '../../shared/todoContract';
 import {
+  RecurrenceApi,
+  RecurrenceError,
+  type RecurrenceTemplate,
+  type EditRecurrenceTemplateInput,
+} from '../../shared/recurrenceContract';
+import {
   allowedActions,
   decide,
   isActivePrincipal,
@@ -74,7 +80,10 @@ import {
   type TodoRecord,
   type ActiveTodoRecord,
   type CompletedTodoRecord,
+  type MissedTodoRecord,
   type TodoCreateRequest,
+  type RecurrenceTemplateRecord,
+  type RecurrenceTemplateCreateRequest,
 } from './repository';
 
 interface Dependencies {
@@ -184,16 +193,53 @@ function todoContext(record: TodoRecord): PolicyContext {
     status,
     version,
     completedBy: 'completedBy' in record ? record.completedBy : undefined,
+    templateId: 'templateId' in record ? record.templateId : undefined,
+  };
+}
+function templateContext(record: RecurrenceTemplateRecord): PolicyContext {
+  return {
+    kind: 'recurrence-template',
+    householdId: record.householdId,
+    templateId: record.templateId,
+    status: record.status,
+    version: record.version,
+    assigneeMemberId: record.assigneeMemberId,
+  };
+}
+function templateView(
+  principal: ActivePrincipal,
+  record: RecurrenceTemplateRecord,
+): RecurrenceTemplate {
+  const { templateId, title, assigneeMemberId, labelId, status, version, startsOn, retiredAt } =
+    record;
+  return {
+    templateId,
+    title,
+    assigneeMemberId,
+    ...(labelId ? { labelId } : {}),
+    status,
+    version,
+    startsOn,
+    ...(retiredAt ? { retiredAt } : {}),
+    allowedActions: allowedActions(principal, templateContext(record)),
   };
 }
 function todoFields(principal: ActivePrincipal, record: TodoRecord) {
-  const { todoId, title, assigneeMemberId, dueDate, labelId, version } = record;
+  const { todoId, title, assigneeMemberId, dueDate, labelId, version, templateId, roundDate } =
+    record;
   return {
     todoId,
     title,
     assigneeMemberId,
     ...(dueDate ? { dueDate } : {}),
     ...(labelId ? { labelId } : {}),
+    ...(templateId
+      ? {
+          templateId,
+          roundDate,
+          ...(record.detachedFromRollover === 1 ? { detachedFromRollover: true as const } : {}),
+        }
+      : {}),
     version,
     allowedActions: allowedActions(principal, todoContext(record)),
   };
@@ -489,12 +535,17 @@ export const createHandler = todoHandler(
       !(await visibleMember(context, result.todo.assigneeMemberId))
     )
       return unavailable(requestId);
-    if (result.todo.status === TodoStatus.archived) return currentConflict(context, result.todo);
-    const todo =
-      result.todo.status === TodoStatus.active
-        ? activeView(principal, result.todo)
-        : completedView(result.todo);
-    return json(result.kind === 'created' ? HttpStatus.created : HttpStatus.ok, { todo });
+    if (result.todo.status === TodoStatus.active) {
+      return json(result.kind === 'created' ? HttpStatus.created : HttpStatus.ok, {
+        todo: activeView(principal, result.todo),
+      });
+    }
+    if (result.todo.status === TodoStatus.complete) {
+      return json(result.kind === 'created' ? HttpStatus.created : HttpStatus.ok, {
+        todo: completedView(result.todo),
+      });
+    }
+    return currentConflict(context, result.todo);
   },
 );
 
@@ -555,18 +606,33 @@ function historyPresenter(context: Context) {
       status: record.status,
       assignee,
     };
-    if (record.completedBy) {
+    if (record.status === TodoStatus.complete) {
       const completedBy = await actor(record.completedBy);
       if (!completedBy) return null;
       result.completedBy = completedBy;
       result.completedAt = record.completedAt;
     }
     if (record.status === TodoStatus.archived) {
+      if (record.completedBy) {
+        const completedBy = await actor(record.completedBy);
+        if (!completedBy) return null;
+        result.completedBy = completedBy;
+        result.completedAt = record.completedAt;
+      }
       const archivedBy = await actor(record.archivedBy);
       if (!archivedBy) return null;
       result.archivedBy = archivedBy;
       result.archivedAt = record.archivedAt;
       result.preArchiveStatus = record.preArchiveStatus;
+    }
+    if (record.status === TodoStatus.missed) {
+      result.missedAt = record.missedAt;
+    }
+    if (record.status === TodoStatus.skipped) {
+      const skippedBy = await actor(record.skippedBy);
+      if (!skippedBy) return null;
+      result.skippedBy = skippedBy;
+      result.skippedAt = record.skippedAt;
     }
     return result;
   };
@@ -660,6 +726,7 @@ const operations = {
   restore: Capability.todoRestore,
   reopen: Capability.todoReopen,
   delete: Capability.todoDelete,
+  missedCorrect: Capability.recurrenceMissedCorrect,
 } as const;
 function mutationHandler(route: string, operation: keyof typeof operations, gate: CapabilityKey) {
   const fields = ['version'];
@@ -752,6 +819,12 @@ function mutationHandler(route: string, operation: keyof typeof operations, gate
       case 'delete':
         if (await repository.todos.delete({ ...caller, todo })) return noContentResponse();
         return currentConflict(context, await latest());
+      case 'missedCorrect': {
+        if (todo.status !== TodoStatus.missed) return currentConflict(context, todo);
+        const missed = todo as MissedTodoRecord;
+        updated = await repository.todos.missedCorrect({ ...caller, todo: missed });
+        break;
+      }
       default:
         updated = await repository.todos[operation]({ ...caller, todo });
     }
@@ -777,6 +850,11 @@ export const restoreHandler = mutationHandler(
 );
 export const reopenHandler = mutationHandler(TodoApi.reopenRoute, 'reopen', Capability.todoHistory);
 export const deleteHandler = mutationHandler(TodoApi.deleteRoute, 'delete', Capability.todoManage);
+export const missedCorrectionHandler = mutationHandler(
+  TodoApi.missedCorrectionRoute,
+  'missedCorrect',
+  Capability.todoManage,
+);
 export const completeHandler = mutationHandler(
   TodoApi.completionRoute,
   'complete',
@@ -840,3 +918,236 @@ export const createTodoLabelHandler = todoHandler(
   },
 );
 export const labelHandler = mutationHandler(TodoApi.labelRoute, 'label', Capability.todoManage);
+
+const templateFields = ['title', 'assigneeMemberId', 'labelId'];
+function validateTemplateMetadata(
+  body: Record<string, unknown>,
+  requestId: string,
+  allowNullLabel: boolean,
+): { input: EditRecurrenceTemplateInput } | { error: Response } {
+  const { title, assigneeMemberId, labelId } = body;
+  const errors: ApiFieldError[] = [];
+  if (!isValidTodoTitle(title))
+    errors.push({ field: 'title', code: RecurrenceError.title, message: messages.todoApi.title });
+  if (!isTodoIdentifier(assigneeMemberId))
+    errors.push({
+      field: 'assigneeMemberId',
+      code: RecurrenceError.assignee,
+      message: messages.todoApi.assignee,
+    });
+  const hasLabelField = Object.hasOwn(body, 'labelId');
+  if (
+    hasLabelField &&
+    labelId !== undefined &&
+    !(allowNullLabel && labelId === null) &&
+    !isTodoIdentifier(labelId)
+  )
+    errors.push({ field: 'labelId', code: RecurrenceError.label, message: messages.todoApi.label });
+  if (errors.length) return { error: validationFailedResponse(requestId, errors) };
+  return {
+    input: {
+      title: (title as string).trim(),
+      assigneeMemberId: assigneeMemberId as string,
+      ...(hasLabelField ? { labelId: labelId as string | null | undefined } : {}),
+    },
+  };
+}
+function templateInvalid(requestId: string) {
+  return errorResponse(
+    HttpStatus.badRequest,
+    RecurrenceError.invalidRequest,
+    messages.recurrenceApi.invalidRequest,
+    requestId,
+  );
+}
+function templateUnavailable(requestId: string) {
+  return errorResponse(
+    HttpStatus.notFound,
+    RecurrenceError.unavailable,
+    messages.recurrenceApi.unavailable,
+    requestId,
+  );
+}
+function templateConflict(requestId: string) {
+  return errorResponse(
+    HttpStatus.conflict,
+    RecurrenceError.conflict,
+    messages.recurrenceApi.conflict,
+    requestId,
+  );
+}
+async function templateConflictResponse(
+  context: Context,
+  template: RecurrenceTemplateRecord | null,
+) {
+  if (!template) return templateUnavailable(context.requestId);
+  return json(HttpStatus.conflict, {
+    error: {
+      code: RecurrenceError.conflict,
+      message: messages.recurrenceApi.conflict,
+      requestId: context.requestId,
+    },
+    current: templateView(context.principal, template),
+  });
+}
+export const listRecurrenceTemplatesHandler = todoHandler(
+  RecurrenceApi.templates,
+  Capability.recurrenceTemplateRead,
+  async (_event, context) => {
+    const { repository, principal } = context;
+    const [templates, labels] = await Promise.all([
+      repository.todos.listTemplates(principal.householdId),
+      labelOptions(context),
+    ]);
+    return json(HttpStatus.ok, {
+      templates: templates.map((template) => templateView(principal, template)),
+      labels,
+    });
+  },
+);
+export const createRecurrenceTemplateHandler = todoHandler(
+  RecurrenceApi.createTemplate,
+  Capability.recurrenceTemplateCreate,
+  async (event, context) => {
+    const { principal, repository, requestId } = context;
+    const idempotencyKey = header(event, IDEMPOTENCY_HEADER)?.trim();
+    if (!idempotencyKey || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH)
+      return errorResponse(
+        HttpStatus.badRequest,
+        RecurrenceError.invalidKey,
+        messages.recurrenceApi.invalidKey,
+        requestId,
+      );
+    const parsed = readBody(event, requestId, templateFields);
+    if ('error' in parsed) return parsed.error;
+    const validated = validateTemplateMetadata(parsed.body, requestId, false);
+    if ('error' in validated) return validated.error;
+    if (validated.input.labelId === null) return templateInvalid(requestId);
+    const { householdId, memberId, sub } = principal;
+    const target = await repository.getHouseholdMemberTarget(
+      householdId,
+      validated.input.assigneeMemberId,
+    );
+    if (!target) return templateUnavailable(requestId);
+    if (!enforceCapability(principal, Capability.todoAssign, assigneeContext(householdId, target)))
+      return capabilityFailureResponse(principal, requestId);
+    if (
+      typeof validated.input.labelId === 'string' &&
+      !(await readableLabel(context, validated.input.labelId))
+    )
+      return templateUnavailable(requestId);
+    const request: RecurrenceTemplateCreateRequest = {
+      title: validated.input.title,
+      assigneeMemberId: validated.input.assigneeMemberId,
+      ...(typeof validated.input.labelId === 'string' ? { labelId: validated.input.labelId } : {}),
+      householdId,
+      callerMemberId: memberId,
+      callerSub: sub,
+      idempotencyKey,
+    };
+    const result =
+      (await repository.todos.findTemplateCreateReplay(request)) ??
+      (await repository.todos.createTemplate(request));
+    if (result.kind === 'idempotency-conflict')
+      return errorResponse(
+        HttpStatus.conflict,
+        RecurrenceError.keyConflict,
+        messages.recurrenceApi.keyConflict,
+        requestId,
+      );
+    if (result.kind === 'conflict') return templateConflict(requestId);
+    if (
+      result.kind === 'replayed' &&
+      !completedReplayAllowed(principal, Capability.recurrenceTemplateCreate)
+    )
+      return capabilityFailureResponse(principal, requestId);
+    if (
+      result.kind === 'replayed' &&
+      result.template.assigneeMemberId !== request.assigneeMemberId &&
+      !(await visibleMember(context, result.template.assigneeMemberId))
+    )
+      return templateUnavailable(requestId);
+    return json(result.kind === 'created' ? HttpStatus.created : HttpStatus.ok, {
+      template: templateView(principal, result.template),
+    });
+  },
+);
+export const editRecurrenceTemplateHandler = todoHandler(
+  RecurrenceApi.templateRoute,
+  Capability.recurrenceTemplateManage,
+  async (event, context) => {
+    const { principal, repository, requestId } = context;
+    const templateId = event.pathParameters?.templateId;
+    if (!isTodoIdentifier(templateId)) return templateUnavailable(requestId);
+    const parsed = readBody(event, requestId, [...templateFields, 'version']);
+    if ('error' in parsed) return parsed.error;
+    const { version } = parsed.body;
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+      return validationFailedResponse(requestId, [
+        { field: 'version', code: RecurrenceError.version, message: messages.todoApi.version },
+      ]);
+    const validated = validateTemplateMetadata(parsed.body, requestId, true);
+    if ('error' in validated) return validated.error;
+    const template = await repository.todos.getTemplate(principal.householdId, templateId);
+    if (!template) return templateUnavailable(requestId);
+    if (template.version !== version) return templateConflictResponse(context, template);
+    if (!enforceCapability(principal, Capability.recurrenceTemplateEdit, templateContext(template)))
+      return templateConflictResponse(context, template);
+    const target = await repository.getHouseholdMemberTarget(
+      principal.householdId,
+      validated.input.assigneeMemberId,
+    );
+    if (!target) return templateUnavailable(requestId);
+    if (
+      !enforceCapability(
+        principal,
+        Capability.todoAssign,
+        assigneeContext(principal.householdId, target),
+      )
+    )
+      return capabilityFailureResponse(principal, requestId);
+    if (
+      typeof validated.input.labelId === 'string' &&
+      !(await readableLabel(context, validated.input.labelId))
+    )
+      return templateUnavailable(requestId);
+    const result = await repository.todos.editTemplate({
+      callerSub: principal.sub,
+      callerMemberId: principal.memberId,
+      template,
+      input: validated.input,
+    });
+    if (result.kind === 'conflict') return templateConflictResponse(context, result.template);
+    return json(HttpStatus.ok, { template: templateView(principal, result.template) });
+  },
+);
+export const retireRecurrenceTemplateHandler = todoHandler(
+  RecurrenceApi.templateRoute,
+  Capability.recurrenceTemplateManage,
+  async (event, context) => {
+    const { principal, repository, requestId } = context;
+    const templateId = event.pathParameters?.templateId;
+    if (!isTodoIdentifier(templateId)) return templateUnavailable(requestId);
+    const parsed = readBody(event, requestId, ['version']);
+    if ('error' in parsed) return parsed.error;
+    const { version } = parsed.body;
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+      return validationFailedResponse(requestId, [
+        { field: 'version', code: RecurrenceError.version, message: messages.todoApi.version },
+      ]);
+    const template = await repository.todos.getTemplate(principal.householdId, templateId);
+    if (!template) return templateUnavailable(requestId);
+    if (template.version !== version) return templateConflictResponse(context, template);
+    if (
+      !enforceCapability(principal, Capability.recurrenceTemplateRetire, templateContext(template))
+    )
+      return templateConflictResponse(context, template);
+    const result = await repository.todos.retireTemplate({
+      callerSub: principal.sub,
+      callerMemberId: principal.memberId,
+      template,
+    });
+    if (result.kind === 'conflict') return templateConflictResponse(context, result.template);
+    return json(HttpStatus.ok, { template: templateView(principal, result.template) });
+  },
+);

@@ -29,7 +29,7 @@ variable "lambda_artifacts" {
 
   validation {
     condition = alltrue([
-      for name in ["session", "current-membership", "create-household", "profile", "family-directory", "create-child", "reset-child-password", "create-parent", "activate-parent", "pending-parent-actions", "recovery-email", "remove-child", "todos", "pre-signup"] :
+      for name in ["session", "current-membership", "create-household", "profile", "family-directory", "create-child", "reset-child-password", "create-parent", "activate-parent", "pending-parent-actions", "recovery-email", "remove-child", "todos", "pre-signup", "recurrence"] :
       contains(keys(var.lambda_artifacts), name)
     ])
     error_message = "lambda_artifacts must include every deployable Lambda."

@@ -57,6 +57,15 @@ Label operations use `todo.labels.read` (active member, household labels and pre
 by policy tables plus endpoint allow/role/cross-household/lifecycle and denial-before-side-effect
 tests.
 
+Daily recurrence adds `recurrence.template.read`, `recurrence.template.create` and
+`recurrence.template.manage` for active parents, contextual `recurrence.template.edit` /
+`recurrence.template.retire` for active templates, `recurrence.missed.correct` for parent correction
+of generated `MISSED` Todos, and the isolated service-scope `recurrence.generate` permission for
+the scheduled reconciliation Lambda. Scheduler principals never inherit user capabilities; user
+principals never gain generation permission. Template creation uses the existing
+`request.completed.replay` receipt boundary. Policy tables and endpoint tests cover allow, role,
+cross-household, lifecycle, stale-version, denial-before-side-effect and completed-replay cases.
+
 ## Compatibility and rollback
 
 No data migration, persisted grant, new dependency, infrastructure change, provider permission or

@@ -129,6 +129,7 @@ export interface HouseholdRepository {
   findBootstrapReplay(input: BootstrapInput): Promise<BootstrapResult | null>;
   bootstrap(input: BootstrapInput): Promise<BootstrapResult>;
   getProfile(householdId: string, memberId: string): Promise<Profile | null>;
+  getHousehold(householdId: string): Promise<Household | null>;
   saveProfile(input: SaveProfileInput): Promise<SaveProfileResult>;
   listFamilyMembers(householdId: string): Promise<FamilyDirectoryMember[]>;
   /** Historical identity only. Never use this to authenticate a caller. */

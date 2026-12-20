@@ -69,3 +69,34 @@ export function emitAuthorizationDecision(
     }),
   );
 }
+
+export interface RecurrenceMetricFields {
+  generated: number;
+  missed: number;
+  failures: number;
+}
+
+export function emitRecurrenceMetrics(fields: RecurrenceMetricFields): void {
+  console.log(
+    JSON.stringify({
+      _aws: {
+        Timestamp: Date.now(),
+        CloudWatchMetrics: [
+          {
+            Namespace: NAMESPACE,
+            Dimensions: [['Job']],
+            Metrics: [
+              { Name: 'RoundsGenerated', Unit: 'Count' },
+              { Name: 'RoundsMissed', Unit: 'Count' },
+              { Name: 'GenerationFailures', Unit: 'Count' },
+            ],
+          },
+        ],
+      },
+      Job: 'daily-recurrence',
+      RoundsGenerated: fields.generated,
+      RoundsMissed: fields.missed,
+      GenerationFailures: fields.failures,
+    }),
+  );
+}

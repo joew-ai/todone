@@ -74,7 +74,7 @@ perform no side effects; uncertain external outcomes retain the guard for operat
 | Restore archived Todo | Deny | Allow | Restore exact pre-archive active/complete state; `SKIPPED` is irreversible. |
 | Delete Todo from product | Deny | Allow with confirmation | Active, complete, or archived; writes restricted audit snapshot. |
 | Read restricted deletion audit | Deny | Deny | Separately authorized operator path only; never a product API. |
-| Correct generated `MISSED` to `COMPLETED` | Deny | Allow | Same household; records parent and correction time. |
+| Correct generated `MISSED` to `COMPLETED` | Deny | Allow | `recurrence.missed.correct`; same household; generated Todo currently `MISSED`; records parent and correction time and clears missed state. |
 
 ## Labels and recurrence templates
 
@@ -83,9 +83,11 @@ perform no side effects; uncertain external outcomes retain the guard for operat
 | Read label filter options | Household label names | Household labels | Deny | `todo.labels.read`; child may see options but no sibling Todo data. |
 | Create/select/clear Todo label | Deny | Allow where Todo lifecycle permits | Deny | `todo.label.create` / `todo.label.assign`; same household; active/complete mutable, archived immutable. |
 | Filter active/history by label | Own authorized set | Household authorized set | Deny | Filter runs after role scoping and never broadens access. |
-| Create/edit/retire recurrence template | Deny | Allow | Deny | Same-household active assignee; future generation only. |
-| Read templates | Deny unless later explicitly specified | Household | Service need only | No client identifier grants authority. |
-| Generate/reconcile rounds | Deny | Deny | Allow | Eligible templates only; current period only; conditional unique round key. |
+| Read templates | Deny | Household templates and label options | Deny | `recurrence.template.read`; active parent only; no client identifier grants authority. |
+| Create recurrence template | Deny | Allow | Deny | `recurrence.template.create`; same-household active assignee and optional label; completed retry requires `request.completed.replay`. |
+| Edit recurrence template | Deny | Active same-household template | Deny | `recurrence.template.manage` gate plus contextual `recurrence.template.edit`; `ACTIVE` version match; future generation only. |
+| Retire recurrence template | Deny | Active same-household template | Deny | `recurrence.template.manage` gate plus contextual `recurrence.template.retire`; `ACTIVE` version match; preserves existing Todos/history. |
+| Generate/reconcile rounds | Deny | Deny | Allow | `recurrence.generate`; separate scheduler service principal only; eligible templates only; current local day only; conditional unique round key. |
 
 ## Operator and infrastructure operations
 
@@ -166,6 +168,13 @@ Each route resolves the current verified subject, credential cutoff and active h
 | `todo.restore` | Active parent | Archived only. Recover the stored prior state. |
 | `todo.reopen` | Active parent or completing child | Complete only. A child must still be assigned and match the stored completion subject. |
 | `todo.delete` | Active parent | Any current household Todo with explicit confirmation. No member can read the resulting audit snapshot. |
+| `recurrence.missed.correct` | Active parent | Generated `MISSED` Todo only; trusted household/template/assignee/version context; replaces the outcome with `COMPLETE` completion metadata. |
+| `recurrence.template.read` | Active parent | Household template list and label options only; never returns generated Todo or sibling data. |
+| `recurrence.template.create` | Active parent | Validated active same-household assignee/label; creation receipt replay only with `request.completed.replay`. |
+| `recurrence.template.manage` | Active parent | Gate template mutations before target read; each mutation also requires contextual edit/retire decision. |
+| `recurrence.template.edit` | Active parent | Trusted household template context with `ACTIVE` status and positive version; future generation only. |
+| `recurrence.template.retire` | Active parent | Trusted household template context with `ACTIVE` status and positive version; retires without deleting history. |
+| `recurrence.generate` | Scheduler service principal only | Separate service principal, no user principal or client grant inherits it; current-round reconciliation only. |
 | `todo.labels.read` | Active member | Household label names and case-insensitive prefix suggestions only. No Todo visibility is granted. |
 | `todo.label.create` | Active parent | Valid trimmed label name with household-scoped case-folded uniqueness; duplicates fail before side effects. |
 | `todo.label.assign` | Active parent | Active or completed Todo only; archived denied; same-household label existence condition; preserves completion metadata. |

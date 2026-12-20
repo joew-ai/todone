@@ -1,0 +1,522 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { APIGatewayProxyEventV2 } from 'aws-lambda';
+import { InMemoryHouseholdRepository } from '../../../lambdas/households/repository';
+import {
+  createRecurrenceTemplateHandler,
+  editRecurrenceTemplateHandler,
+  retireRecurrenceTemplateHandler,
+  listRecurrenceTemplatesHandler,
+  archiveHandler,
+  historyHandler,
+  listHandler,
+  missedCorrectionHandler,
+  editHandler,
+  labelHandler,
+  restoreHandler,
+  reopenHandler,
+} from '../../../lambdas/todos/handlers';
+import { Capability } from '../../../shared/authorizationCapabilities';
+import { RecurrenceError } from '../../../shared/recurrenceContract';
+import { TodoStatus } from '../../../shared/todoContract';
+
+const instant = '2026-03-08T04:30:30.000Z';
+const draft = {
+  title: '  Read together  ',
+  assigneeMemberId: 'id-3',
+};
+
+function request(
+  sub: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    templateId?: string;
+    todoId?: string;
+    key?: string;
+    headers?: Record<string, string>;
+  } = {},
+) {
+  return {
+    headers: {
+      ...(options.key === undefined
+        ? { 'idempotency-key': 'routine-key' }
+        : { 'idempotency-key': options.key }),
+      ...options.headers,
+    },
+    pathParameters:
+      options.templateId || options.todoId
+        ? {
+            ...(options.templateId ? { templateId: options.templateId } : {}),
+            ...(options.todoId ? { todoId: options.todoId } : {}),
+          }
+        : undefined,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    requestContext: {
+      requestId: 'request-1',
+      http: { method: options.method ?? 'GET' },
+      authorizer: { jwt: { claims: { sub, 'cognito:username': sub, token_use: 'id', iat: 100 } } },
+    },
+  } as unknown as APIGatewayProxyEventV2;
+}
+
+async function fixture() {
+  let now = instant;
+  let n = 0;
+  const repository = new InMemoryHouseholdRepository(
+    () => `id-${++n}`,
+    () => new Date(now),
+  );
+  await repository.bootstrap({
+    sub: 'parent',
+    username: 'parent',
+    idempotencyKey: 'one',
+    name: 'Family',
+    timezone: 'America/Chicago',
+  });
+  await repository.saveProfile({
+    householdId: 'id-1',
+    memberId: 'id-2',
+    displayName: 'Robin',
+    color: 'DUSK',
+    version: 0,
+  });
+  for (const childSub of ['child', 'sibling']) {
+    await repository.provisionChild({
+      callerSub: 'parent',
+      childSub,
+      householdId: 'id-1',
+      username: childSub,
+      displayName: childSub + ' name',
+      color: 'LAKE',
+      idempotencyKey: childSub,
+    });
+  }
+  await repository.bootstrap({
+    sub: 'outsider',
+    username: 'outsider',
+    idempotencyKey: 'two',
+    name: 'Other',
+    timezone: 'UTC',
+  });
+  const setNow = (value: string) => {
+    now = value;
+  };
+  return { repository, setNow };
+}
+async function createTemplate(d: Awaited<ReturnType<typeof fixture>>, key = 'routine-key') {
+  const response = await createRecurrenceTemplateHandler(
+    request('parent', { method: 'POST', body: draft, key }),
+    d,
+  );
+  expect(response.statusCode).toBe(201);
+  return JSON.parse(response.body!).template;
+}
+async function generate(d: Awaited<ReturnType<typeof fixture>>) {
+  const result = await d.repository.todos.reconcileDailyRecurrence();
+  expect(result.failures).toBe(0);
+  return result;
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => undefined);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('recurrence template HTTP contracts and authorization', () => {
+  it('allows only active parents to manage templates, replays creation safely and hides other tenants', async () => {
+    const d = await fixture();
+    const target = vi.spyOn(d.repository, 'getHouseholdMemberTarget');
+    const create = vi.spyOn(d.repository.todos, 'createTemplate');
+    expect(
+      (await createRecurrenceTemplateHandler(request('child', { method: 'POST', body: draft }), d))
+        .statusCode,
+    ).toBe(403);
+    expect(target).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect((await listRecurrenceTemplatesHandler(request('child'), d)).statusCode).toBe(403);
+    const outsiderList = await listRecurrenceTemplatesHandler(request('outsider'), d);
+    expect(outsiderList.statusCode).toBe(200);
+    expect(JSON.parse(outsiderList.body!)).toEqual({ templates: [], labels: [] });
+
+    for (const body of [
+      { ...draft, title: ' ' },
+      { ...draft, title: 'a'.repeat(201) },
+      { ...draft, assigneeMemberId: ['id-3'] },
+      { ...draft, labelId: 'bad#id' },
+    ])
+      expect(
+        (await createRecurrenceTemplateHandler(request('parent', { method: 'POST', body }), d))
+          .statusCode,
+      ).toBe(422);
+    for (const body of [
+      { ...draft, capabilities: ['recurrence.template.create'] },
+      { ...draft, status: 'ACTIVE' },
+    ])
+      expect(
+        (await createRecurrenceTemplateHandler(request('parent', { method: 'POST', body }), d))
+          .statusCode,
+      ).toBe(400);
+    expect(
+      (
+        await createRecurrenceTemplateHandler(
+          request('parent', { method: 'POST', body: draft, key: '' }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await createRecurrenceTemplateHandler(
+          request('parent', { method: 'POST', body: { ...draft, assigneeMemberId: 'id-6' } }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(404);
+    expect(create).not.toHaveBeenCalled();
+
+    const created = await createTemplate(d);
+    expect(created).toMatchObject({
+      title: 'Read together',
+      assigneeMemberId: 'id-3',
+      status: 'ACTIVE',
+      version: 1,
+      startsOn: '2026-03-08',
+      allowedActions: [Capability.recurrenceTemplateEdit, Capability.recurrenceTemplateRetire],
+    });
+    expect(created).not.toHaveProperty('createdBy');
+    const replay = await createRecurrenceTemplateHandler(
+      request('parent', { method: 'POST', body: { ...draft, title: draft.title.trim() } }),
+      d,
+    );
+    expect(replay.statusCode).toBe(200);
+    expect(JSON.parse(replay.body!).template).toEqual(created);
+    const keyConflict = await createRecurrenceTemplateHandler(
+      request('parent', { method: 'POST', body: { ...draft, title: 'Changed' } }),
+      d,
+    );
+    expect(keyConflict.statusCode).toBe(409);
+    expect(JSON.parse(keyConflict.body!).error.code).toBe(RecurrenceError.keyConflict);
+
+    const list = await listRecurrenceTemplatesHandler(request('parent'), d);
+    expect(list.statusCode).toBe(200);
+    expect(JSON.parse(list.body!)).toMatchObject({ templates: [created], labels: [] });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toMatch(
+      /Read together|id-3|Robin/,
+    );
+  });
+
+  it('edits and retires templates with version, lifecycle and cross-household checks', async () => {
+    const d = await fixture();
+    const template = await createTemplate(d);
+    const readTemplate = vi.spyOn(d.repository.todos, 'getTemplate');
+    expect(
+      (
+        await editRecurrenceTemplateHandler(
+          request('child', {
+            method: 'PUT',
+            templateId: template.templateId,
+            body: { ...draft, version: 1 },
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(403);
+    expect(readTemplate).not.toHaveBeenCalled();
+    const foreign = await editRecurrenceTemplateHandler(
+      request('outsider', {
+        method: 'PUT',
+        templateId: template.templateId,
+        body: { ...draft, version: 1 },
+      }),
+      d,
+    );
+    expect(foreign.statusCode).toBe(404);
+    expect(
+      (
+        await retireRecurrenceTemplateHandler(
+          request('outsider', {
+            method: 'DELETE',
+            templateId: template.templateId,
+            body: { version: 1 },
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(404);
+    for (const version of [0, '1', undefined])
+      expect(
+        (
+          await editRecurrenceTemplateHandler(
+            request('parent', {
+              method: 'PUT',
+              templateId: template.templateId,
+              body: { ...draft, version },
+            }),
+            d,
+          )
+        ).statusCode,
+      ).toBe(422);
+    const stale = await editRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'PUT',
+        templateId: template.templateId,
+        body: { ...draft, title: 'Changed', version: 2 },
+      }),
+      d,
+    );
+    expect(stale.statusCode).toBe(409);
+    expect(JSON.parse(stale.body!).current.version).toBe(1);
+    const edited = await editRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'PUT',
+        templateId: template.templateId,
+        body: { ...draft, title: 'Changed', version: 1, assigneeMemberId: 'id-4' },
+      }),
+      d,
+    );
+    expect(edited.statusCode).toBe(200);
+    expect(JSON.parse(edited.body!).template).toMatchObject({
+      title: 'Changed',
+      assigneeMemberId: 'id-4',
+      version: 2,
+    });
+    const retired = await retireRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'DELETE',
+        templateId: template.templateId,
+        body: { version: 2 },
+      }),
+      d,
+    );
+    expect(retired.statusCode).toBe(200);
+    expect(JSON.parse(retired.body!).template).toMatchObject({
+      status: 'RETIRED',
+      version: 3,
+      allowedActions: [],
+    });
+    for (const [handler, method, body] of [
+      [editRecurrenceTemplateHandler, 'PUT', { ...draft, version: 3 }],
+      [retireRecurrenceTemplateHandler, 'DELETE', { version: 3 }],
+    ] as const) {
+      const conflict = await handler(
+        request('parent', { method, templateId: template.templateId, body }),
+        d,
+      );
+      expect(conflict.statusCode).toBe(409);
+      expect(JSON.parse(conflict.body!).error.code).toBe(RecurrenceError.conflict);
+    }
+  });
+});
+
+describe('generated Todo lifecycle and missed correction HTTP contracts', () => {
+  async function generatedMissed(d: Awaited<ReturnType<typeof fixture>>) {
+    const template = await createTemplate(d);
+    d.setNow('2026-03-08T18:00:00.000Z');
+    await generate(d);
+    d.setNow('2026-03-09T18:00:00.000Z');
+    await generate(d);
+    const page = JSON.parse((await historyHandler(request('parent'), d)).body!);
+    const missed = page.todos.find((todo: { status: string }) => todo.status === 'MISSED');
+    return { template, missed };
+  }
+
+  it('presents missed/skipped states chronologically and limits children to own history and no corrections', async () => {
+    const d = await fixture();
+    const { template, missed } = await generatedMissed(d);
+    expect(missed).toMatchObject({
+      status: TodoStatus.missed,
+      templateId: template.templateId,
+      roundDate: '2026-03-08',
+      missedAt: '2026-03-09T18:00:00.000Z',
+      assignee: { memberId: 'id-3' },
+      allowedActions: [Capability.recurrenceMissedCorrect, Capability.todoDelete],
+    });
+    const childHistory = JSON.parse((await historyHandler(request('child'), d)).body!);
+    expect(childHistory.todos).toHaveLength(1);
+    expect(childHistory.todos[0]).toMatchObject({
+      todoId: missed.todoId,
+      status: TodoStatus.missed,
+      allowedActions: [],
+    });
+    expect(JSON.parse((await historyHandler(request('sibling'), d)).body!).todos).toEqual([]);
+    expect(JSON.parse((await historyHandler(request('outsider'), d)).body!).todos).toEqual([]);
+
+    const active = JSON.parse((await listHandler(request('child'), d)).body!);
+    expect(active.todos).toHaveLength(1);
+    expect(active.todos[0]).toMatchObject({
+      status: TodoStatus.active,
+      templateId: template.templateId,
+      roundDate: '2026-03-09',
+      allowedActions: [Capability.todoComplete],
+    });
+
+    const correct = vi.spyOn(d.repository.todos, 'missedCorrect');
+    expect(
+      (
+        await missedCorrectionHandler(
+          request('child', {
+            method: 'POST',
+            body: { version: missed.version },
+            todoId: missed.todoId,
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(403);
+    expect(correct).not.toHaveBeenCalled();
+    expect(
+      (
+        await missedCorrectionHandler(
+          request('parent', {
+            method: 'POST',
+            body: { version: missed.version },
+            todoId: missed.todoId,
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(200);
+    const corrected = JSON.parse((await historyHandler(request('parent'), d)).body!).todos.find(
+      (todo: { todoId: string }) => todo.todoId === missed.todoId,
+    );
+    expect(corrected).toMatchObject({
+      status: TodoStatus.complete,
+      completedBy: { memberId: 'id-2', displayName: 'Robin' },
+      completedAt: '2026-03-09T18:00:00.000Z',
+      allowedActions: [
+        Capability.todoArchive,
+        Capability.todoDelete,
+        Capability.todoLabelAssign,
+        Capability.todoReopen,
+      ],
+    });
+    expect(corrected).not.toHaveProperty('missedAt');
+    expect(
+      (
+        await missedCorrectionHandler(
+          request('parent', {
+            method: 'POST',
+            body: { version: corrected.version },
+            todoId: missed.todoId,
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(409);
+    expect(correct).toHaveBeenCalledTimes(1);
+
+    const outsider = await missedCorrectionHandler(
+      request('outsider', { method: 'POST', body: { version: 1 }, todoId: missed.todoId }),
+      d,
+    );
+    expect(outsider.statusCode).toBe(404);
+    expect(outsider.body).toBe(
+      (
+        await missedCorrectionHandler(
+          request('outsider', { method: 'POST', body: { version: 1 }, todoId: 'absent' }),
+          d,
+        )
+      ).body,
+    );
+  });
+
+  it('turns Archive into irreversible skip and rejects metadata edits or restoration of skipped and missed rounds', async () => {
+    const d = await fixture();
+    const template = await createTemplate(d);
+    d.setNow('2026-03-08T18:00:00.000Z');
+    await generate(d);
+    const [active] = JSON.parse((await listHandler(request('parent'), d)).body!).todos;
+    expect(active.allowedActions).toEqual(
+      [
+        Capability.todoArchive,
+        Capability.todoComplete,
+        Capability.todoDelete,
+        Capability.todoEdit,
+        Capability.todoLabelAssign,
+      ].sort(),
+    );
+    expect(
+      (
+        await archiveHandler(
+          request('child', { method: 'POST', body: { version: 1 }, todoId: active.todoId }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(403);
+    const skippedResponse = await archiveHandler(
+      request('parent', { method: 'POST', body: { version: 1 }, todoId: active.todoId }),
+      d,
+    );
+    expect(skippedResponse.statusCode).toBe(200);
+    const skipped = JSON.parse(skippedResponse.body!).todo;
+    expect(skipped).toMatchObject({
+      status: TodoStatus.skipped,
+      version: 2,
+      skippedBy: { displayName: 'Robin' },
+      templateId: template.templateId,
+    });
+    expect(skipped).not.toHaveProperty('preArchiveStatus');
+    expect(skipped).not.toHaveProperty('reason');
+    expect(JSON.parse((await listHandler(request('parent'), d)).body!).todos).toEqual([]);
+
+    const edit = vi.spyOn(d.repository.todos, 'edit');
+    for (const [handler, method, body] of [
+      [editHandler, 'PUT', { title: 'Edited', assigneeMemberId: 'id-3', version: 2 }],
+      [labelHandler, 'PUT', { labelId: null, version: 2 }],
+      [restoreHandler, 'POST', { version: 2 }],
+      [missedCorrectionHandler, 'POST', { version: 2 }],
+    ] as const) {
+      const response = await handler(request('parent', { method, body, todoId: active.todoId }), d);
+      expect(response.statusCode).toBe(409);
+      expect(JSON.parse(response.body!).current.status).toBe(TodoStatus.skipped);
+    }
+    expect(edit).not.toHaveBeenCalled();
+
+    const childHistory = JSON.parse((await historyHandler(request('child'), d)).body!);
+    expect(childHistory.todos).toHaveLength(1);
+    expect(childHistory.todos[0]).toMatchObject({
+      status: TodoStatus.skipped,
+      allowedActions: [],
+      skippedBy: { displayName: 'Robin' },
+    });
+    const parentHistory = JSON.parse((await historyHandler(request('parent'), d)).body!);
+    expect(parentHistory.todos[0].allowedActions).toEqual([Capability.todoDelete]);
+  });
+
+  it('allows reopening a completed generated round into detached ordinary active work', async () => {
+    const d = await fixture();
+    const template = await createTemplate(d);
+    d.setNow('2026-03-08T18:00:00.000Z');
+    await generate(d);
+    const [active] = JSON.parse((await listHandler(request('child'), d)).body!).todos;
+    const completed = await (
+      await import('../../../lambdas/todos/handlers')
+    ).completeHandler(
+      request('child', { method: 'POST', body: { version: 1 }, todoId: active.todoId }),
+      d,
+    );
+    expect(completed.statusCode).toBe(200);
+    const history = JSON.parse((await historyHandler(request('child'), d)).body!).todos[0];
+    const reopened = await reopenHandler(
+      request('child', { method: 'POST', body: { version: 2 }, todoId: active.todoId }),
+      d,
+    );
+    expect(reopened.statusCode).toBe(200);
+    expect(JSON.parse(reopened.body!).todo).toMatchObject({
+      status: TodoStatus.active,
+      version: 3,
+      templateId: template.templateId,
+      roundDate: '2026-03-08',
+      detachedFromRollover: true,
+      dueDate: '2026-03-08',
+    });
+    d.setNow('2026-03-09T18:00:00.000Z');
+    await generate(d);
+    const activeAfter = JSON.parse((await listHandler(request('child'), d)).body!).todos;
+    expect(activeAfter.some((todo: { todoId: string }) => todo.todoId === active.todoId)).toBe(
+      true,
+    );
+    expect(history.status).toBe(TodoStatus.complete);
+  });
+});

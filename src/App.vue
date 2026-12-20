@@ -12,6 +12,7 @@ const route = useRoute();
 const inTodoSection = computed(
   () => route?.name === AppRouteName.childHome || route?.name === AppRouteName.todoHistory,
 );
+const inRoutineSection = computed(() => route?.name === AppRouteName.routines);
 const inFamilySection = computed(() =>
   [
     AppRouteName.family,
@@ -66,6 +67,15 @@ const hasApplicationNavigation = computed(() =>
               ? messages.todos.nav
               : app.child.link
           }}
+        </RouterLink>
+        <RouterLink
+          v-if="hasCapability(activeCapabilities, Capability.recurrenceTemplateRead)"
+          :to="{ name: AppRouteName.routines }"
+          class="app-navigation-link"
+          :class="{ 'router-link-exact-active': inRoutineSection }"
+          :aria-current="inRoutineSection ? 'page' : undefined"
+        >
+          {{ messages.routines.nav }}
         </RouterLink>
         <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.todoCreate)"

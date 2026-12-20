@@ -633,6 +633,56 @@ body {
     font-size: 0.85rem;
     font-weight: 500;
   }
+  .todo-recurrence {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 0.85rem;
+  }
+  .history-status {
+    margin-top: 0.35rem;
+    font-size: 0.92rem;
+    font-weight: 650;
+  }
+  .history-missed {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding-left: 0.5rem;
+    border-left: 2px solid rgb(var(--td-danger));
+  }
+  .history-missed time {
+    font-weight: 500;
+  }
+  .history-missed-mark {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: rgb(var(--td-danger));
+    flex: none;
+  }
+  .routine-sections {
+    display: grid;
+    gap: 2rem;
+  }
+  .routine-row {
+    padding: 1.15rem var(--todo-gutter);
+    border-top: 1px solid rgb(var(--td-forest-deep) / 0.2);
+  }
+  .routine-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .routine-title-line .todo-label {
+    margin-top: 0;
+  }
+  .routine-form {
+    padding: 1.15rem var(--todo-gutter);
+    border-top: 1px solid rgb(var(--td-forest-deep) / 0.2);
+    border-bottom: 1px solid rgb(var(--td-forest-deep) / 0.2);
+    background: rgb(var(--td-paper) / 0.3);
+  }
   .history-row .todo-label {
     margin-top: 0.15rem;
   }

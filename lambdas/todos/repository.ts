@@ -4,6 +4,7 @@ import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import {
   MAX_HOUSEHOLD_LABELS,
   MAX_TODO_LABEL_SUGGESTIONS,
+  RECURRENCE_SYSTEM_ACTOR,
   TodoApi,
   TodoStatus,
   isTodoIdentifier,
@@ -16,6 +17,14 @@ import {
   type EditTodoInput,
   type TodoLabel,
 } from '../../shared/todoContract';
+import {
+  RecurrenceApi,
+  RecurrenceTemplateStatus,
+  type CreateRecurrenceTemplateInput,
+  type EditRecurrenceTemplateInput,
+  type RecurrenceTemplateRecordLike,
+} from '../../shared/recurrenceContract';
+import { householdLocalDate, nextCalendarDate } from '../shared/timezone';
 import type { ChildRemovalContext } from '../households/childRemoval';
 import { MembershipActivationState } from '../households/constants';
 import {
@@ -39,6 +48,9 @@ interface TodoFields extends CreateTodoInput {
   version: number;
   createdAt: string;
   createdBy: string;
+  templateId?: string;
+  roundDate?: string;
+  detachedFromRollover?: 1;
 }
 export interface ActiveTodoRecord extends TodoFields {
   status: typeof TodoStatus.active;
@@ -56,8 +68,48 @@ export interface ArchivedTodoRecord extends TodoFields {
   completedAt?: string;
   completedBy?: string;
 }
-export type HistoryTodoRecord = CompletedTodoRecord | ArchivedTodoRecord;
+export interface MissedTodoRecord extends TodoFields {
+  status: typeof TodoStatus.missed;
+  missedAt: string;
+}
+export interface SkippedTodoRecord extends TodoFields {
+  status: typeof TodoStatus.skipped;
+  skippedAt: string;
+  skippedBy: string;
+}
+export type HistoryTodoRecord =
+  CompletedTodoRecord | ArchivedTodoRecord | MissedTodoRecord | SkippedTodoRecord;
 export type TodoRecord = ActiveTodoRecord | HistoryTodoRecord;
+export interface RecurrenceTemplateRecord
+  extends RecurrenceTemplateRecordLike, CreateRecurrenceTemplateInput {
+  householdId: string;
+  createdBy: string;
+  createdAt: string;
+  createdOn: string;
+  creationReceiptId: string;
+  updatedBy?: string;
+  updatedAt?: string;
+  retiredBy?: string;
+}
+export type EditRecurrenceTemplateResult =
+  | { kind: 'updated'; template: RecurrenceTemplateRecord }
+  | { kind: 'conflict'; template: RecurrenceTemplateRecord | null };
+export type RetireRecurrenceTemplateResult = EditRecurrenceTemplateResult;
+export interface RecurrenceTemplateCreateRequest extends CreateRecurrenceTemplateInput, Actor {
+  householdId: string;
+  idempotencyKey: string;
+}
+type RecurrenceTemplateReplay =
+  { kind: 'replayed'; template: RecurrenceTemplateRecord } | { kind: 'idempotency-conflict' };
+type RecurrenceTemplateCreateResult =
+  | RecurrenceTemplateReplay
+  | { kind: 'created'; template: RecurrenceTemplateRecord }
+  | { kind: 'conflict' };
+export interface RecurrenceReconcileSummary {
+  generated: number;
+  missed: number;
+  failures: number;
+}
 export interface LabelRecord extends TodoLabel {
   householdId: string;
   comparisonKey: string;
@@ -90,6 +142,63 @@ function recordKey(householdId: string, sk: string): HouseholdStorageKey {
 }
 const TODO_PREFIX = 'TODO#';
 const LABEL_PREFIX = 'LABEL#';
+const TEMPLATE_PREFIX = 'RECURRENCE_TEMPLATE#';
+const TEMPLATE_ASSIGNEE_PREFIX = 'RECURRENCE_TEMPLATE_ASSIGNEE#';
+const TEMPLATE_ROUND_PREFIX = 'RECURRENCE_ROUND#';
+const GLOBAL_ACTIVE_TEMPLATES_PK = 'RECURRENCE#ACTIVE_TEMPLATES';
+const GLOBAL_ACTIVE_TEMPLATES_PREFIX = 'TEMPLATE#';
+const GLOBAL_ROLLOVER_PK = 'RECURRENCE#ROLLOVER';
+const GLOBAL_ROLLOVER_PREFIX = 'TODO#';
+function templateKey(householdId: string, templateId: string) {
+  requireInvariant(isTodoIdentifier(templateId));
+  return recordKey(householdId, TEMPLATE_PREFIX + templateId);
+}
+function templateAssigneePrefix(memberId: string) {
+  requireInvariant(isTodoIdentifier(memberId));
+  return `${TEMPLATE_ASSIGNEE_PREFIX}${memberId}#`;
+}
+function templateAssigneeKey(householdId: string, memberId: string, templateId: string) {
+  requireInvariant(isTodoIdentifier(templateId));
+  return recordKey(householdId, `${templateAssigneePrefix(memberId)}${templateId}`);
+}
+function roundKey(householdId: string, templateId: string, roundDate: string) {
+  requireInvariant(isTodoIdentifier(templateId) && isValidDueDate(roundDate));
+  return recordKey(householdId, `${TEMPLATE_ROUND_PREFIX}${templateId}#${roundDate}`);
+}
+function roundPrefix(templateId: string) {
+  requireInvariant(isTodoIdentifier(templateId));
+  return `${TEMPLATE_ROUND_PREFIX}${templateId}#`;
+}
+function templateScheduleKey(householdId: string, templateId: string): HouseholdStorageKey {
+  requireInvariant(isTodoIdentifier(householdId) && isTodoIdentifier(templateId));
+  return {
+    pk: GLOBAL_ACTIVE_TEMPLATES_PK,
+    sk: `${GLOBAL_ACTIVE_TEMPLATES_PREFIX}${householdId}#${templateId}`,
+  };
+}
+function rolloverIndexKey(householdId: string, todoId: string): HouseholdStorageKey {
+  requireInvariant(isTodoIdentifier(householdId) && isTodoIdentifier(todoId));
+  return { pk: GLOBAL_ROLLOVER_PK, sk: `${GLOBAL_ROLLOVER_PREFIX}${householdId}#${todoId}` };
+}
+function templateReceiptKey(householdId: string, receiptId: string) {
+  requireInvariant(/^[a-f0-9]{64}$/.test(receiptId));
+  return recordKey(householdId, `IDEMPOTENCY#RECURRENCE_TEMPLATE#${receiptId}`);
+}
+function templateCreateReceipt(input: RecurrenceTemplateCreateRequest) {
+  const receiptId = digestInput(
+    input.callerSub,
+    RecurrenceApi.createTemplate,
+    input.idempotencyKey,
+  );
+  const digest = digestInput(
+    input.householdId,
+    input.callerMemberId,
+    input.title.trim(),
+    input.assigneeMemberId,
+    input.labelId ?? '',
+  );
+  return { receiptId, digest, key: templateReceiptKey(input.householdId, receiptId) };
+}
 function auditKey(householdId: string, todoId: string) {
   requireInvariant(isTodoIdentifier(todoId));
   return recordKey(householdId, `AUDIT#TODO#${todoId}`);
@@ -128,8 +237,20 @@ export function historyPrefix(memberId?: string) {
   requireInvariant(isTodoIdentifier(memberId));
   return `HISTORY#TODO#MEMBER#${memberId}#`;
 }
+function outcomeInstant(todo: HistoryTodoRecord): string {
+  switch (todo.status) {
+    case TodoStatus.archived:
+      return todo.archivedAt;
+    case TodoStatus.complete:
+      return todo.completedAt;
+    case TodoStatus.missed:
+      return todo.missedAt;
+    case TodoStatus.skipped:
+      return todo.skippedAt;
+  }
+}
 function historyPosition(todo: HistoryTodoRecord) {
-  const time = todo.status === TodoStatus.archived ? todo.archivedAt : todo.completedAt;
+  const time = outcomeInstant(todo);
   // Invert milliseconds so ascending sort-key queries page newest first.
   return (Number.MAX_SAFE_INTEGER - Date.parse(time)).toString().padStart(16, '0');
 }
@@ -229,7 +350,14 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     archivedAt,
     preArchiveStatus,
     labelId,
+    templateId,
+    roundDate,
+    detachedFromRollover,
+    missedAt,
+    skippedAt,
+    skippedBy,
   } = row;
+  const generated = templateId !== undefined || roundDate !== undefined;
   requireInvariant(
     row.householdId === householdId &&
       row.pk === householdKey(householdId).pk &&
@@ -239,6 +367,10 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
       title.trim() === title &&
       (dueDate === undefined || isValidDueDate(dueDate)) &&
       (labelId === undefined || isTodoIdentifier(labelId)) &&
+      (!generated ||
+        (isTodoIdentifier(templateId) &&
+          isValidDueDate(roundDate) &&
+          (detachedFromRollover === undefined || detachedFromRollover === 1))) &&
       typeof version === 'number' &&
       Number.isSafeInteger(version) &&
       version > 0 &&
@@ -246,7 +378,7 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
       createdBy &&
       validInstant(createdAt),
   );
-  const fields = {
+  const fields: TodoFields = {
     householdId,
     todoId,
     assigneeMemberId,
@@ -256,9 +388,18 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     createdAt,
     ...(dueDate === undefined ? {} : { dueDate }),
     ...(labelId === undefined ? {} : { labelId }),
+    ...(generated ? { templateId: templateId as string, roundDate: roundDate as string } : {}),
+    ...(detachedFromRollover === 1 ? { detachedFromRollover: 1 as const } : {}),
   };
   if (status === TodoStatus.archived) {
-    requireInvariant(typeof archivedBy === 'string' && archivedBy && validInstant(archivedAt));
+    requireInvariant(
+      typeof archivedBy === 'string' &&
+        archivedBy &&
+        validInstant(archivedAt) &&
+        missedAt === undefined &&
+        skippedAt === undefined &&
+        skippedBy === undefined,
+    );
     if (preArchiveStatus === TodoStatus.active) {
       requireInvariant(completedAt === undefined && completedBy === undefined);
       return { ...fields, status, archivedBy, archivedAt, preArchiveStatus };
@@ -283,14 +424,49 @@ function readTodo(householdId: string, row: HouseholdRecordValue): TodoRecord {
     archivedAt === undefined && archivedBy === undefined && preArchiveStatus === undefined,
   );
   if (status === TodoStatus.active) {
-    requireInvariant(completedAt === undefined && completedBy === undefined);
+    requireInvariant(
+      completedAt === undefined &&
+        completedBy === undefined &&
+        missedAt === undefined &&
+        skippedAt === undefined &&
+        skippedBy === undefined,
+    );
     return { ...fields, status };
+  }
+  if (status === TodoStatus.missed) {
+    requireInvariant(
+      generated &&
+        detachedFromRollover !== 1 &&
+        typeof missedAt === 'string' &&
+        validInstant(missedAt) &&
+        completedAt === undefined &&
+        completedBy === undefined &&
+        skippedAt === undefined &&
+        skippedBy === undefined,
+    );
+    return { ...fields, status, missedAt };
+  }
+  if (status === TodoStatus.skipped) {
+    requireInvariant(
+      generated &&
+        typeof skippedAt === 'string' &&
+        validInstant(skippedAt) &&
+        typeof skippedBy === 'string' &&
+        skippedBy &&
+        completedAt === undefined &&
+        completedBy === undefined &&
+        missedAt === undefined,
+    );
+    return { ...fields, status, skippedAt, skippedBy };
   }
   requireInvariant(
     status === TodoStatus.complete &&
       typeof completedBy === 'string' &&
       completedBy &&
-      validInstant(completedAt),
+      validInstant(completedAt) &&
+      missedAt === undefined &&
+      skippedAt === undefined &&
+      skippedBy === undefined,
   );
   return { ...fields, status, completedAt, completedBy };
 }
@@ -307,6 +483,69 @@ function readLabel(householdId: string, row: HouseholdRecordValue): LabelRecord 
       comparisonKey === todoLabelComparisonKey(displayName),
   );
   return { householdId, labelId, displayName, comparisonKey };
+}
+
+function readTemplate(householdId: string, row: HouseholdRecordValue): RecurrenceTemplateRecord {
+  const {
+    templateId,
+    title,
+    assigneeMemberId,
+    labelId,
+    status,
+    version,
+    createdBy,
+    createdAt,
+    createdOn,
+    startsOn,
+    creationReceiptId,
+    updatedBy,
+    updatedAt,
+    retiredBy,
+    retiredAt,
+  } = row;
+  requireInvariant(
+    row.householdId === householdId &&
+      row.pk === householdKey(householdId).pk &&
+      isTodoIdentifier(templateId) &&
+      isValidTodoTitle(title) &&
+      title.trim() === title &&
+      isTodoIdentifier(assigneeMemberId) &&
+      (labelId === undefined || isTodoIdentifier(labelId)) &&
+      (status === RecurrenceTemplateStatus.active || status === RecurrenceTemplateStatus.retired) &&
+      typeof version === 'number' &&
+      Number.isSafeInteger(version) &&
+      version > 0 &&
+      typeof createdBy === 'string' &&
+      createdBy &&
+      validInstant(createdAt) &&
+      isValidDueDate(createdOn) &&
+      isValidDueDate(startsOn) &&
+      typeof creationReceiptId === 'string' &&
+      /^[a-f0-9]{64}$/.test(creationReceiptId),
+  );
+  if (status === RecurrenceTemplateStatus.retired) {
+    requireInvariant(typeof retiredBy === 'string' && retiredBy && validInstant(retiredAt));
+  } else {
+    requireInvariant(retiredBy === undefined && retiredAt === undefined);
+  }
+  if (updatedBy !== undefined || updatedAt !== undefined)
+    requireInvariant(typeof updatedBy === 'string' && updatedBy && validInstant(updatedAt));
+  return {
+    householdId,
+    templateId,
+    title,
+    assigneeMemberId,
+    ...(labelId === undefined ? {} : { labelId }),
+    status,
+    version,
+    createdBy,
+    createdAt,
+    createdOn,
+    startsOn,
+    creationReceiptId,
+    ...(updatedBy === undefined ? {} : { updatedBy, updatedAt }),
+    ...(retiredBy === undefined ? {} : { retiredBy, retiredAt }),
+  };
 }
 
 // DynamoDB disallows two operations on the same item. The caller may also be the assignee.
@@ -388,6 +627,9 @@ function nextFields(todo: TodoRecord): TodoFields {
     assigneeMemberId,
     labelId,
     version,
+    templateId,
+    roundDate,
+    detachedFromRollover,
   } = todo;
   return {
     todoId,
@@ -399,7 +641,30 @@ function nextFields(todo: TodoRecord): TodoFields {
     version: version + 1,
     ...(dueDate === undefined ? {} : { dueDate }),
     ...(labelId === undefined ? {} : { labelId }),
+    ...(templateId === undefined ? {} : { templateId, roundDate: roundDate as string }),
+    ...(detachedFromRollover === 1 ? { detachedFromRollover: 1 as const } : {}),
   };
+}
+function isRolloverBound(todo: TodoRecord): todo is ActiveTodoRecord {
+  return (
+    todo.status === TodoStatus.active &&
+    todo.templateId !== undefined &&
+    todo.detachedFromRollover !== 1
+  );
+}
+function rolloverRemovalGuard(todo: TodoRecord): ConditionalRecordWrite[] {
+  if (!isRolloverBound(todo)) return [];
+  return [
+    {
+      key: rolloverIndexKey(todo.householdId, todo.todoId),
+      expected: {
+        todoId: todo.todoId,
+        templateId: todo.templateId as string,
+        roundDate: todo.roundDate as string,
+      },
+      delete: true,
+    },
+  ];
 }
 
 /** DynamoDB may cancel a competing transaction before its winner is readable.
@@ -625,6 +890,444 @@ export class TodoRepository {
       return todo;
     });
   }
+  async getTemplate(
+    householdId: string,
+    templateId: string,
+  ): Promise<RecurrenceTemplateRecord | null> {
+    if (!isTodoIdentifier(templateId)) return null;
+    const key = templateKey(householdId, templateId);
+    const row = await this.store.read(key);
+    if (!row) return null;
+    requireInvariant(row.sk === key.sk && row.templateId === templateId);
+    return readTemplate(householdId, row);
+  }
+
+  async listTemplates(householdId: string): Promise<RecurrenceTemplateRecord[]> {
+    requireInvariant(this.store.query);
+    const rows = await this.store.query(householdKey(householdId).pk, TEMPLATE_PREFIX);
+    const templates = rows.map((row) => readTemplate(householdId, row));
+    return templates.sort((left, right) => {
+      if (left.status !== right.status)
+        return left.status === RecurrenceTemplateStatus.active ? -1 : 1;
+      return (
+        left.title.localeCompare(right.title) || left.templateId.localeCompare(right.templateId)
+      );
+    });
+  }
+
+  private async householdTimezone(householdId: string): Promise<string | null> {
+    const household = await this.store.read(householdKey(householdId));
+    if (
+      !household ||
+      household.householdId !== householdId ||
+      typeof household.timezone !== 'string' ||
+      !household.timezone
+    )
+      return null;
+    return household.timezone;
+  }
+
+  async findTemplateCreateReplay(
+    input: RecurrenceTemplateCreateRequest,
+  ): Promise<RecurrenceTemplateReplay | null> {
+    const { key, digest } = templateCreateReceipt(input);
+    const receipt = await this.store.read(key);
+    if (!receipt) return null;
+    requireInvariant(receipt.pk === key.pk && receipt.sk === key.sk);
+    if (receipt.templateId === undefined && receipt.digest === undefined)
+      return { kind: 'idempotency-conflict' };
+    requireInvariant(isTodoIdentifier(receipt.templateId));
+    if (receipt.digest !== digest) return { kind: 'idempotency-conflict' };
+    const template = await this.getTemplate(input.householdId, receipt.templateId);
+    if (!template) return { kind: 'idempotency-conflict' };
+    requireInvariant(template.createdBy === input.callerSub);
+    return { kind: 'replayed', template };
+  }
+
+  async createTemplate(
+    input: RecurrenceTemplateCreateRequest,
+  ): Promise<RecurrenceTemplateCreateResult> {
+    const { householdId, assigneeMemberId } = input;
+    requireInvariant(
+      isTodoIdentifier(assigneeMemberId) &&
+        isValidTodoTitle(input.title) &&
+        (input.labelId === undefined || isTodoIdentifier(input.labelId)),
+    );
+    const timezone = await this.householdTimezone(householdId);
+    if (!timezone) return { kind: 'conflict' };
+    const createdAt = this.now();
+    const createdOn = householdLocalDate(createdAt, timezone);
+    const startsOn = nextCalendarDate(createdOn);
+    const { receiptId, key, digest } = templateCreateReceipt(input);
+    const template: RecurrenceTemplateRecord = {
+      householdId,
+      templateId: this.id(),
+      title: input.title.trim(),
+      assigneeMemberId,
+      ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
+      status: RecurrenceTemplateStatus.active,
+      version: 1,
+      createdBy: input.callerSub,
+      createdAt: createdAt.toISOString(),
+      createdOn,
+      startsOn,
+      creationReceiptId: receiptId,
+    };
+    const absent = { pk: undefined };
+    const writes: ConditionalRecordWrite[] = [
+      ...activeMemberGuards(householdId, assigneeMemberId, input),
+      {
+        key: templateKey(householdId, template.templateId),
+        expected: absent,
+        put: { ...template },
+      },
+      {
+        key: templateAssigneeKey(householdId, assigneeMemberId, template.templateId),
+        expected: absent,
+        put: { templateId: template.templateId, householdId, assigneeMemberId },
+      },
+      {
+        key: templateScheduleKey(householdId, template.templateId),
+        expected: absent,
+        put: { householdId, templateId: template.templateId },
+      },
+      { key, expected: absent, put: { templateId: template.templateId, digest } },
+      ...labelGuard(householdId, template.labelId),
+    ];
+    if (await writeTodo(this.store, writes)) return { kind: 'created', template };
+    return (await this.findTemplateCreateReplay(input)) ?? { kind: 'conflict' };
+  }
+
+  async editTemplate(
+    actor: Actor & {
+      template: RecurrenceTemplateRecord;
+      input: EditRecurrenceTemplateInput;
+    },
+  ): Promise<EditRecurrenceTemplateResult> {
+    const { template, input } = actor;
+    const { title, assigneeMemberId, labelId } = input;
+    requireInvariant(
+      template.status === RecurrenceTemplateStatus.active &&
+        isValidTodoTitle(title) &&
+        isTodoIdentifier(assigneeMemberId) &&
+        (labelId === undefined || labelId === null || isTodoIdentifier(labelId)),
+    );
+    const next: RecurrenceTemplateRecord = {
+      ...template,
+      title: title.trim(),
+      assigneeMemberId,
+      status: RecurrenceTemplateStatus.active,
+      version: template.version + 1,
+      updatedBy: actor.callerSub,
+      updatedAt: this.now().toISOString(),
+    };
+    if (labelId === null) delete next.labelId;
+    else if (labelId !== undefined) next.labelId = labelId;
+    const writes: ConditionalRecordWrite[] = [
+      ...activeMemberGuards(template.householdId, template.assigneeMemberId, actor),
+    ];
+    if (assigneeMemberId !== template.assigneeMemberId) {
+      const oldIndex = templateAssigneeKey(
+        template.householdId,
+        template.assigneeMemberId,
+        template.templateId,
+      );
+      const old = await this.store.read(oldIndex);
+      if (!old || old.templateId !== template.templateId)
+        return {
+          kind: 'conflict',
+          template: await this.getTemplate(template.householdId, template.templateId),
+        };
+      if (assigneeMemberId !== actor.callerMemberId) {
+        writes.push({
+          key: householdMemberKey(template.householdId, assigneeMemberId),
+          expected: {
+            activationState: MembershipActivationState.active,
+            memberId: assigneeMemberId,
+          },
+        });
+      }
+      writes.push(
+        {
+          key: oldIndex,
+          expected: {
+            templateId: template.templateId,
+            assigneeMemberId: template.assigneeMemberId,
+          },
+          delete: true,
+        },
+        {
+          key: templateAssigneeKey(template.householdId, assigneeMemberId, template.templateId),
+          expected: { pk: undefined },
+          put: {
+            templateId: template.templateId,
+            householdId: template.householdId,
+            assigneeMemberId,
+          },
+        },
+      );
+    }
+    writes.push(...labelGuard(template.householdId, labelId), {
+      key: templateKey(template.householdId, template.templateId),
+      expected: {
+        version: template.version,
+        status: template.status,
+        assigneeMemberId: template.assigneeMemberId,
+      },
+      put: { ...next },
+    });
+    if (!(await writeTodo(this.store, writes)))
+      return {
+        kind: 'conflict',
+        template: await this.getTemplate(template.householdId, template.templateId),
+      };
+    return { kind: 'updated', template: next };
+  }
+
+  async retireTemplate(
+    actor: Actor & { template: RecurrenceTemplateRecord },
+  ): Promise<RetireRecurrenceTemplateResult> {
+    const { template } = actor;
+    requireInvariant(template.status === RecurrenceTemplateStatus.active);
+    const next: RecurrenceTemplateRecord = {
+      ...template,
+      status: RecurrenceTemplateStatus.retired,
+      version: template.version + 1,
+      retiredBy: actor.callerSub,
+      retiredAt: this.now().toISOString(),
+    };
+    const writes: ConditionalRecordWrite[] = [
+      ...activeMemberGuards(template.householdId, template.assigneeMemberId, actor),
+      {
+        key: templateKey(template.householdId, template.templateId),
+        expected: {
+          version: template.version,
+          status: template.status,
+          assigneeMemberId: template.assigneeMemberId,
+        },
+        put: { ...next },
+      },
+      {
+        key: templateScheduleKey(template.householdId, template.templateId),
+        expected: { templateId: template.templateId },
+        delete: true,
+      },
+    ];
+    if (!(await writeTodo(this.store, writes)))
+      return {
+        kind: 'conflict',
+        template: await this.getTemplate(template.householdId, template.templateId),
+      };
+    return { kind: 'updated', template: next };
+  }
+
+  private async parseGlobalRow(
+    row: HouseholdRecordValue,
+  ): Promise<{ householdId: string; templateId: string; todoId: string; roundDate: string }> {
+    const { householdId, templateId, todoId, roundDate } = row;
+    requireInvariant(
+      isTodoIdentifier(householdId) &&
+        isTodoIdentifier(templateId) &&
+        (todoId === undefined || isTodoIdentifier(todoId)) &&
+        (roundDate === undefined || isValidDueDate(roundDate)),
+    );
+    return {
+      householdId,
+      templateId,
+      todoId: (todoId as string | undefined) ?? '',
+      roundDate: (roundDate as string | undefined) ?? '',
+    };
+  }
+
+  private async cleanupStaleRollover(
+    householdId: string,
+    todoId: string,
+    templateId: string,
+    roundDate: string,
+  ): Promise<void> {
+    try {
+      await writeTodo(this.store, [
+        {
+          key: rolloverIndexKey(householdId, todoId),
+          expected: { todoId, templateId, roundDate },
+          delete: true,
+        },
+      ]);
+    } catch {
+      /* A later reconciliation or child removal retries cleanup. */
+    }
+  }
+
+  /** Creates only the current household-local round; elapsed dates are never backfilled. */
+  async reconcileDailyRecurrence(at = this.now()): Promise<RecurrenceReconcileSummary> {
+    requireInvariant(this.store.query);
+    const [templateRows, rolloverRows] = await Promise.all([
+      this.store.query(GLOBAL_ACTIVE_TEMPLATES_PK, GLOBAL_ACTIVE_TEMPLATES_PREFIX),
+      this.store.query(GLOBAL_ROLLOVER_PK, GLOBAL_ROLLOVER_PREFIX),
+    ]);
+    const timezoneCache = new Map<string, string | null>();
+    const timezoneFor = async (householdId: string) => {
+      if (!timezoneCache.has(householdId))
+        timezoneCache.set(householdId, await this.householdTimezone(householdId));
+      return timezoneCache.get(householdId) ?? null;
+    };
+    let generated = 0;
+    let missed = 0;
+    let failures = 0;
+    for (const row of rolloverRows) {
+      try {
+        const entry = await this.parseGlobalRow(row);
+        requireInvariant(entry.todoId && entry.roundDate);
+        const timezone = await timezoneFor(entry.householdId);
+        if (!timezone) {
+          failures++;
+          continue;
+        }
+        const today = householdLocalDate(at, timezone);
+        if (today <= entry.roundDate) continue;
+        const todo = await this.get(entry.householdId, entry.todoId);
+        if (
+          !todo ||
+          !isRolloverBound(todo) ||
+          todo.templateId !== entry.templateId ||
+          todo.roundDate !== entry.roundDate
+        ) {
+          await this.cleanupStaleRollover(
+            entry.householdId,
+            entry.todoId,
+            entry.templateId,
+            entry.roundDate,
+          );
+          continue;
+        }
+        const missedRecord: MissedTodoRecord = {
+          ...nextFields(todo),
+          status: TodoStatus.missed,
+          missedAt: at.toISOString(),
+        };
+        const outcome = await writeTodo(this.store, [
+          {
+            key: todoKey(entry.householdId, todo.todoId),
+            expected: {
+              status: TodoStatus.active,
+              version: todo.version,
+              assigneeMemberId: todo.assigneeMemberId,
+              templateId: todo.templateId,
+              roundDate: todo.roundDate,
+            },
+            put: { ...missedRecord },
+          },
+          ...projections(todo, missedRecord),
+          ...rolloverRemovalGuard(todo),
+        ]);
+        if (outcome) {
+          missed++;
+          continue;
+        }
+        const current = await this.get(entry.householdId, todo.todoId);
+        if (!current || !isRolloverBound(current))
+          await this.cleanupStaleRollover(
+            entry.householdId,
+            entry.todoId,
+            entry.templateId,
+            entry.roundDate,
+          );
+        else failures++;
+      } catch {
+        failures++;
+      }
+    }
+    for (const row of templateRows) {
+      try {
+        const entry = await this.parseGlobalRow(row);
+        const timezone = await timezoneFor(entry.householdId);
+        if (!timezone) {
+          failures++;
+          continue;
+        }
+        const today = householdLocalDate(at, timezone);
+        const template = await this.getTemplate(entry.householdId, entry.templateId);
+        if (!template || template.status !== RecurrenceTemplateStatus.active) continue;
+        if (today < template.startsOn) continue;
+        const markerKey = roundKey(entry.householdId, template.templateId, today);
+        const existing = await this.store.read(markerKey);
+        if (existing) {
+          requireInvariant(
+            isTodoIdentifier(existing.todoId) &&
+              existing.templateId === template.templateId &&
+              existing.roundDate === today,
+          );
+          continue;
+        }
+        const createdAt = at.toISOString();
+        const todo: ActiveTodoRecord = {
+          householdId: entry.householdId,
+          assigneeMemberId: template.assigneeMemberId,
+          todoId: this.id(),
+          title: template.title,
+          ...(template.labelId === undefined ? {} : { labelId: template.labelId }),
+          dueDate: today,
+          status: TodoStatus.active,
+          version: 1,
+          createdBy: RECURRENCE_SYSTEM_ACTOR,
+          createdAt,
+          templateId: template.templateId,
+          roundDate: today,
+        };
+        const absent = { pk: undefined };
+        const writes: ConditionalRecordWrite[] = [
+          {
+            key: householdMemberKey(entry.householdId, template.assigneeMemberId),
+            expected: {
+              activationState: MembershipActivationState.active,
+              memberId: template.assigneeMemberId,
+            },
+          },
+          {
+            key: markerKey,
+            expected: absent,
+            put: {
+              householdId: entry.householdId,
+              templateId: template.templateId,
+              roundDate: today,
+              todoId: todo.todoId,
+            },
+          },
+          { key: todoKey(entry.householdId, todo.todoId), expected: absent, put: { ...todo } },
+          { key: activeKey(todo), expected: absent, put: { ...todo } },
+          { key: assignmentKey(todo), expected: absent, put: { todoId: todo.todoId } },
+          {
+            key: rolloverIndexKey(entry.householdId, todo.todoId),
+            expected: absent,
+            put: {
+              householdId: entry.householdId,
+              todoId: todo.todoId,
+              templateId: template.templateId,
+              roundDate: today,
+            },
+          },
+        ];
+        if (todo.labelId !== undefined) {
+          writes.push(...labelGuard(entry.householdId, todo.labelId), {
+            key: activeLabelKey(todo),
+            expected: absent,
+            put: { ...todo },
+          });
+        }
+        if (await writeTodo(this.store, writes)) {
+          generated++;
+          continue;
+        }
+        const winningMarker = await this.store.read(markerKey);
+        if (winningMarker && isTodoIdentifier(winningMarker.todoId)) continue;
+        failures++;
+      } catch {
+        failures++;
+      }
+    }
+    return { generated, missed, failures };
+  }
+
   async findCreateReplay(input: TodoCreateRequest): Promise<CreateReplay | null> {
     const { key, digest } = createReceipt(input);
     const receipt = await this.store.read(key);
@@ -700,6 +1403,7 @@ export class TodoRepository {
         set: transition,
       },
       ...projections(todo, { ...todo, ...transition }),
+      ...rolloverRemovalGuard(todo),
     ]);
     if (!completed) return null;
     return { ...todo, ...transition };
@@ -714,9 +1418,13 @@ export class TodoRepository {
     const writes = [...activeMemberGuards(householdId, assigneeMemberId, actor), ...extraGuards];
     if (after.assigneeMemberId !== assigneeMemberId) {
       const assignment = await this.store.read(assignmentKey(before));
-      if (!assignment || assignment.todoId !== todoId || typeof assignment.receiptId !== 'string')
+      if (
+        !assignment ||
+        assignment.todoId !== todoId ||
+        (assignment.receiptId !== undefined && typeof assignment.receiptId !== 'string')
+      )
         return null;
-      const receiptId = assignment.receiptId;
+      const receiptId = typeof assignment.receiptId === 'string' ? assignment.receiptId : undefined;
       if (after.assigneeMemberId !== actor.callerMemberId) {
         writes.push({
           key: householdMemberKey(householdId, after.assigneeMemberId),
@@ -726,15 +1434,22 @@ export class TodoRepository {
           },
         });
       }
+      const expected = { todoId, ...(receiptId === undefined ? {} : { receiptId }) };
       writes.push(
-        { key: assignmentKey(before), expected: { todoId, receiptId }, delete: true },
+        { key: assignmentKey(before), expected, delete: true },
         {
           key: assignmentKey(after),
           expected: { pk: undefined },
-          put: { todoId, receiptId, moved: MOVED_ASSIGNMENT },
+          put: {
+            todoId,
+            ...(receiptId === undefined ? {} : { receiptId }),
+            moved: MOVED_ASSIGNMENT,
+          },
         },
       );
     }
+    if (isRolloverBound(before) && !isRolloverBound(after))
+      writes.push(...rolloverRemovalGuard(before));
     writes.push(
       { key: todoKey(householdId, todoId), expected: versionGuard(before), put: { ...after } },
       ...projections(before, after),
@@ -760,6 +1475,8 @@ export class TodoRepository {
     if (dueDate === undefined) delete next.dueDate;
     else next.dueDate = dueDate;
     applyLabel(next, labelId);
+    const dueDateChanged = (dueDate ?? undefined) !== todo.dueDate;
+    if (todo.templateId !== undefined && dueDateChanged) next.detachedFromRollover = 1;
     const guards = labelGuard(todo.householdId, labelId);
     return this.replace(
       actor,
@@ -779,7 +1496,8 @@ export class TodoRepository {
   ): Promise<ActiveTodoRecord | CompletedTodoRecord | null> {
     const { todo, labelId } = actor;
     requireInvariant(
-      todo.status !== TodoStatus.archived && (labelId === null || isTodoIdentifier(labelId)),
+      (todo.status === TodoStatus.active || todo.status === TodoStatus.complete) &&
+        (labelId === null || isTodoIdentifier(labelId)),
     );
     const next = nextFields(todo);
     applyLabel(next, labelId);
@@ -798,9 +1516,31 @@ export class TodoRepository {
       guards,
     );
   }
-  async archive(actor: Actor & { todo: TodoRecord }): Promise<ArchivedTodoRecord | null> {
+  async archive(
+    actor: Actor & { todo: TodoRecord },
+  ): Promise<ArchivedTodoRecord | SkippedTodoRecord | null> {
     const { todo } = actor;
-    requireInvariant(todo.status !== TodoStatus.archived);
+    requireInvariant(todo.status === TodoStatus.active || todo.status === TodoStatus.complete);
+    if (todo.templateId !== undefined && todo.status === TodoStatus.active) {
+      const next = nextFields(todo);
+      const skipped: SkippedTodoRecord = {
+        ...next,
+        status: TodoStatus.skipped,
+        skippedAt: this.now().toISOString(),
+        skippedBy: actor.callerSub,
+      };
+      return this.replace(actor, todo, skipped);
+    }
+    if (todo.status === TodoStatus.complete)
+      return this.replace(actor, todo, {
+        ...nextFields(todo),
+        status: TodoStatus.archived,
+        preArchiveStatus: todo.status,
+        archivedAt: this.now().toISOString(),
+        archivedBy: actor.callerSub,
+        completedAt: todo.completedAt,
+        completedBy: todo.completedBy,
+      });
     return this.replace(actor, todo, {
       ...todo,
       version: todo.version + 1,
@@ -829,7 +1569,22 @@ export class TodoRepository {
   async reopen(actor: Actor & { todo: TodoRecord }): Promise<ActiveTodoRecord | null> {
     const { todo } = actor;
     requireInvariant(todo.status === TodoStatus.complete);
-    return this.replace(actor, todo, { ...nextFields(todo), status: TodoStatus.active });
+    const next = nextFields(todo);
+    if (todo.templateId !== undefined) next.detachedFromRollover = 1;
+    return this.replace(actor, todo, { ...next, status: TodoStatus.active });
+  }
+  async missedCorrect(
+    actor: Actor & { todo: MissedTodoRecord },
+  ): Promise<CompletedTodoRecord | null> {
+    const { todo } = actor;
+    requireInvariant(todo.status === TodoStatus.missed);
+    const completed: CompletedTodoRecord = {
+      ...nextFields(todo),
+      status: TodoStatus.complete,
+      completedAt: this.now().toISOString(),
+      completedBy: actor.callerSub,
+    };
+    return this.replace(actor, todo, completed);
   }
   async delete(actor: Actor & { todo: TodoRecord }): Promise<boolean> {
     const { todo } = actor;
@@ -839,6 +1594,7 @@ export class TodoRepository {
       ...activeMemberGuards(householdId, assigneeMemberId, actor),
       { key: todoKey(householdId, todoId), expected: versionGuard(todo), delete: true },
       ...projections(todo),
+      ...rolloverRemovalGuard(todo),
       {
         key: auditKey(householdId, todoId),
         expected: { pk: undefined },
@@ -868,18 +1624,19 @@ function removalGuard({
 // the original request without retaining any Todo, payload digest or child fields.
 function purgeReceipt(
   householdId: string,
-  receiptId: string,
+  receiptId: string | undefined,
   todoId: string,
   moved: number | undefined,
-): ConditionalRecordWrite {
+): ConditionalRecordWrite[] {
+  if (receiptId === undefined) return [];
   const key = receiptKey(householdId, receiptId);
-  if (moved === MOVED_ASSIGNMENT) return { key, expected: { todoId }, put: {} };
-  return { key, expected: { todoId }, delete: true };
+  if (moved === MOVED_ASSIGNMENT) return [{ key, expected: { todoId }, put: {} }];
+  return [{ key, expected: { todoId }, delete: true }];
 }
 function removalWrites(
   context: ChildRemovalContext,
   todo: TodoRecord,
-  receiptId: string,
+  receiptId: string | undefined,
   moved: number | undefined,
 ): ConditionalRecordWrite[] {
   const { householdId, target } = context;
@@ -892,10 +1649,14 @@ function removalWrites(
       expected: { assigneeMemberId: memberId, version, status },
       delete: true,
     },
-    { key: assignmentKey(todo), expected: { todoId, receiptId, moved }, delete: true },
-    purgeReceipt(householdId, receiptId, todoId, moved),
+    {
+      key: assignmentKey(todo),
+      expected: { todoId, ...(receiptId === undefined ? {} : { receiptId }), moved },
+      delete: true,
+    },
+    ...purgeReceipt(householdId, receiptId, todoId, moved),
   ];
-  writes.push(...projections(todo));
+  writes.push(...projections(todo), ...rolloverRemovalGuard(todo));
   return writes;
 }
 
@@ -913,7 +1674,8 @@ export async function removeAssignedTodos(
   for (const row of assignments) {
     const { todoId, receiptId, moved } = row;
     requireInvariant(moved === undefined || moved === MOVED_ASSIGNMENT);
-    requireInvariant(row.pk === pk && isTodoIdentifier(todoId) && typeof receiptId === 'string');
+    requireInvariant(receiptId === undefined || typeof receiptId === 'string');
+    requireInvariant(row.pk === pk && isTodoIdentifier(todoId));
     if (row.deletedAt !== undefined) {
       requireInvariant(
         validInstant(row.deletedAt) && row.sk === assignmentPrefix(memberId) + todoId,
@@ -928,10 +1690,20 @@ export async function removeAssignedTodos(
           },
           {
             key: recordKey(householdId, row.sk),
-            expected: { todoId, receiptId, moved, deletedAt: row.deletedAt },
+            expected: {
+              todoId,
+              ...(receiptId === undefined ? {} : { receiptId }),
+              moved,
+              deletedAt: row.deletedAt,
+            },
             delete: true,
           },
-          purgeReceipt(householdId, receiptId, todoId, moved),
+          ...purgeReceipt(
+            householdId,
+            typeof receiptId === 'string' ? receiptId : undefined,
+            todoId,
+            moved,
+          ),
         ]))
       )
         throw new PendingParentFailure('conflict');
@@ -941,7 +1713,12 @@ export async function removeAssignedTodos(
     requireInvariant(
       todo && todo.assigneeMemberId === memberId && row.sk === assignmentKey(todo).sk,
     );
-    const writes = removalWrites(context, todo, receiptId, moved);
+    const writes = removalWrites(
+      context,
+      todo,
+      typeof receiptId === 'string' ? receiptId : undefined,
+      typeof moved === 'number' ? moved : undefined,
+    );
     // Older completions have no projections. A concurrent migration cannot add them once
     // the child is inactive. Prove absence in the same transaction as the canonical delete.
     if (todo.status === TodoStatus.complete) {
@@ -959,20 +1736,234 @@ export async function removeAssignedTodos(
     if (todo.status !== TodoStatus.active) throw new PendingParentFailure('conflict');
     const current = await todos.get(householdId, todoId);
     if (
-      current?.status !== TodoStatus.complete ||
+      !current ||
+      !(
+        current.status === TodoStatus.complete ||
+        current.status === TodoStatus.missed ||
+        current.status === TodoStatus.skipped
+      ) ||
       current.version !== todo.version + 1 ||
       current.assigneeMemberId !== memberId ||
       current.createdAt !== todo.createdAt ||
       current.createdBy !== todo.createdBy ||
       current.title !== todo.title ||
       current.dueDate !== todo.dueDate ||
-      current.labelId !== todo.labelId
+      current.labelId !== todo.labelId ||
+      current.templateId !== todo.templateId ||
+      current.roundDate !== todo.roundDate
     )
       throw new PendingParentFailure('conflict');
-    if (!(await writeTodo(store, removalWrites(context, current, receiptId, moved))))
+    if (
+      !(await writeTodo(
+        store,
+        removalWrites(
+          context,
+          current,
+          typeof receiptId === 'string' ? receiptId : undefined,
+          typeof moved === 'number' ? moved : undefined,
+        ),
+      ))
+    )
       throw new PendingParentFailure('conflict');
   }
 }
+function assignmentExpected(row: HouseholdRecordValue | null, todoId: string) {
+  return {
+    todoId,
+    ...(row && typeof row.receiptId === 'string' ? { receiptId: row.receiptId } : {}),
+    ...(row && typeof row.moved === 'number' ? { moved: row.moved } : {}),
+    ...(row && typeof row.deletedAt === 'string' ? { deletedAt: row.deletedAt } : {}),
+  };
+}
+
+async function purgeRecurrenceRound(
+  store: ConditionalRecordStore,
+  context: ChildRemovalContext,
+  templateId: string,
+  marker: HouseholdRecordValue,
+): Promise<void> {
+  const { householdId } = context;
+  const { todoId, roundDate } = marker;
+  requireInvariant(
+    isTodoIdentifier(todoId) && isValidDueDate(roundDate) && marker.templateId === templateId,
+  );
+  const todos = new TodoRepository(store);
+  const live = await todos.get(householdId, todoId);
+  const rawAudit = await store.read(auditKey(householdId, todoId));
+  let snapshot: TodoRecord | null = live;
+  if (!snapshot && rawAudit) {
+    try {
+      snapshot = readTodo(householdId, rawAudit);
+    } catch {
+      snapshot = null;
+    }
+  }
+  const writes: ConditionalRecordWrite[] = [
+    removalGuard(context),
+    {
+      key: roundKey(householdId, templateId, roundDate),
+      expected: { templateId, todoId, roundDate },
+      delete: true,
+    },
+  ];
+  if (live) {
+    writes.push({
+      key: todoKey(householdId, todoId),
+      expected: {
+        assigneeMemberId: live.assigneeMemberId,
+        version: live.version,
+        status: live.status,
+      },
+      delete: true,
+    });
+    writes.push(...projections(live), ...rolloverRemovalGuard(live));
+    const assignment = await store.read(assignmentKey(live));
+    if (assignment) {
+      writes.push({
+        key: assignmentKey(live),
+        expected: assignmentExpected(assignment, todoId),
+        delete: true,
+      });
+    }
+    writes.push(
+      ...purgeReceipt(
+        householdId,
+        typeof assignment?.receiptId === 'string' ? assignment.receiptId : undefined,
+        todoId,
+        typeof assignment?.moved === 'number' ? assignment.moved : undefined,
+      ),
+    );
+    if (rawAudit) {
+      writes.push({
+        key: auditKey(householdId, todoId),
+        expected: { todoId },
+        delete: true,
+      });
+    }
+  } else if (snapshot) {
+    if (rawAudit) {
+      writes.push({
+        key: auditKey(householdId, todoId),
+        expected: {
+          todoId,
+          ...(typeof rawAudit.deletedAt === 'string' ? { deletedAt: rawAudit.deletedAt } : {}),
+        },
+        delete: true,
+      });
+    }
+    for (const key of projectionKeys(snapshot)) {
+      const row = await store.read(key);
+      if (row)
+        writes.push({
+          key,
+          expected: {
+            todoId,
+            ...(typeof row.version === 'number' ? { version: row.version } : {}),
+          },
+          delete: true,
+        });
+    }
+    const assignment = await store.read(assignmentKey(snapshot));
+    if (assignment) {
+      writes.push({
+        key: assignmentKey(snapshot),
+        expected: assignmentExpected(assignment, todoId),
+        delete: true,
+      });
+    }
+    writes.push(
+      ...purgeReceipt(
+        householdId,
+        typeof assignment?.receiptId === 'string' ? assignment.receiptId : undefined,
+        todoId,
+        typeof assignment?.moved === 'number' ? assignment.moved : undefined,
+      ),
+    );
+    const rollover = rolloverIndexKey(householdId, todoId);
+    const rolloverRow = await store.read(rollover);
+    if (rolloverRow)
+      writes.push({
+        key: rollover,
+        expected: { todoId },
+        delete: true,
+      });
+  }
+  if (!(await writeTodo(store, writes))) throw new PendingParentFailure('conflict');
+}
+
+/** Purges every template assigned to a removed child plus its rounds, Todos and audits. */
+export async function removeAssignedRecurrenceTemplates(
+  store: ConditionalRecordStore,
+  context: ChildRemovalContext,
+): Promise<void> {
+  requireInvariant(store.query);
+  const { householdId, target } = context;
+  const { memberId } = target;
+  const pk = householdKey(householdId).pk;
+  const rows = await store.query(pk, templateAssigneePrefix(memberId));
+  const todos = new TodoRepository(store);
+  for (const row of rows) {
+    const templateId = row.templateId;
+    requireInvariant(
+      row.pk === pk &&
+        row.sk === templateAssigneePrefix(memberId) + String(templateId) &&
+        isTodoIdentifier(templateId),
+    );
+    const template = await todos.getTemplate(householdId, templateId);
+    const markers = await store.query(pk, roundPrefix(templateId));
+    for (const marker of markers) await purgeRecurrenceRound(store, context, templateId, marker);
+    const writes: ConditionalRecordWrite[] = [removalGuard(context)];
+    const templateKeyObj = templateKey(householdId, templateId);
+    if (template) {
+      writes.push({
+        key: templateKeyObj,
+        expected: {
+          templateId,
+          version: template.version,
+          status: template.status,
+          assigneeMemberId: template.assigneeMemberId,
+        },
+        delete: true,
+      });
+    } else {
+      const current = await store.read(templateKeyObj);
+      if (current)
+        writes.push({
+          key: templateKeyObj,
+          expected: { templateId, version: current.version, status: current.status },
+          delete: true,
+        });
+    }
+    const assigneeKey = templateAssigneeKey(householdId, memberId, templateId);
+    const assigneeRow = await store.read(assigneeKey);
+    if (assigneeRow)
+      writes.push({
+        key: assigneeKey,
+        expected: { templateId, assigneeMemberId: memberId },
+        delete: true,
+      });
+    const scheduleKey = templateScheduleKey(householdId, templateId);
+    const scheduleRow = await store.read(scheduleKey);
+    if (scheduleRow)
+      writes.push({
+        key: scheduleKey,
+        expected: { templateId },
+        delete: true,
+      });
+    if (template) {
+      const receipt = templateReceiptKey(householdId, template.creationReceiptId);
+      const receiptRow = await store.read(receipt);
+      if (receiptRow)
+        writes.push({
+          key: receipt,
+          expected: { templateId },
+          delete: true,
+        });
+    }
+    if (!(await writeTodo(store, writes))) throw new PendingParentFailure('conflict');
+  }
+}
+
 /** Operator migration only. Rerun for this household if a conditional write loses a race. */
 export async function backfillCompletionHistory(
   store: ConditionalRecordStore,

@@ -20,6 +20,9 @@ export const parentCapabilities = [
   Capability.todoManage,
   Capability.todoCreate,
   Capability.todoLabelCreate,
+  Capability.recurrenceTemplateRead,
+  Capability.recurrenceTemplateCreate,
+  Capability.recurrenceTemplateManage,
 ];
 export const profileAllowedActions = [Capability.profileRead, Capability.profileUpdate];
 export const childAllowedActions = [Capability.childPasswordReset, Capability.childRemove];

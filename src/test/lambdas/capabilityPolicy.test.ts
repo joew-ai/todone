@@ -50,6 +50,14 @@ const contexts: Record<string, PolicyContext> = {
     status: 'ACTIVE',
     version: 1,
   },
+  'recurrence-template': {
+    kind: 'recurrence-template',
+    householdId: 'home',
+    templateId: 'template',
+    status: 'ACTIVE',
+    version: 1,
+    assigneeMemberId: 'target',
+  },
   activation: { kind: 'activation', sub: 'caller', proofVerified: true, bindingCurrent: true },
   receipt: {
     kind: 'receipt',
@@ -95,6 +103,11 @@ const parentAllowed = [
   Capability.recoveryEmailSelfManage,
   Capability.recoveryEmailManage,
   Capability.completedReplay,
+  Capability.recurrenceTemplateRead,
+  Capability.recurrenceTemplateCreate,
+  Capability.recurrenceTemplateManage,
+  Capability.recurrenceTemplateEdit,
+  Capability.recurrenceTemplateRetire,
 ];
 describe('central capability registry and policy', () => {
   it('has unique keys and deterministic forward-compatible serialization', () => {
@@ -137,6 +150,57 @@ describe('central capability registry and policy', () => {
       ).toBe(false);
     },
   );
+  it('keeps the scheduler service boundary separate from every user grant', () => {
+    const service: Principal = { kind: 'recurrence-service' };
+    expect(decide(service, Capability.recurrenceGenerate).allowed).toBe(true);
+    expect(decide(service, Capability.recurrenceGenerate, contexts.todo).allowed).toBe(false);
+    for (const key of capabilityKeys) {
+      if (key === Capability.recurrenceGenerate) continue;
+      expect(decide(service, key, contexts[capabilityRegistry[key]]).allowed).toBe(false);
+    }
+    for (const principal of [...denied, child, parent])
+      expect(decide(principal, Capability.recurrenceGenerate).allowed).toBe(false);
+    expect(allowedActions(parent, contexts['recurrence-template']!)).toEqual([
+      Capability.recurrenceTemplateEdit,
+      Capability.recurrenceTemplateRetire,
+    ]);
+    expect(allowedActions(child, contexts['recurrence-template']!)).toEqual([]);
+    for (const change of [
+      { householdId: 'foreign' },
+      { status: 'RETIRED' },
+      { version: 0 },
+      { templateId: '' },
+      { assigneeMemberId: '' },
+    ])
+      expect(
+        decide(parent, Capability.recurrenceTemplateEdit, {
+          ...(contexts['recurrence-template'] as never),
+          ...change,
+        }).allowed,
+      ).toBe(false);
+  });
+  it('allows parent-only missed correction on a generated missed round', () => {
+    const missed = {
+      ...(contexts.todo as Extract<PolicyContext, { kind: 'todo' }>),
+      status: 'MISSED' as const,
+      templateId: 'template',
+    };
+    expect(decide(parent, Capability.recurrenceMissedCorrect, missed).allowed).toBe(true);
+    expect(decide(child, Capability.recurrenceMissedCorrect, missed).allowed).toBe(false);
+    for (const change of [
+      { status: 'ACTIVE' as const },
+      { templateId: undefined },
+      { householdId: 'foreign' },
+      { version: 0 },
+    ])
+      expect(
+        decide(parent, Capability.recurrenceMissedCorrect, { ...missed, ...change }).allowed,
+      ).toBe(false);
+    expect(allowedActions(parent, missed)).toEqual([
+      Capability.recurrenceMissedCorrect,
+      Capability.todoDelete,
+    ]);
+  });
   it.each(['parent', 'child'] as const)('limits target lifecycle and role for %s', (role) => {
     for (const activationState of ['ACTIVE', 'INACTIVE', 'PENDING_ACTIVATION'] as const) {
       const context = {

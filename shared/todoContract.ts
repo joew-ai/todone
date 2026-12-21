@@ -5,7 +5,8 @@ const collection = '/api/v1/todos';
 const labels = `${collection}/labels`;
 const item = (todoId: string) => `${collection}/${encodeURIComponent(todoId)}`;
 const itemRoute = `${collection}/{todoId}`;
-export type TodoMutation = 'edit' | 'archive' | 'restore' | 'reopen' | 'delete' | 'label';
+export type TodoMutation =
+  'edit' | 'archive' | 'restore' | 'reopen' | 'delete' | 'label' | 'missedCorrect';
 export const TodoApi = {
   list: collection,
   labels,
@@ -17,11 +18,13 @@ export const TodoApi = {
   archiveRoute: `${itemRoute}/archives`,
   restoreRoute: `${itemRoute}/restorations`,
   reopenRoute: `${itemRoute}/reopenings`,
+  missedCorrectionRoute: `${itemRoute}/missed-corrections`,
   edit: item,
   delete: item,
   archive: (todoId: string) => `${item(todoId)}/archives`,
   restore: (todoId: string) => `${item(todoId)}/restorations`,
   reopen: (todoId: string) => `${item(todoId)}/reopenings`,
+  missedCorrect: (todoId: string) => `${item(todoId)}/missed-corrections`,
   create: collection,
   completionRoute: `${collection}/{todoId}/completions`,
   complete: (todoId: string) => `${collection}/${encodeURIComponent(todoId)}/completions`,
@@ -32,7 +35,13 @@ export const TodoApi = {
   prefixQuery: 'prefix',
 } as const;
 
-export const TodoStatus = { active: 'ACTIVE', complete: 'COMPLETE', archived: 'ARCHIVED' } as const;
+export const TodoStatus = {
+  active: 'ACTIVE',
+  complete: 'COMPLETE',
+  archived: 'ARCHIVED',
+  missed: 'MISSED',
+  skipped: 'SKIPPED',
+} as const;
 export const TodoError = {
   title: 'INVALID_TODO_TITLE',
   assignee: 'INVALID_TODO_ASSIGNEE',
@@ -49,6 +58,7 @@ export const MAX_TODO_TITLE_LENGTH = 200;
 export const MAX_TODO_LABEL_LENGTH = 40;
 export const MAX_HOUSEHOLD_LABELS = 100;
 export const MAX_TODO_LABEL_SUGGESTIONS = 20;
+export const RECURRENCE_SYSTEM_ACTOR = 'system:recurrence';
 export interface TodoMessages {
   confirmation: string;
   parent: string;
@@ -88,7 +98,12 @@ export interface TodoLabelList {
 export interface TodoLabelAssignmentInput {
   labelId: string | null;
 }
-export interface ActiveTodo extends CreateTodoInput {
+export interface TodoRecurrenceFields {
+  templateId?: string;
+  roundDate?: string;
+  detachedFromRollover?: true;
+}
+export interface ActiveTodo extends CreateTodoInput, TodoRecurrenceFields {
   todoId: string;
   status: typeof TodoStatus.active;
   version: number;
@@ -100,13 +115,20 @@ export interface TodoIdentity {
   color?: ProfileColorId;
 }
 export interface HistoricalTodo extends Omit<ActiveTodo, 'status'> {
-  status: typeof TodoStatus.complete | typeof TodoStatus.archived;
+  status:
+    | typeof TodoStatus.complete
+    | typeof TodoStatus.archived
+    | typeof TodoStatus.missed
+    | typeof TodoStatus.skipped;
   assignee: TodoIdentity;
   completedAt?: string;
   completedBy?: TodoIdentity;
   archivedAt?: string;
   archivedBy?: TodoIdentity;
   preArchiveStatus?: typeof TodoStatus.active | typeof TodoStatus.complete;
+  missedAt?: string;
+  skippedAt?: string;
+  skippedBy?: TodoIdentity;
 }
 export interface TodoHistoryPage {
   todos: HistoricalTodo[];

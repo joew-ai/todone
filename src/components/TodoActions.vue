@@ -34,7 +34,7 @@ const busy = ref(false);
 const disabled = computed(() => busy.value || props.disabled || session.capabilitiesStale.value);
 const trigger = ref<globalThis.HTMLButtonElement | null>(null);
 const dialog = ref<globalThis.HTMLDialogElement | null>(null);
-const modal = ref<'edit' | 'delete' | 'label' | null>(null);
+const modal = ref<'edit' | 'delete' | 'label' | 'skip' | null>(null);
 const labelSelection = ref(props.todo.labelId ?? '');
 const alert = ref<globalThis.HTMLElement | null>(null);
 const error = ref('');
@@ -45,6 +45,7 @@ const actions = computed(() => {
     { name: 'reopen', grant: Capability.todoReopen, label: props.family ? copy.reopen : copy.undo },
     { name: 'restore', grant: Capability.todoRestore, label: copy.restore },
     { name: 'archive', grant: Capability.todoArchive, label: copy.archive },
+    { name: 'missedCorrect', grant: Capability.recurrenceMissedCorrect, label: copy.correctMissed },
     { name: 'delete', grant: Capability.todoDelete, label: copy.delete },
     { name: 'label', grant: Capability.todoLabelAssign, label: copy.editLabel },
   ] as const;
@@ -80,6 +81,12 @@ function reload(message?: string) {
 }
 async function select(action: TodoMutation) {
   if (disabled.value) return;
+  if (action === 'archive' && props.todo.templateId && props.todo.status === TodoStatus.active) {
+    modal.value = 'skip';
+    await nextTick();
+    dialog.value?.showModal();
+    return;
+  }
   if (action === 'edit' || action === 'delete' || action === 'label') {
     modal.value = action;
     if (action === 'label') labelSelection.value = props.todo.labelId ?? '';
@@ -130,10 +137,20 @@ async function change(action: Exclude<TodoMutation, 'edit' | 'label'>) {
   if (!current || !request.isCurrent()) return;
   if (result.kind === 'success') {
     const messagesByAction = {
-      archive: copy.archived,
+      archive:
+        props.todo.templateId && props.todo.status === TodoStatus.active
+          ? copy.skipped
+          : copy.archived,
       restore: copy.restored,
-      reopen: props.family ? copy.reopened : copy.undone,
+      reopen: props.todo.templateId
+        ? props.family
+          ? copy.reopenedDetached
+          : copy.undoneDetached
+        : props.family
+          ? copy.reopened
+          : copy.undone,
       delete: copy.deleted,
+      missedCorrect: copy.corrected,
     };
     reload(messagesByAction[action]);
     return;
@@ -200,7 +217,9 @@ async function change(action: Exclude<TodoMutation, 'edit' | 'label'>) {
             ? copy.editHeading
             : modal === 'label'
               ? copy.editLabelHeading
-              : copy.deleteHeading
+              : modal === 'skip'
+                ? copy.skipRoundHeading
+                : copy.deleteHeading
         "
         @cancel.prevent="cancel"
       >
@@ -235,6 +254,19 @@ async function change(action: Exclude<TodoMutation, 'edit' | 'label'>) {
               :disabled="disabled || labelSelection === (todo.labelId ?? '')"
             >
               {{ busy ? copy.saving : copy.save }}
+            </button>
+          </div>
+        </form>
+        <form v-else-if="modal === 'skip'" @submit.prevent="change('archive')">
+          <h3 class="page-heading text-xl">{{ copy.skipRoundHeading }}</h3>
+          <p class="my-4 font-semibold">{{ todo.title }}</p>
+          <p>{{ copy.skipRoundHelp }}</p>
+          <div class="form-actions mt-6">
+            <button type="button" class="secondary" :disabled="busy" autofocus @click="cancel">
+              {{ messages.familyManagement.cancel }}
+            </button>
+            <button type="submit" class="primary todo-confirm" :disabled="disabled">
+              {{ busy ? copy.saving : copy.skipRoundConfirm }}
             </button>
           </div>
         </form>

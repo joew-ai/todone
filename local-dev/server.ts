@@ -14,6 +14,7 @@ import {
   pendingParentActionHandler,
 } from '../lambdas/households/parentHandlers';
 import { TodoApi } from '../shared/todoContract';
+import { RecurrenceApi } from '../shared/recurrenceContract';
 import {
   createHandler as createTodo,
   listHandler as listTodos,
@@ -25,8 +26,13 @@ import {
   deleteHandler as deleteTodo,
   completeHandler as completeTodo,
   labelHandler as labelTodo,
+  missedCorrectionHandler as missedCorrectTodo,
   todoLabelsHandler as listTodoLabels,
   createTodoLabelHandler as createTodoLabel,
+  listRecurrenceTemplatesHandler,
+  createRecurrenceTemplateHandler,
+  editRecurrenceTemplateHandler,
+  retireRecurrenceTemplateHandler,
 } from '../lambdas/todos/handlers';
 import { simulateLambda } from './lambdaSimulator';
 import { handler as healthHandler } from '../lambdas/health/index';
@@ -76,8 +82,20 @@ for (const [method, path, handler] of [
   ['post', TodoApi.reopenRoute, reopenTodo],
   ['delete', TodoApi.deleteRoute, deleteTodo],
   ['post', TodoApi.completionRoute, completeTodo],
+  ['post', TodoApi.missedCorrectionRoute, missedCorrectTodo],
 ] as const) {
   app[method](path.replace('{todoId}', ':todoId'), async (req, res) =>
+    simulateLambda((event) => handler(event, { repository: householdRepository }), req, res),
+  );
+}
+
+for (const [method, path, handler] of [
+  ['get', RecurrenceApi.templates, listRecurrenceTemplatesHandler],
+  ['post', RecurrenceApi.createTemplate, createRecurrenceTemplateHandler],
+  ['put', RecurrenceApi.templateRoute, editRecurrenceTemplateHandler],
+  ['delete', RecurrenceApi.templateRoute, retireRecurrenceTemplateHandler],
+] as const) {
+  app[method](path.replace('{templateId}', ':templateId'), async (req, res) =>
     simulateLambda((event) => handler(event, { repository: householdRepository }), req, res),
   );
 }

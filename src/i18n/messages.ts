@@ -3,6 +3,7 @@ import {
   MAX_TODO_TITLE_LENGTH,
   type TodoMessages,
 } from '../../shared/todoContract';
+import type { RecurrenceMessages } from '../../shared/recurrenceContract';
 import { app } from '../../app.config';
 import rawEnglishCatalog from './en.yml?raw';
 import { parse } from 'yaml';
@@ -61,6 +62,7 @@ export interface BootstrapMessages {
 
 interface EnglishMessages {
   todoApi: TodoMessages;
+  recurrenceApi: RecurrenceMessages;
   parentAccounts: {
     invalidRequest: string;
     conflict: string;
@@ -214,6 +216,61 @@ interface EnglishMessages {
     retryCompletion: string;
     changed: string;
     unavailable: string;
+    recurrenceDaily: string;
+    recurrenceDetached: string;
+    missedStatus: string;
+    skippedStatus: string;
+    skippedBy: string;
+    missedAt: string;
+    correctMissed: string;
+    skipRoundHeading: string;
+    skipRoundHelp: string;
+    skipRoundConfirm: string;
+    skipped: string;
+    reopenedDetached: string;
+    undoneDetached: string;
+    dueDetachHelp: string;
+    corrected: string;
+  };
+  routines: {
+    nav: string;
+    title: string;
+    activeHeading: string;
+    retiredHeading: string;
+    loading: string;
+    readFailed: string;
+    empty: string;
+    emptyHelp: string;
+    createHeading: string;
+    editHeading: string;
+    create: string;
+    save: string;
+    edit: string;
+    retire: string;
+    retireHeading: string;
+    retireHelp: string;
+    retireConfirm: string;
+    retired: string;
+    retiredStatus: string;
+    created: string;
+    updated: string;
+    scheduleSummary: string;
+    scheduleHelp: string;
+    startsNextDay: string;
+    loadingAssignees: string;
+    membersFailed: string;
+    failed: string;
+    stale: string;
+    unavailable: string;
+    validation: string;
+    saving: string;
+    refresh: string;
+    retry: string;
+    labelOptional: string;
+    noMembers: string;
+    assign: string;
+    titleLabel: string;
+    titleHelp: string;
   };
   navigation: {
     homeTitle: string;
@@ -232,6 +289,7 @@ interface EnglishMessages {
     newChildTitle: string;
     resetChildPasswordTitle: string;
     newParentTitle: string;
+    routinesTitle: string;
   };
   bootstrap: BootstrapMessages;
   householdClient: { sessionEnded: string; requestFailed: string };
@@ -317,4 +375,8 @@ messages.todoApi.labelName = messages.todoApi.labelName.replace(
 messages.todos.labelHelp = messages.todos.labelHelp.replace(
   '{limit}',
   String(MAX_TODO_LABEL_LENGTH),
+);
+messages.routines.titleHelp = messages.routines.titleHelp.replace(
+  '{limit}',
+  String(MAX_TODO_TITLE_LENGTH),
 );

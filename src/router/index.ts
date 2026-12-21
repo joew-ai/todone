@@ -9,6 +9,7 @@ import RecoveryEmailPage from '../components/RecoveryEmailPage.vue';
 import ParentAccountPage from '../components/ParentAccountPage.vue';
 import ProductionBootstrap from '../components/ProductionBootstrap.vue';
 import ChildHome from '../components/ChildHome.vue';
+import RecurrencePage from '../components/RecurrencePage.vue';
 import type { SessionController, SessionState } from '../session/sessionController';
 import {
   appRouteDefinitions,
@@ -49,6 +50,7 @@ export function sessionRouteDestination(
     [AppRouteName.family]: Capability.childManage,
     [AppRouteName.todoHistory]: Capability.todoHistory,
     [AppRouteName.newTodo]: Capability.todoCreate,
+    [AppRouteName.routines]: Capability.recurrenceTemplateRead,
     [AppRouteName.newChild]: Capability.childCreate,
     [AppRouteName.newParent]: Capability.parentCreate,
     [AppRouteName.security]: Capability.recoveryEmailSelfManage,
@@ -111,11 +113,13 @@ export function createAppRouter(
         component:
           route.name === AppRouteName.security
             ? RecoveryEmailPage
-            : route.name === AppRouteName.activateParent || route.name === AppRouteName.newParent
-              ? ParentAccountPage
-              : route.todoPage
-                ? ChildHome
-                : ProductionBootstrap,
+            : route.name === AppRouteName.routines
+              ? RecurrencePage
+              : route.name === AppRouteName.activateParent || route.name === AppRouteName.newParent
+                ? ParentAccountPage
+                : route.todoPage
+                  ? ChildHome
+                  : ProductionBootstrap,
       })),
       { path: '/:pathMatch(.*)*', redirect: { name: AppRouteName.root } },
     ],

@@ -50,6 +50,7 @@ const DEPLOYABLE_LAMBDAS = {
   'reset-child-password': 'lambdas/households/resetChildPassword.ts',
   todos: 'lambdas/todos/handlers.ts',
   'pre-signup': 'lambdas/pre-signup/index.ts',
+  recurrence: 'lambdas/recurrence/index.ts',
 } as const;
 
 // Matches terraform/main.tf `locals.app_name` / `locals.environment`.

@@ -1,0 +1,609 @@
+import { describe, expect, it } from 'vitest';
+import { InMemoryHouseholdRepository } from '../../../lambdas/households/repository';
+import { householdLocalDate, nextCalendarDate } from '../../../lambdas/shared/timezone';
+import { TodoStatus } from '../../../shared/todoContract';
+import { RecurrenceTemplateStatus } from '../../../shared/recurrenceContract';
+
+const parent = { callerSub: 'parent', callerMemberId: 'id-2' };
+const child = { callerSub: 'child', callerMemberId: 'id-3' };
+const baseInstant = '2026-03-08T04:30:30.000Z'; // Mar 7, 22:30 America/Chicago (CST)
+
+async function fixture(initial = baseInstant) {
+  let now = initial;
+  let n = 0;
+  const repository = new InMemoryHouseholdRepository(
+    () => `id-${++n}`,
+    () => new Date(now),
+  );
+  await repository.bootstrap({
+    sub: 'parent',
+    username: 'parent',
+    idempotencyKey: 'home',
+    name: 'Home',
+    timezone: 'America/Chicago',
+  });
+  await repository.saveProfile({
+    householdId: 'id-1',
+    memberId: 'id-2',
+    displayName: 'Parent',
+    color: 'PINE',
+    version: 0,
+  });
+  for (const childSub of ['child', 'sibling']) {
+    await repository.provisionChild({
+      callerSub: 'parent',
+      childSub,
+      householdId: 'id-1',
+      username: childSub,
+      displayName: childSub,
+      color: 'LAKE',
+      idempotencyKey: childSub,
+    });
+  }
+  await repository.bootstrap({
+    sub: 'outsider',
+    username: 'outsider',
+    idempotencyKey: 'other',
+    name: 'Other',
+    timezone: 'UTC',
+  });
+  const setNow = (value: string) => {
+    now = value;
+  };
+  const createTemplate = async (
+    overrides: Partial<Parameters<typeof repository.todos.createTemplate>[0]> = {},
+  ) => {
+    const result = await repository.todos.createTemplate({
+      householdId: 'id-1',
+      callerMemberId: 'id-2',
+      callerSub: 'parent',
+      idempotencyKey: 'routine',
+      title: 'Brush teeth',
+      assigneeMemberId: 'id-3',
+      ...overrides,
+    });
+    if (result.kind !== 'created') throw new Error(JSON.stringify(result));
+    return result.template;
+  };
+  return { repository, setNow, createTemplate };
+}
+
+describe('daily recurrence domain and repository', () => {
+  it('converts instants to household-local dates across DST boundaries', () => {
+    expect(householdLocalDate(new Date('2026-03-08T06:30:00.000Z'), 'America/Chicago')).toBe(
+      '2026-03-08',
+    );
+    expect(householdLocalDate(new Date('2026-03-08T04:30:30.000Z'), 'America/Chicago')).toBe(
+      '2026-03-07',
+    );
+    expect(householdLocalDate(new Date('2026-11-01T05:30:00.000Z'), 'America/Chicago')).toBe(
+      '2026-11-01',
+    );
+    expect(nextCalendarDate('2026-03-08')).toBe('2026-03-09');
+    expect(nextCalendarDate('2028-02-28')).toBe('2028-02-29');
+    expect(nextCalendarDate('2026-12-31')).toBe('2027-01-01');
+  });
+
+  it('starts generation at the next local day boundary and enables a new template once', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    expect(template.startsOn).toBe('2026-03-08');
+    expect(template.status).toBe(RecurrenceTemplateStatus.active);
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+
+    f.setNow('2026-03-08T06:30:00.000Z'); // Mar 8 00:30 local before spring DST shift
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 1,
+      missed: 0,
+      failures: 0,
+    });
+    const [todo] = await f.repository.todos.listActive('id-1');
+    expect(todo).toMatchObject({
+      title: 'Brush teeth',
+      assigneeMemberId: 'id-3',
+      dueDate: '2026-03-08',
+      status: TodoStatus.active,
+      templateId: template.templateId,
+      roundDate: '2026-03-08',
+      version: 1,
+    });
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1')).toHaveLength(1);
+    expect(await f.repository.todos.listActive('id-1')).toEqual([todo]);
+  });
+
+  it('converges repeated and concurrent generation to one occurrence per local date', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    const results = await Promise.all([
+      f.repository.todos.reconcileDailyRecurrence(),
+      f.repository.todos.reconcileDailyRecurrence(),
+    ]);
+    expect(results.reduce((sum, result) => sum + result.generated, 0)).toBe(1);
+    expect(await f.repository.todos.listActive('id-1')).toHaveLength(1);
+  });
+
+  it('reconciles only the current round after a multi-day gap and marks an existing prior round missed', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z'); // Mar 8 12:00 local
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listActive('id-1')).toHaveLength(1);
+    f.setNow('2026-03-11T18:00:00.000Z'); // Mar 11 12:00 local
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 1,
+      missed: 1,
+      failures: 0,
+    });
+    const active = await f.repository.todos.listActive('id-1');
+    expect(active).toHaveLength(1);
+    expect(active[0]).toMatchObject({ roundDate: '2026-03-11', status: TodoStatus.active });
+    const history = await f.repository.todos.listHistory('id-1');
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      roundDate: '2026-03-08',
+      status: TodoStatus.missed,
+      missedAt: '2026-03-11T18:00:00.000Z',
+    });
+    expect(active[0]!.todoId).not.toBe(history[0]!.todoId);
+  });
+
+  it('does not backfill fully elapsed dates when reconciliation starts after an outage', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    f.setNow('2026-03-11T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 1,
+      missed: 0,
+      failures: 0,
+    });
+    expect((await f.repository.todos.listActive('id-1')).map((todo) => todo.roundDate)).toEqual([
+      '2026-03-11',
+    ]);
+    expect(await f.repository.todos.listHistory('id-1')).toEqual([]);
+  });
+
+  it('applies template edits and retirement only to future generation and keeps history identity', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate({ labelId: undefined });
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [current] = await f.repository.todos.listActive('id-1');
+    const edited = await f.repository.todos.editTemplate({
+      ...parent,
+      template,
+      input: { title: 'Brush and floss', assigneeMemberId: 'id-4' },
+    });
+    expect(edited.kind).toBe('updated');
+    if (edited.kind !== 'updated') throw new Error('edit');
+    expect(edited.template.version).toBe(2);
+    const unchanged = await f.repository.todos.get('id-1', current!.todoId);
+    expect(unchanged).toEqual(current);
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listActive('id-1', 'id-3')).toHaveLength(1);
+
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listActive('id-1', 'id-3')).toEqual([]);
+    const siblingActive = await f.repository.todos.listActive('id-1', 'id-4');
+    expect(siblingActive).toHaveLength(1);
+    expect(siblingActive[0]).toMatchObject({
+      title: 'Brush and floss',
+      roundDate: '2026-03-09',
+      assigneeMemberId: 'id-4',
+    });
+    const historyAfterEdit = await f.repository.todos.listHistory('id-1');
+    expect(
+      historyAfterEdit.some(
+        (todo) => todo.roundDate === '2026-03-08' && todo.status === TodoStatus.missed,
+      ),
+    ).toBe(true);
+
+    const retired = await f.repository.todos.retireTemplate({
+      ...parent,
+      template: edited.template,
+    });
+    expect(retired.kind).toBe('updated');
+    f.setNow('2026-03-10T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listActive('id-1', 'id-4')).toEqual([]);
+    const history = await f.repository.todos.listHistory('id-1');
+    expect(
+      history.some((todo) => todo.roundDate === '2026-03-09' && todo.status === TodoStatus.missed),
+    ).toBe(true);
+    f.setNow('2026-03-11T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listActive('id-1', 'id-4')).toEqual([]);
+    expect((await f.repository.todos.listTemplates('id-1'))[0]).toMatchObject({
+      templateId: template.templateId,
+      status: RecurrenceTemplateStatus.retired,
+    });
+    expect(await f.repository.todos.listHistory('id-1')).toContainEqual(
+      expect.objectContaining({
+        templateId: template.templateId,
+        status: TodoStatus.missed,
+      }),
+    );
+  });
+
+  it('turns Archive on active generated work into irreversible skipped history without changing later rounds', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [todo] = await f.repository.todos.listActive('id-1');
+    const skipped = await f.repository.todos.archive({ ...parent, todo: todo! });
+    expect(skipped).toMatchObject({
+      status: TodoStatus.skipped,
+      version: 2,
+      skippedBy: 'parent',
+      templateId: template.templateId,
+      roundDate: '2026-03-08',
+    });
+    expect(skipped).not.toHaveProperty('preArchiveStatus');
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+    const [history] = await f.repository.todos.listHistory('id-1');
+    expect(history).toMatchObject({ status: TodoStatus.skipped });
+    await expect(f.repository.todos.restore({ ...parent, todo: history! })).rejects.toThrow();
+    await expect(
+      f.repository.todos.edit({
+        ...parent,
+        todo: { ...todo!, status: TodoStatus.skipped, version: 2 } as never,
+        input: { title: 'Changed', assigneeMemberId: 'id-4' },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      f.repository.todos.setLabel({
+        ...parent,
+        todo: history!,
+        labelId: null,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      f.repository.todos.missedCorrect({
+        ...parent,
+        todo: history! as never,
+      }),
+    ).rejects.toThrow();
+
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect((await f.repository.todos.listActive('id-1')).map((t) => t.roundDate)).toEqual([
+      '2026-03-09',
+    ]);
+  });
+
+  it('detaches on due-date edits and completed reopenings while preserving provenance', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [first] = await f.repository.todos.listActive('id-1');
+    const edited = await f.repository.todos.edit({
+      ...parent,
+      todo: first!,
+      input: {
+        title: first!.title,
+        assigneeMemberId: first!.assigneeMemberId,
+        dueDate: '2026-03-20',
+      },
+    });
+    expect(edited).toMatchObject({
+      status: TodoStatus.active,
+      detachedFromRollover: 1,
+      templateId: template.templateId,
+      roundDate: '2026-03-08',
+      dueDate: '2026-03-20',
+    });
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(await f.repository.todos.listHistory('id-1')).toEqual([]);
+    expect(
+      (await f.repository.todos.listActive('id-1')).some((t) => t.todoId === first!.todoId),
+    ).toBe(true);
+
+    const [second] = (await f.repository.todos.listActive('id-1')).filter(
+      (todo) => todo.roundDate === '2026-03-09',
+    );
+    const completed = await f.repository.todos.complete({ ...child, todo: second! });
+    expect(completed?.status).toBe(TodoStatus.complete);
+    const reopened = await f.repository.todos.reopen({ ...parent, todo: completed! });
+    expect(reopened).toMatchObject({
+      status: TodoStatus.active,
+      detachedFromRollover: 1,
+      templateId: template.templateId,
+      roundDate: '2026-03-09',
+    });
+    f.setNow('2026-03-12T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    expect(
+      (await f.repository.todos.listActive('id-1')).some((t) => t.todoId === second!.todoId),
+    ).toBe(true);
+    expect(await f.repository.todos.listHistory('id-1')).toEqual([]);
+    const skippedDetached = await f.repository.todos.archive({ ...parent, todo: reopened! });
+    expect(skippedDetached?.status).toBe(TodoStatus.skipped);
+  });
+
+  it('lets parents correct a missed round to completed with their actor and time', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [missed] = (await f.repository.todos.listHistory('id-1')).filter(
+      (todo) => todo.status === TodoStatus.missed,
+    );
+    if (!missed || missed.status !== TodoStatus.missed) throw new Error('missed');
+    const corrected = await f.repository.todos.missedCorrect({ ...parent, todo: missed });
+    expect(corrected).toMatchObject({
+      status: TodoStatus.complete,
+      completedBy: 'parent',
+      completedAt: '2026-03-09T18:00:00.000Z',
+      version: missed.version + 1,
+      templateId: missed.templateId,
+      roundDate: missed.roundDate,
+    });
+    expect(corrected).not.toHaveProperty('missedAt');
+    const history = await f.repository.todos.listHistory('id-1');
+    expect(history.find((todo) => todo.todoId === missed.todoId)).toMatchObject({
+      status: TodoStatus.complete,
+      completedBy: 'parent',
+    });
+    expect(history.some((todo) => todo.status === TodoStatus.missed)).toBe(false);
+  });
+
+  it('copies labels into generated rounds and supports label history filters', async () => {
+    const f = await fixture();
+    const label = await f.repository.todos.createLabel('id-1', 'Morning');
+    if (label.kind !== 'created') throw new Error('label');
+    await f.createTemplate({ labelId: label.label.labelId });
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [todo] = await f.repository.todos.listActive(
+      'id-1',
+      'id-3',
+      undefined,
+      label.label.labelId,
+    );
+    expect(todo?.labelId).toBe(label.label.labelId);
+    const skipped = await f.repository.todos.archive({ ...parent, todo: todo! });
+    expect(skipped?.status).toBe(TodoStatus.skipped);
+    const history = await f.repository.todos.listHistory(
+      'id-1',
+      'id-3',
+      undefined,
+      label.label.labelId,
+    );
+    expect(history).toHaveLength(1);
+  });
+
+  it('deleting one generated round leaves its template and other rounds untouched', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [current] = (await f.repository.todos.listActive('id-1')).filter(
+      (todo) => todo.roundDate === '2026-03-09',
+    );
+    expect(await f.repository.todos.delete({ ...parent, todo: current! })).toBe(true);
+    expect(await f.repository.todos.getTemplate('id-1', template.templateId)).toMatchObject({
+      status: RecurrenceTemplateStatus.active,
+    });
+    const history = await f.repository.todos.listHistory('id-1');
+    expect(history.some((todo) => todo.roundDate === '2026-03-08')).toBe(true);
+    f.setNow('2026-03-10T18:00:00.000Z');
+    expect((await f.repository.todos.reconcileDailyRecurrence()).generated).toBe(1);
+    expect(
+      (await f.repository.todos.listActive('id-1')).some((todo) => todo.roundDate === '2026-03-10'),
+    ).toBe(true);
+  });
+
+  it('purges assigned templates, generated Todos, recurrence rounds and audit snapshots during child removal', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day8] = await f.repository.todos.listActive('id-1');
+    await f.repository.todos.complete({ ...child, todo: day8! });
+
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day9] = (await f.repository.todos.listActive('id-1')).filter(
+      (todo) => todo.roundDate === '2026-03-09',
+    );
+    const reassigned = await f.repository.todos.edit({
+      ...parent,
+      todo: day9!,
+      input: { title: day9!.title, assigneeMemberId: 'id-2' },
+    });
+    expect(await f.repository.todos.delete({ ...parent, todo: reassigned! })).toBe(true);
+
+    f.setNow('2026-03-10T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await f.repository.childRemoval.purge(removal);
+    expect(await f.repository.todos.listTemplates('id-1')).toEqual([]);
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1')).toEqual([]);
+    f.setNow('2026-03-11T18:00:00.000Z');
+    expect((await f.repository.todos.reconcileDailyRecurrence()).generated).toBe(0);
+    expect(await f.repository.todos.getTemplate('id-1', template.templateId)).toBeNull();
+  });
+
+  it('keeps templates tenant-scoped and rejects unknown assignees before persistence', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    expect(await f.repository.todos.listTemplates('id-6')).toEqual([]);
+    expect(
+      await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: 'bad',
+        title: 'Bad',
+        assigneeMemberId: 'missing',
+      }),
+    ).toEqual({ kind: 'conflict' });
+    const replay = await f.repository.todos.findTemplateCreateReplay({
+      householdId: 'id-1',
+      callerMemberId: 'id-2',
+      callerSub: 'parent',
+      idempotencyKey: 'routine',
+      title: 'Different',
+      assigneeMemberId: 'id-3',
+    });
+    expect(replay).toEqual({ kind: 'idempotency-conflict' });
+  });
+  it('preserves reassigned generated Todos for another member and detaches active rollover work during child removal', async () => {
+    const f = await fixture();
+    const template = await f.createTemplate();
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day8] = await f.repository.todos.listActive('id-1');
+    const moved8 = await f.repository.todos.edit({
+      ...parent,
+      todo: day8!,
+      input: { title: day8!.title, assigneeMemberId: 'id-4' },
+    });
+    const completed8 = await f.repository.todos.complete({
+      callerSub: 'sibling',
+      callerMemberId: 'id-4',
+      todo: moved8!,
+    });
+    expect(completed8?.assigneeMemberId).toBe('id-4');
+
+    f.setNow('2026-03-09T18:00:00.000Z');
+    await f.repository.todos.reconcileDailyRecurrence();
+    const [day9] = (await f.repository.todos.listActive('id-1')).filter(
+      (todo) => todo.roundDate === '2026-03-09',
+    );
+    const moved9 = await f.repository.todos.edit({
+      ...parent,
+      todo: day9!,
+      input: { title: day9!.title, assigneeMemberId: 'id-4' },
+    });
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await f.repository.childRemoval.purge(removal);
+
+    expect(await f.repository.todos.getTemplate('id-1', template.templateId)).toBeNull();
+    expect(await f.repository.todos.listActive('id-1', 'id-3')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1', 'id-3')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1', 'id-4')).toHaveLength(1);
+    expect(await f.repository.todos.listHistory('id-1', 'id-4')).toEqual([
+      expect.objectContaining({
+        todoId: moved8!.todoId,
+        status: TodoStatus.complete,
+        assigneeMemberId: 'id-4',
+      }),
+    ]);
+    const preserved = await f.repository.todos.listActive('id-1', 'id-4');
+    expect(preserved).toEqual([
+      expect.objectContaining({
+        todoId: moved9!.todoId,
+        status: TodoStatus.active,
+        assigneeMemberId: 'id-4',
+        detachedFromRollover: 1,
+        templateId: template.templateId,
+        roundDate: '2026-03-09',
+      }),
+    ]);
+    f.setNow('2026-03-12T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1', 'id-4')).toEqual(preserved);
+  });
+
+  it('skips deterministic generation preconditions without reporting hourly failures', async () => {
+    const f = await fixture();
+    await f.createTemplate();
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    await f.repository.childRemoval.begin({
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    });
+    f.setNow('2026-03-08T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+  });
+
+  it('caps household templates at 100 and releases capacity when child removal deletes them', async () => {
+    const f = await fixture();
+    for (let index = 0; index < 100; index++) {
+      const result = await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: `routine-${index}`,
+        title: `Routine ${index}`,
+        assigneeMemberId: 'id-3',
+      });
+      expect(result.kind).toBe('created');
+    }
+    expect(
+      await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: 'overflow',
+        title: 'Overflow',
+        assigneeMemberId: 'id-3',
+      }),
+    ).toEqual({ kind: 'limit' });
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await f.repository.childRemoval.purge(removal);
+    expect(await f.repository.todos.listTemplates('id-1')).toEqual([]);
+    expect(
+      await f.repository.todos.createTemplate({
+        householdId: 'id-1',
+        callerMemberId: 'id-2',
+        callerSub: 'parent',
+        idempotencyKey: 'after-removal',
+        title: 'After removal',
+        assigneeMemberId: 'id-2',
+      }),
+    ).toMatchObject({ kind: 'created' });
+  });
+});

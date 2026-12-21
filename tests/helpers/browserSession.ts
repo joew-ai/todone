@@ -1,6 +1,7 @@
 import { app } from '../../app.config';
 import { Capability } from '../../shared/authorizationCapabilities';
 import { TodoApi } from '../../shared/todoContract';
+import { RecurrenceApi } from '../../shared/recurrenceContract';
 import { parentCapabilities, childCapabilities, profileAllowedActions } from './capabilityFixtures';
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
@@ -39,6 +40,7 @@ function token(username: SyntheticAccount, tokenUse: string) {
 export async function installSessionHttpFixture(
   context: BrowserContext,
   todoRequest?: (route: Route, account: SyntheticAccount) => Promise<void>,
+  recurrenceRequest?: (route: Route, account: SyntheticAccount) => Promise<void>,
 ) {
   const cognito = async (route: Route) => {
     if (route.request().method() === 'OPTIONS') {
@@ -110,6 +112,19 @@ export async function installSessionHttpFixture(
     }
     if (path.endsWith('/profiles/me')) {
       await route.fulfill({ headers, json: { profile, allowedActions: profileAllowedActions } });
+      return;
+    }
+    if (path === RecurrenceApi.templates || path.startsWith(`${RecurrenceApi.templates}/`)) {
+      if (recurrenceRequest) return recurrenceRequest(route, account.username);
+      if (path === RecurrenceApi.templates && route.request().method() === 'GET') {
+        await route.fulfill({ headers, json: { templates: [], labels: [] } });
+        return;
+      }
+      await route.fulfill({
+        status: 403,
+        headers,
+        json: { error: { code: 'MEMBER_ACCESS_UNAVAILABLE' } },
+      });
       return;
     }
     if (path === TodoApi.list || path.startsWith(`${TodoApi.list}/`)) {

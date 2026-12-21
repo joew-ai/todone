@@ -18,6 +18,7 @@ import type {
 
 export type Principal =
   | { kind: 'anonymous' }
+  | { kind: 'recurrence-service' }
   | {
       kind: 'unattached' | 'pending-activation' | 'inactive' | 'credentials-stale' | 'inconsistent';
       sub: string;
@@ -45,7 +46,16 @@ export type PolicyContext =
       assigneeMemberId: string;
       status: (typeof TodoStatus)[keyof typeof TodoStatus];
       completedBy?: string;
+      templateId?: string;
       version: number;
+    }
+  | {
+      kind: 'recurrence-template';
+      householdId: string;
+      templateId: string;
+      status: 'ACTIVE' | 'RETIRED';
+      version: number;
+      assigneeMemberId: string;
     }
   | { kind: 'activation'; sub: string; proofVerified: boolean; bindingCurrent: boolean }
   | {
@@ -99,6 +109,7 @@ const replayOperations: readonly CapabilityKey[] = [
   Capability.householdBootstrap,
   Capability.childCreate,
   Capability.todoCreate,
+  Capability.recurrenceTemplateCreate,
   Capability.parentCreate,
   Capability.childRemove,
   Capability.pendingParentResend,
@@ -179,6 +190,22 @@ function todoInState(
     return ALLOW;
   };
 }
+function templateInState(states: ('ACTIVE' | 'RETIRED')[]): Rule {
+  return (principal, context) => {
+    if (principal.kind !== 'active-parent') return DENY_PRINCIPAL;
+    if (
+      context?.kind !== 'recurrence-template' ||
+      !states.includes(context.status) ||
+      !context.templateId ||
+      !context.assigneeMemberId ||
+      context.householdId !== principal.householdId ||
+      !Number.isSafeInteger(context.version) ||
+      context.version < 1
+    )
+      return DENY_CONTEXT;
+    return ALLOW;
+  };
+}
 const activeTodoMember: Rule = (p, c) => {
   if (!isActivePrincipal(p)) return DENY_PRINCIPAL;
   if (
@@ -220,6 +247,30 @@ const rules = {
   [Capability.todoCompletionRead]: todoInState([TodoStatus.complete]),
   [Capability.todoHistory]: active,
   [Capability.todoHistoryHousehold]: parent,
+  [Capability.recurrenceTemplateRead]: parent,
+  [Capability.recurrenceTemplateCreate]: parent,
+  [Capability.recurrenceTemplateManage]: parent,
+  [Capability.recurrenceTemplateEdit]: templateInState(['ACTIVE']),
+  [Capability.recurrenceTemplateRetire]: templateInState(['ACTIVE']),
+  [Capability.recurrenceMissedCorrect]: (p, c) => {
+    if (p.kind !== 'active-parent') return DENY_PRINCIPAL;
+    if (
+      c?.kind !== 'todo' ||
+      c.status !== TodoStatus.missed ||
+      !c.templateId ||
+      c.householdId !== p.householdId ||
+      !c.assigneeMemberId ||
+      !Number.isSafeInteger(c.version) ||
+      c.version < 1
+    )
+      return DENY_CONTEXT;
+    return ALLOW;
+  },
+  [Capability.recurrenceGenerate]: (p, c) => {
+    if (p.kind !== 'recurrence-service') return DENY_PRINCIPAL;
+    if (c !== undefined) return DENY_CONTEXT;
+    return ALLOW;
+  },
   [Capability.todoManage]: parent,
   [Capability.todoRead]: todoInState(allTodoStates),
   [Capability.todoEdit]: todoInState([TodoStatus.active], 'parent'),
@@ -290,16 +341,28 @@ const todoActions: readonly CapabilityKey[] = [
   Capability.todoLabelAssign,
   Capability.todoReopen,
   Capability.todoRestore,
+  Capability.recurrenceMissedCorrect,
 ];
 const assigneeActions: readonly CapabilityKey[] = [Capability.todoAssign];
+const templateActions: readonly CapabilityKey[] = [
+  Capability.recurrenceTemplateEdit,
+  Capability.recurrenceTemplateRetire,
+];
 const otherActions = capabilityKeys.filter((key) => {
   const scope = capabilityRegistry[key];
-  return scope !== 'principal' && scope !== 'todo' && scope !== 'todo-assignee';
+  return (
+    scope !== 'principal' &&
+    scope !== 'todo' &&
+    scope !== 'todo-assignee' &&
+    scope !== 'recurrence-template' &&
+    scope !== 'service'
+  );
 });
 
 export function allowedActions(principal: Principal, context: PolicyContext): CapabilityKey[] {
   let candidates: readonly CapabilityKey[] = otherActions;
   if (context.kind === 'todo') candidates = todoActions;
   if (context.kind === 'todo-assignee') candidates = assigneeActions;
+  if (context.kind === 'recurrence-template') candidates = templateActions;
   return serializeCapabilities(candidates.filter((key) => decide(principal, key, context).allowed));
 }

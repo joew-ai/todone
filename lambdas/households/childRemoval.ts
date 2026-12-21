@@ -1,5 +1,5 @@
 import { HouseholdRole, MembershipActivationState } from './constants';
-import { removeAssignedTodos } from '../todos/repository';
+import { removeAssignedRecurrenceTemplates, removeAssignedTodos } from '../todos/repository';
 import type { HouseholdMemberTarget } from './model';
 import {
   householdMemberKey,
@@ -31,6 +31,7 @@ const REPLAY_PREFIX = childProvisionReplayKey('', '').sk;
 export const childRemovalSteps: readonly ChildRemovalStep[] = [
   // One assignment index covers live Todos, both history scopes and restricted deletion audits.
   { kind: 'todos', remove: removeAssignedTodos },
+  { kind: 'recurrence', remove: removeAssignedRecurrenceTemplates },
   {
     kind: 'profile',
     async remove(store, c) {

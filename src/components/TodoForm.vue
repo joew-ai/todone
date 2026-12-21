@@ -209,9 +209,22 @@ async function save() {
           class="field"
           :disabled="busy"
           :aria-invalid="!!fields.dueDate"
-          :aria-describedby="fields.dueDate ? 'todo-date-error' : undefined"
+          :aria-describedby="
+            fields.dueDate
+              ? 'todo-date-error'
+              : todo?.templateId
+                ? 'todo-date-detach-help'
+                : undefined
+          "
         />
         <p v-if="fields.dueDate" id="todo-date-error" class="error">{{ fields.dueDate }}</p>
+        <p
+          v-else-if="todo?.templateId"
+          id="todo-date-detach-help"
+          class="body-secondary mt-1 text-sm"
+        >
+          {{ copy.dueDetachHelp }}
+        </p>
       </div>
     </div>
     <div class="form-actions mt-6">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { HistoricalTodo, TodoLabelOption } from '../../shared/todoContract';
+import { TodoStatus, type HistoricalTodo, type TodoLabelOption } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
 import TodoActions from './TodoActions.vue';
 import TodoIdentity from './TodoIdentity.vue';
@@ -25,6 +25,19 @@ const labelNames = computed(
 );
 function labelName(todo: HistoricalTodo) {
   return todo.labelId ? (labelNames.value.get(todo.labelId) ?? '') : '';
+}
+const roundFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+function recurrenceText(todo: HistoricalTodo) {
+  if (!todo.templateId || !todo.roundDate) return '';
+  return copy.recurrenceDaily.replace(
+    '{date}',
+    roundFormat.format(new Date(todo.roundDate + 'T00:00:00Z')),
+  );
 }
 const formatter = computed(() => {
   const options: Intl.DateTimeFormatOptions = {
@@ -57,8 +70,27 @@ const formatter = computed(() => {
       <div class="min-w-0">
         <h3 class="todo-title">{{ todo.title }}</h3>
         <p v-if="labelName(todo)" class="todo-label">{{ labelName(todo) }}</p>
+        <p v-if="recurrenceText(todo)" class="todo-recurrence body-secondary">
+          {{ recurrenceText(todo) }}
+        </p>
+        <p
+          v-if="todo.status === TodoStatus.missed"
+          class="history-status history-missed text-danger"
+        >
+          <span class="history-missed-mark" aria-hidden="true"></span>{{ copy.missedStatus }}
+          <time v-if="todo.missedAt" :datetime="todo.missedAt">{{
+            formatter.format(new Date(todo.missedAt))
+          }}</time>
+        </p>
+        <p v-if="todo.status === TodoStatus.skipped" class="history-status">
+          {{ copy.skippedStatus }}
+        </p>
         <div class="history-meta body-secondary">
           <TodoIdentity v-if="family" :member="todo.assignee" />
+          <p v-if="todo.skippedBy && todo.skippedAt">
+            {{ copy.skippedBy.replace('{name}', () => todo.skippedBy!.displayName) }}
+            <time :datetime="todo.skippedAt">{{ formatter.format(new Date(todo.skippedAt)) }}</time>
+          </p>
           <p v-if="todo.archivedBy && todo.archivedAt">
             {{ copy.archivedBy.replace('{name}', () => todo.archivedBy!.displayName) }}
             <time :datetime="todo.archivedAt">{{

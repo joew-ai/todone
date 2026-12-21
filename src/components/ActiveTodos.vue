@@ -66,7 +66,15 @@ function present(todo: ActiveTodo) {
     const formatted = dateFormat.format(new Date(todo.dueDate + 'T00:00:00Z'));
     due = (overdue ? copy.overdue : copy.due).replace('{date}', formatted);
   }
-  return { ...todo, due, overdue, labelName };
+  let recurrence = '';
+  if (todo.templateId) {
+    if (todo.detachedFromRollover) recurrence = copy.recurrenceDetached;
+    else {
+      const round = dateFormat.format(new Date((todo.roundDate ?? todo.dueDate)! + 'T00:00:00Z'));
+      recurrence = copy.recurrenceDaily.replace('{date}', round);
+    }
+  }
+  return { ...todo, due, overdue, labelName, recurrence };
 }
 // Keep date formatting independent of mutation feedback.
 const datedGroups = computed(() => {
@@ -222,6 +230,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                     todo.completed ? copy.completed : copy.complete,
                     todo.title,
                     todo.due,
+                    todo.recurrence,
                     group.member.displayName,
                     group.member.username ? `@${group.member.username}` : undefined,
                   ]
@@ -252,6 +261,9 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
               <div class="todo-main">
                 <span class="todo-title">{{ todo.title }}</span>
                 <span v-if="todo.labelName" class="todo-label">{{ todo.labelName }}</span>
+                <span v-if="todo.recurrence" class="todo-recurrence body-secondary">{{
+                  todo.recurrence
+                }}</span>
               </div>
               <span class="todo-due" :class="{ 'todo-due--late': !todo.completed && todo.overdue }">
                 <template v-if="todo.completed">{{ copy.completed }}</template>

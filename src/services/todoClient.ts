@@ -29,18 +29,13 @@ import {
   fetchAuthenticatedJson,
   HttpHeader,
   HttpMethod,
+  requestFailure,
+  type ApiFailureEnvelope,
+  type ClientFailure,
   type CredentialSource,
 } from './apiClient';
 
-type Failure = {
-  kind: 'error';
-  message: string;
-  recoverable: boolean;
-  denied: boolean;
-  conflict: boolean;
-  current?: ActiveTodo | HistoricalTodo;
-  fieldErrors?: Array<{ field: string; code: string; message: string }>;
-};
+type Failure = ClientFailure<ActiveTodo | HistoricalTodo>;
 export type TodoResult<T> = { kind: 'success'; data: T } | Failure;
 export interface TodoReadOptions {
   send?: typeof fetch;
@@ -52,22 +47,18 @@ export interface TodoLabelListOptions extends TodoReadOptions {
   prefix?: string;
   signal?: AbortSignal;
 }
-type ApiFailure = {
-  current?: ActiveTodo | HistoricalTodo;
-  error?: { fieldErrors?: Failure['fieldErrors'] };
-};
+type ApiFailure = ApiFailureEnvelope;
 
+function isValidTodoRow(value: unknown): value is ActiveTodo | HistoricalTodo {
+  if (!value || typeof value !== 'object') return false;
+  return validRow(value as ActiveTodo | HistoricalTodo);
+}
 function failure(status?: number, body?: ApiFailure | null): Failure {
-  const denied = status === 401 || status === 403 || status === 404;
-  return {
-    kind: 'error',
-    message: denied ? messages.todoApi.unavailable : messages.todoApi.failure,
-    recoverable: !denied,
-    denied,
-    conflict: status === 409,
-    ...(status === 409 && body?.current && validRow(body.current) ? { current: body.current } : {}),
-    fieldErrors: body?.error?.fieldErrors,
-  };
+  return requestFailure(status, body, {
+    deniedMessage: messages.todoApi.unavailable,
+    failureMessage: messages.todoApi.failure,
+    isValidCurrent: isValidTodoRow,
+  });
 }
 
 function normalizeMembers(members: TodoMember[]): TodoMember[] {
@@ -138,6 +129,12 @@ function validRow(todo: ActiveTodo | HistoricalTodo) {
     todo.version < 1
   )
     return false;
+  const hasRecurrence = todo.templateId !== undefined || todo.roundDate !== undefined;
+  if (hasRecurrence && (!isTodoIdentifier(todo.templateId) || !isValidDueDate(todo.roundDate)))
+    return false;
+  if (!hasRecurrence && (todo.roundDate !== undefined || todo.detachedFromRollover !== undefined))
+    return false;
+  if (todo.detachedFromRollover !== undefined && todo.detachedFromRollover !== true) return false;
   if (todo.status === TodoStatus.active) return true;
   if (!validIdentity(todo.assignee) || todo.assignee.memberId !== todo.assigneeMemberId)
     return false;
@@ -145,8 +142,37 @@ function validRow(todo: ActiveTodo | HistoricalTodo) {
     if (!validEvent(todo.archivedBy, todo.archivedAt)) return false;
     if (todo.preArchiveStatus === TodoStatus.active) return !todo.completedAt && !todo.completedBy;
     if (todo.preArchiveStatus !== TodoStatus.complete) return false;
-  } else if (todo.status !== TodoStatus.complete) return false;
-  return validEvent(todo.completedBy, todo.completedAt);
+    return validEvent(todo.completedBy, todo.completedAt);
+  }
+  if (todo.status === TodoStatus.complete) {
+    return (
+      validEvent(todo.completedBy, todo.completedAt) &&
+      todo.missedAt === undefined &&
+      todo.skippedAt === undefined &&
+      todo.skippedBy === undefined
+    );
+  }
+  if (todo.status === TodoStatus.missed) {
+    return (
+      hasRecurrence &&
+      typeof todo.missedAt === 'string' &&
+      Number.isFinite(Date.parse(todo.missedAt)) &&
+      todo.completedBy === undefined &&
+      todo.completedAt === undefined &&
+      todo.skippedAt === undefined &&
+      todo.skippedBy === undefined
+    );
+  }
+  if (todo.status === TodoStatus.skipped) {
+    return (
+      hasRecurrence &&
+      validEvent(todo.skippedBy, todo.skippedAt) &&
+      todo.completedBy === undefined &&
+      todo.completedAt === undefined &&
+      todo.missedAt === undefined
+    );
+  }
+  return false;
 }
 
 function filteredUrl(url: string, labelId?: string): string | null {
@@ -238,7 +264,10 @@ export async function listTodoHistory(
     options.send ?? fetch,
     TodoApi.history,
     (row): row is HistoricalTodo =>
-      row.status === TodoStatus.complete || row.status === TodoStatus.archived,
+      row.status === TodoStatus.complete ||
+      row.status === TodoStatus.archived ||
+      row.status === TodoStatus.missed ||
+      row.status === TodoStatus.skipped,
     options.labelId,
   );
   if (result.kind === 'error') return result;

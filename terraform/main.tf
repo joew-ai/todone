@@ -332,6 +332,7 @@ module "lambdas" {
     profile            = var.lambda_artifacts["profile"]
     family-directory   = var.lambda_artifacts["family-directory"]
     todos              = var.lambda_artifacts["todos"]
+    recurrence         = var.lambda_artifacts["recurrence"]
   }
 
   function_name    = each.key
@@ -589,7 +590,59 @@ module "api" {
       function_name = module.lambdas["todos"].function_name
       auth_required = true
     },
+    {
+      route_key     = "POST /api/v1/todos/{todoId}/missed-corrections"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "GET /api/v1/recurrence-templates"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "POST /api/v1/recurrence-templates"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "PUT /api/v1/recurrence-templates/{templateId}"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
+    {
+      route_key     = "DELETE /api/v1/recurrence-templates/{templateId}"
+      function_arn  = module.lambdas["todos"].invoke_arn
+      function_name = module.lambdas["todos"].function_name
+      auth_required = true
+    },
   ]
+}
+
+# Low-cost scheduled invocation: hourly reconciliation covers every household local day
+# boundary and DST transition without per-household timers or paid monitoring services.
+resource "aws_cloudwatch_event_rule" "daily_recurrence" {
+  name                = "${local.app_name}-daily-recurrence-${local.environment}"
+  description         = "Reconcile current daily recurring Todo rounds"
+  schedule_expression = "cron(5 * * * ? *)"
+}
+
+resource "aws_cloudwatch_event_target" "daily_recurrence" {
+  rule      = aws_cloudwatch_event_rule.daily_recurrence.name
+  target_id = "daily-recurrence"
+  arn       = module.lambdas["recurrence"].invoke_arn
+}
+
+resource "aws_lambda_permission" "daily_recurrence_eventbridge" {
+  statement_id  = "AllowDailyRecurrenceEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.lambdas["recurrence"].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.daily_recurrence.arn
 }
 
 module "frontend" {

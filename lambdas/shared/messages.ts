@@ -3,12 +3,14 @@ import {
   MAX_TODO_TITLE_LENGTH,
   type TodoMessages,
 } from '../../shared/todoContract';
+import type { RecurrenceMessages } from '../../shared/recurrenceContract';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
 interface LambdaMessages {
   todoApi: TodoMessages;
+  recurrenceApi: RecurrenceMessages;
   parentAccounts: {
     invalidRequest: string;
     conflict: string;

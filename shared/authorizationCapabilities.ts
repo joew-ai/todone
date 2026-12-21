@@ -39,10 +39,25 @@ export const Capability = {
   todoComplete: 'todo.complete',
   todoCompletionRead: 'todo.completion.read',
   completedReplay: 'request.completed.replay',
+  recurrenceGenerate: 'recurrence.generate',
+  recurrenceTemplateRead: 'recurrence.template.read',
+  recurrenceTemplateCreate: 'recurrence.template.create',
+  recurrenceTemplateManage: 'recurrence.template.manage',
+  recurrenceTemplateEdit: 'recurrence.template.edit',
+  recurrenceTemplateRetire: 'recurrence.template.retire',
+  recurrenceMissedCorrect: 'recurrence.missed.correct',
 } as const;
 export type CapabilityKey = (typeof Capability)[keyof typeof Capability];
 export type CapabilityScope =
-  'principal' | 'self' | 'member' | 'activation' | 'receipt' | 'todo-assignee' | 'todo';
+  | 'principal'
+  | 'self'
+  | 'member'
+  | 'activation'
+  | 'receipt'
+  | 'todo-assignee'
+  | 'todo'
+  | 'recurrence-template'
+  | 'service';
 export const capabilityRegistry = {
   [Capability.householdBootstrap]: 'principal',
   [Capability.householdRead]: 'principal',
@@ -83,6 +98,13 @@ export const capabilityRegistry = {
   [Capability.todoComplete]: 'todo',
   [Capability.todoCompletionRead]: 'todo',
   [Capability.completedReplay]: 'receipt',
+  [Capability.recurrenceGenerate]: 'service',
+  [Capability.recurrenceTemplateRead]: 'principal',
+  [Capability.recurrenceTemplateCreate]: 'principal',
+  [Capability.recurrenceTemplateManage]: 'principal',
+  [Capability.recurrenceTemplateEdit]: 'recurrence-template',
+  [Capability.recurrenceTemplateRetire]: 'recurrence-template',
+  [Capability.recurrenceMissedCorrect]: 'todo',
 } as const satisfies Record<CapabilityKey, CapabilityScope>;
 export const capabilityKeys = Object.values(Capability);
 export function isCapabilityKey(value: unknown): value is CapabilityKey {

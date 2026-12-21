@@ -19,12 +19,12 @@ datastores.
 
 ## Privacy-safe diagnosis
 
-1. Filter the `recurrence` Lambda log group for route `recurrence`. Success emits one
+1. Filter the `recurrence` Lambda log group for stable route `recurrence.daily` (retained for existing log filters and covering all cadences). Success emits one
    structured request record with status `200`, duration, and outcome `success`.
 2. Partial or total failures emit status `500`, outcome `error`, and error code
    `RECURRENCE_GENERATION_FAILED`, plus the same counter metrics. No titles, names, household or
    member identifiers, tokens, or raw dependency messages are logged.
-3. Inspect free embedded metrics in namespace `Todone/Api`, dimension `Job=recurrence`:
+3. Inspect free embedded metrics in namespace `Todone/Api`, dimension `Job=daily-recurrence` (stable existing metric dimension covering all cadences):
    `RoundsGenerated`, `RoundsMissed`, and `GenerationFailures`. A non-zero
    `GenerationFailures` count on a run indicates at least one template/household could not be
    reconciled; the next hourly run retries safely because round creation is conditioned on one

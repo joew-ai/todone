@@ -220,6 +220,9 @@ test('a parent configures weekly and monthly cadence with plain-language boundar
   expect(state.requests[0]!.body).not.toHaveProperty('dayOfMonth');
 
   await page.getByRole('button', { name: 'Edit Weekly reading', exact: true }).click();
+  await expect(
+    page.getByText('Weekly · due Wednesday · starts Dec 20, 2026', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('radio', { name: 'Monthly', exact: true }).check();
   await expect(page.getByLabel('Due day of month', { exact: true })).toBeVisible();
   await expect(page.getByText(/shorter months, this round is due on the last day/i)).toBeVisible();

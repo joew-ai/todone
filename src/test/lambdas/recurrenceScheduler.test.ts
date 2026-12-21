@@ -47,7 +47,7 @@ describe('daily recurrence scheduler boundary', () => {
     );
     expect(result).toEqual({ generated: 1, missed: 0, failures: 0 });
     const lines = log.mock.calls.map(([line]) => String(line));
-    expect(lines.some((line) => line.includes('"route":"recurrence"'))).toBe(true);
+    expect(lines.some((line) => line.includes('"route":"recurrence.daily"'))).toBe(true);
     expect(lines.some((line) => line.includes('RoundsGenerated'))).toBe(true);
     expect(lines.join('\n')).not.toMatch(
       /Private Family|Private Child|Private routine title|parent|child|id-1|id-3/,

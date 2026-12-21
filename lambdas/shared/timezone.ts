@@ -156,6 +156,20 @@ export function nextRecurrenceBoundary(frequency: RecurrenceFrequency, localDate
   return `${String(next.getUTCFullYear()).padStart(4, '0')}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-01`;
 }
 
+/** Returns the first new-cadence boundary on or after a date-only value. */
+export function recurrenceBoundaryOnOrAfter(frequency: RecurrenceFrequency, date: string): string {
+  parseCalendarDate(date);
+  if (frequency === RecurrenceFrequency.daily) return date;
+  if (frequency === RecurrenceFrequency.weekly) {
+    const weekday = calendarWeekday(date);
+    return addCalendarDays(date, weekday === 0 ? 0 : 7 - weekday);
+  }
+  const [year, month, day] = parseCalendarDate(date);
+  if (day === 1) return date;
+  const next = utcDate(year, month, 1);
+  return `${String(next.getUTCFullYear()).padStart(4, '0')}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-01`;
+}
+
 /** Returns whether a generated round's entire cadence period has ended before localToday. */
 export function recurrencePeriodEnded(
   frequency: RecurrenceFrequency,

@@ -133,6 +133,7 @@ describe('recurrence template HTTP contracts and authorization', () => {
     ).toBe(403);
     expect(target).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+
     expect((await listRecurrenceTemplatesHandler(request('child'), d)).statusCode).toBe(403);
     const outsiderList = await listRecurrenceTemplatesHandler(request('outsider'), d);
     expect(outsiderList.statusCode).toBe(200);
@@ -321,6 +322,63 @@ describe('recurrence template HTTP contracts and authorization', () => {
     expect(JSON.parse(cleared.body!).template).toMatchObject({ frequency: 'DAILY', version: 2 });
     expect(JSON.parse(cleared.body!).template).not.toHaveProperty('weekday');
     expect(JSON.parse(cleared.body!).template).not.toHaveProperty('dayOfMonth');
+  });
+
+  it('treats explicit null schedule fields consistently and reports every inapplicable field', async () => {
+    const d = await fixture();
+    const target = vi.spyOn(d.repository, 'getHouseholdMemberTarget');
+    const create = vi.spyOn(d.repository.todos, 'createTemplate');
+    const dailyNulls = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: {
+          ...draft,
+          title: 'Daily nulls',
+          frequency: 'DAILY',
+          weekday: null,
+          dayOfMonth: null,
+        },
+        key: 'daily-nulls',
+      }),
+      d,
+    );
+    expect(dailyNulls.statusCode).toBe(201);
+    expect(JSON.parse(dailyNulls.body!).template).toMatchObject({
+      frequency: 'DAILY',
+      title: 'Daily nulls',
+    });
+    expect(JSON.parse(dailyNulls.body!).template).not.toHaveProperty('weekday');
+    expect(JSON.parse(dailyNulls.body!).template).not.toHaveProperty('dayOfMonth');
+    target.mockClear();
+    create.mockClear();
+    const weeklyNull = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Weekly null', frequency: 'WEEKLY', weekday: null },
+        key: 'weekly-null',
+      }),
+      d,
+    );
+    expect(weeklyNull.statusCode).toBe(422);
+    expect(JSON.parse(weeklyNull.body!).error.fieldErrors).toEqual([
+      expect.objectContaining({ field: 'weekday', code: RecurrenceError.weekday }),
+    ]);
+    const both = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Both fields', frequency: 'DAILY', weekday: 1, dayOfMonth: 5 },
+        key: 'both-fields',
+      }),
+      d,
+    );
+    expect(both.statusCode).toBe(422);
+    expect(
+      JSON.parse(both.body!)
+        .error.fieldErrors.map((error: { field: string }) => error.field)
+        .sort(),
+    ).toEqual(['dayOfMonth', 'weekday']);
+    expect(target).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('edits and retires templates with version, lifecycle and cross-household checks', async () => {

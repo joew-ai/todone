@@ -7,7 +7,7 @@ import { getHouseholdRepository } from '../households/runtime';
 import { logRequest } from '../shared/logger';
 import { emitRecurrenceMetrics } from '../shared/metrics';
 
-const SERVICE_ROUTE = 'recurrence';
+const SERVICE_ROUTE = 'recurrence.daily';
 const GENERATION_FAILED = 'RECURRENCE_GENERATION_FAILED';
 
 export interface RecurrenceHandlerDependencies {

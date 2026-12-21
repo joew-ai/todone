@@ -6,7 +6,11 @@ import {
   listRecurrenceTemplates,
   retireRecurrenceTemplate,
 } from '../../services/recurrenceClient';
-import { RecurrenceApi, RecurrenceTemplateStatus } from '../../../shared/recurrenceContract';
+import {
+  RecurrenceApi,
+  RecurrenceTemplateStatus,
+  normalizeRecurrenceSchedule,
+} from '../../../shared/recurrenceContract';
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -150,5 +154,29 @@ describe('recurrence client cadence contracts', () => {
       data: { status: RecurrenceTemplateStatus.retired, version: 3 },
     });
     expect(send.mock.calls[2]![0]).toBe(RecurrenceApi.retireTemplate('weekly'));
+  });
+});
+
+describe('shared recurrence schedule normalization', () => {
+  it('treats explicit null consistently and reports every inapplicable field', () => {
+    expect(
+      normalizeRecurrenceSchedule({ frequency: 'DAILY', weekday: null, dayOfMonth: null }),
+    ).toEqual({ ok: true, schedule: { frequency: 'DAILY' } });
+    expect(normalizeRecurrenceSchedule({ frequency: 'WEEKLY', weekday: null }).ok).toBe(false);
+    const both = normalizeRecurrenceSchedule({
+      frequency: 'DAILY',
+      weekday: 1,
+      dayOfMonth: 5,
+    });
+    expect(both.ok).toBe(false);
+    if (both.ok) throw new Error('invalid');
+    expect(both.errors.map((error) => error.field)).toEqual(['weekday', 'dayOfMonth']);
+    expect(
+      normalizeRecurrenceSchedule({ weekday: 4 }, { frequency: 'WEEKLY', weekday: 2 }),
+    ).toEqual({ ok: true, schedule: { frequency: 'WEEKLY', weekday: 4 } });
+    expect(
+      normalizeRecurrenceSchedule({ dayOfMonth: null }, { frequency: 'MONTHLY', dayOfMonth: 15 })
+        .ok,
+    ).toBe(false);
   });
 });

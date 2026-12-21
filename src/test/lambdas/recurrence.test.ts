@@ -1096,6 +1096,144 @@ describe('weekly and monthly recurrence schedules', () => {
     });
   });
 
+  it('never moves startsOn earlier on a cadence change and aligns it to the new cadence', async () => {
+    const f = await fixture();
+    f.setNow('2026-03-08T18:00:00.000Z'); // Sunday local
+    const weekly = await f.createTemplate({
+      frequency: 'WEEKLY',
+      weekday: 1,
+      title: 'Weekly Sunday edit',
+      idempotencyKey: 'weekly-sunday-edit',
+    });
+    expect(weekly.startsOn).toBe('2026-03-15');
+    const daily = await f.repository.todos.editTemplate({
+      ...parent,
+      template: weekly,
+      input: {
+        title: 'Weekly Sunday edit',
+        assigneeMemberId: 'id-3',
+        frequency: 'DAILY',
+      },
+    });
+    expect(daily.kind).toBe('updated');
+    if (daily.kind !== 'updated') throw new Error('edit');
+    expect(daily.template).toMatchObject({ frequency: 'DAILY', startsOn: '2026-03-15' });
+    f.setNow('2026-03-09T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    f.setNow('2026-03-15T05:00:00.000Z');
+    expect(await f.repository.todos.reconcileRecurrence()).toEqual({
+      generated: 1,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await f.repository.todos.listActive('id-1')).toEqual([
+      expect.objectContaining({
+        frequency: 'DAILY',
+        roundDate: '2026-03-15',
+        dueDate: '2026-03-15',
+      }),
+    ]);
+
+    const midweek = await fixture();
+    await midweek.createTemplate({
+      frequency: 'DAILY',
+      title: 'Daily to weekly',
+      idempotencyKey: 'daily-midweek',
+    });
+    midweek.setNow('2026-03-10T18:00:00.000Z'); // Tuesday local
+    const dailyTemplate = (await midweek.repository.todos.listTemplates('id-1'))[0]!;
+    const converted = await midweek.repository.todos.editTemplate({
+      ...parent,
+      template: dailyTemplate,
+      input: {
+        title: 'Daily to weekly',
+        assigneeMemberId: 'id-3',
+        frequency: 'WEEKLY',
+        weekday: 2,
+      },
+    });
+    expect(converted.kind).toBe('updated');
+    if (converted.kind !== 'updated') throw new Error('edit');
+    expect(converted.template).toMatchObject({
+      frequency: 'WEEKLY',
+      weekday: 2,
+      startsOn: '2026-03-15',
+    });
+    expect(await midweek.repository.todos.reconcileRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    midweek.setNow('2026-03-15T05:00:00.000Z');
+    expect(await midweek.repository.todos.reconcileRecurrence()).toEqual({
+      generated: 1,
+      missed: 0,
+      failures: 0,
+    });
+    expect(await midweek.repository.todos.listActive('id-1')).toEqual([
+      expect.objectContaining({
+        frequency: 'WEEKLY',
+        roundDate: '2026-03-15',
+        dueDate: '2026-03-17',
+      }),
+    ]);
+
+    const aligned = await fixture();
+    aligned.setNow('2026-03-10T18:00:00.000Z');
+    const monthly = await aligned.createTemplate({
+      frequency: 'MONTHLY',
+      dayOfMonth: 31,
+      title: 'Monthly to weekly',
+      idempotencyKey: 'monthly-to-weekly',
+    });
+    expect(monthly.startsOn).toBe('2026-04-01');
+    const alignedWeekly = await aligned.repository.todos.editTemplate({
+      ...parent,
+      template: monthly,
+      input: {
+        title: 'Monthly to weekly',
+        assigneeMemberId: 'id-3',
+        frequency: 'WEEKLY',
+        weekday: 3,
+      },
+    });
+    expect(alignedWeekly.kind).toBe('updated');
+    if (alignedWeekly.kind !== 'updated') throw new Error('edit');
+    expect(alignedWeekly.template.startsOn).toBe('2026-04-05');
+  });
+
+  it('rejects stored rollover entries whose round key does not match their cadence', async () => {
+    const { TodoRepository } = await import('../../../lambdas/todos/repository');
+    const row = {
+      pk: 'RECURRENCE#ROLLOVER',
+      sk: 'TODO#id-1#todo-1',
+      householdId: 'id-1',
+      todoId: 'todo-1',
+      templateId: 'template',
+      frequency: 'MONTHLY',
+      roundDate: '2026-03-15',
+    };
+    const store = {
+      read: async () => null,
+      query: async (pk: string) => (pk === 'RECURRENCE#ROLLOVER' ? [{ ...row }] : []),
+      transact: async () => false,
+    };
+    const repository = new TodoRepository(
+      store,
+      () => 'new-id',
+      () => new Date(baseInstant),
+    );
+    expect(await repository.reconcileRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 1,
+    });
+  });
+
   it('retires weekly and monthly templates without deleting existing rounds', async () => {
     const f = await fixture();
     const weekly = await f.createTemplate({

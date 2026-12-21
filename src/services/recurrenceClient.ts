@@ -3,9 +3,7 @@ import { serializeCapabilities, type CapabilityKey } from '../../shared/authoriz
 import {
   RecurrenceApi,
   RecurrenceTemplateStatus,
-  isValidDayOfMonth,
-  isValidRecurrenceFrequency,
-  isValidWeekday,
+  normalizeRecurrenceSchedule,
   type CreateRecurrenceTemplateInput,
   type EditRecurrenceTemplateInput,
   type RecurrenceTemplate,
@@ -41,13 +39,11 @@ function failure(status?: number, body?: ApiFailure | null): ClientFailure<Recur
   });
 }
 function validSchedule(template: Partial<RecurrenceTemplate>): boolean {
-  const frequency = template.frequency ?? RecurrenceFrequency.daily;
-  if (!isValidRecurrenceFrequency(frequency)) return false;
-  if (frequency === RecurrenceFrequency.daily)
-    return template.weekday === undefined && template.dayOfMonth === undefined;
-  if (frequency === RecurrenceFrequency.weekly)
-    return isValidWeekday(template.weekday) && template.dayOfMonth === undefined;
-  return isValidDayOfMonth(template.dayOfMonth) && template.weekday === undefined;
+  return normalizeRecurrenceSchedule({
+    frequency: template.frequency,
+    weekday: template.weekday,
+    dayOfMonth: template.dayOfMonth,
+  }).ok;
 }
 function validTemplate(value: unknown): value is RecurrenceTemplate {
   if (!value || typeof value !== 'object') return false;

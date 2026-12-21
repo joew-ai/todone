@@ -20,6 +20,7 @@ import {
   frequencyHelp,
   frequencyLabel,
   nextBoundaryText,
+  templateScheduleText,
 } from '../presentation/recurrencePresentation';
 import { createRecurrenceTemplate, editRecurrenceTemplate } from '../services/recurrenceClient';
 import { useSessionController } from '../session/injection';
@@ -168,7 +169,9 @@ async function save() {
     </h3>
     <p class="body-secondary mt-2">{{ scheduleHelp }}</p>
     <p class="body-secondary mt-1">{{ template ? copy.editFutureOnly : boundaryHelp }}</p>
-    <p v-if="template" class="body-secondary mt-1">{{ boundaryHelp }}</p>
+    <p v-if="template" class="body-secondary mt-1">
+      {{ frequency === template.frequency ? templateScheduleText(template) : boundaryHelp }}
+    </p>
     <form novalidate autocomplete="off" class="mt-5" @submit.prevent="save">
       <div v-if="error" ref="alert" role="alert" tabindex="-1" class="mb-5 text-danger">
         <p>{{ error }}</p>

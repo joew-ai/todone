@@ -81,16 +81,117 @@ export function isValidRecurrenceRoundKey(frequency: unknown, value: unknown): v
   return isValidDueDate(value);
 }
 
-/** Stored round keys may be daily/weekly dates or monthly year-month values. */
-export function isValidStoredRecurrenceRoundKey(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  return isValidDueDate(value) || isValidMonthKey(value);
+export interface RecurrenceScheduleInput {
+  frequency?: RecurrenceFrequency;
+  weekday?: number | null;
+  dayOfMonth?: number | null;
 }
 
-export interface RecurrenceScheduleInput {
+export type RecurrenceScheduleField = 'frequency' | 'weekday' | 'dayOfMonth';
+export interface RecurrenceScheduleIssue {
+  field: RecurrenceScheduleField;
+  code:
+    | typeof RecurrenceError.frequency
+    | typeof RecurrenceError.weekday
+    | typeof RecurrenceError.dayOfMonth;
+  /** True when the supplied value is invalid for the selected frequency; false when the field does not belong to it. */
+  invalid: boolean;
+}
+export interface ResolvedRecurrenceSchedule {
+  frequency: RecurrenceFrequency;
+  weekday?: number;
+  dayOfMonth?: number;
+}
+export interface ExistingRecurrenceSchedule {
   frequency?: RecurrenceFrequency;
   weekday?: number;
   dayOfMonth?: number;
+}
+export type RecurrenceScheduleResult =
+  | { ok: true; schedule: ResolvedRecurrenceSchedule }
+  | { ok: false; errors: RecurrenceScheduleIssue[] };
+
+/**
+ * Shared schedule rule for handlers, repository/corrupt-record reads and client responses.
+ * Explicit null means the field is absent, consistently on create and edit. Omitted
+ * fields inherit the existing value only when the cadence is unchanged.
+ */
+export function normalizeRecurrenceSchedule(
+  input: { frequency?: unknown; weekday?: unknown; dayOfMonth?: unknown },
+  existing?: ExistingRecurrenceSchedule,
+): RecurrenceScheduleResult {
+  const frequency =
+    input.frequency === undefined
+      ? (existing?.frequency ?? RecurrenceFrequency.daily)
+      : input.frequency;
+  if (!isValidRecurrenceFrequency(frequency)) {
+    return {
+      ok: false,
+      errors: [{ field: 'frequency', code: RecurrenceError.frequency, invalid: true }],
+    };
+  }
+  const weekdayValue = Object.hasOwn(input, 'weekday') ? input.weekday : undefined;
+  const dayOfMonthValue = Object.hasOwn(input, 'dayOfMonth') ? input.dayOfMonth : undefined;
+  const weekdayAbsent = weekdayValue === undefined || weekdayValue === null;
+  const dayOfMonthAbsent = dayOfMonthValue === undefined || dayOfMonthValue === null;
+  const weekdayCandidate = weekdayAbsent
+    ? weekdayValue === null
+      ? undefined
+      : existing?.frequency === frequency
+        ? existing.weekday
+        : undefined
+    : weekdayValue;
+  const dayOfMonthCandidate = dayOfMonthAbsent
+    ? dayOfMonthValue === null
+      ? undefined
+      : existing?.frequency === frequency
+        ? existing.dayOfMonth
+        : undefined
+    : dayOfMonthValue;
+  const errors: RecurrenceScheduleIssue[] = [];
+  if (frequency === RecurrenceFrequency.daily) {
+    if (weekdayCandidate !== undefined)
+      errors.push({
+        field: 'weekday',
+        code: RecurrenceError.weekday,
+        invalid: false,
+      });
+    if (dayOfMonthCandidate !== undefined)
+      errors.push({
+        field: 'dayOfMonth',
+        code: RecurrenceError.dayOfMonth,
+        invalid: false,
+      });
+  } else if (frequency === RecurrenceFrequency.weekly) {
+    if (dayOfMonthCandidate !== undefined)
+      errors.push({
+        field: 'dayOfMonth',
+        code: RecurrenceError.dayOfMonth,
+        invalid: false,
+      });
+    if (!isValidWeekday(weekdayCandidate))
+      errors.push({ field: 'weekday', code: RecurrenceError.weekday, invalid: true });
+  } else {
+    if (weekdayCandidate !== undefined)
+      errors.push({
+        field: 'weekday',
+        code: RecurrenceError.weekday,
+        invalid: false,
+      });
+    if (!isValidDayOfMonth(dayOfMonthCandidate))
+      errors.push({ field: 'dayOfMonth', code: RecurrenceError.dayOfMonth, invalid: true });
+  }
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true,
+    schedule: {
+      frequency,
+      ...(frequency === RecurrenceFrequency.weekly ? { weekday: weekdayCandidate as number } : {}),
+      ...(frequency === RecurrenceFrequency.monthly
+        ? { dayOfMonth: dayOfMonthCandidate as number }
+        : {}),
+    },
+  };
 }
 
 export interface CreateRecurrenceTemplateInput extends RecurrenceScheduleInput {

@@ -27,9 +27,7 @@ import {
 import {
   RecurrenceApi,
   RecurrenceError,
-  isValidDayOfMonth,
-  isValidRecurrenceFrequency,
-  isValidWeekday,
+  normalizeRecurrenceSchedule,
   type RecurrenceTemplate,
   type EditRecurrenceTemplateInput,
 } from '../../shared/recurrenceContract';
@@ -971,83 +969,21 @@ function validateTemplateMetadata(
   )
     errors.push({ field: 'labelId', code: RecurrenceError.label, message: messages.todoApi.label });
 
-  const rawFrequency = Object.hasOwn(body, 'frequency')
-    ? body.frequency
-    : (existing?.frequency ?? RecurrenceFrequency.daily);
-  const frequency = rawFrequency;
-  if (!isValidRecurrenceFrequency(frequency)) {
-    errors.push({
-      field: 'frequency',
-      code: RecurrenceError.frequency,
-      message: messages.todoApi.frequency,
-    });
-  }
-  const hasWeekday = Object.hasOwn(body, 'weekday');
-  const hasDayOfMonth = Object.hasOwn(body, 'dayOfMonth');
-  let weekday: number | undefined;
-  let dayOfMonth: number | undefined;
-  if (isValidRecurrenceFrequency(frequency)) {
-    const candidateWeekday = hasWeekday
-      ? body.weekday === null
-        ? undefined
-        : body.weekday
-      : existing?.frequency === frequency
-        ? existing.weekday
-        : undefined;
-    const candidateDayOfMonth = hasDayOfMonth
-      ? body.dayOfMonth === null
-        ? undefined
-        : body.dayOfMonth
-      : existing?.frequency === frequency
-        ? existing.dayOfMonth
-        : undefined;
-    if (frequency === RecurrenceFrequency.daily) {
-      if (candidateWeekday !== undefined || candidateDayOfMonth !== undefined)
-        errors.push({
-          field: candidateWeekday !== undefined ? 'weekday' : 'dayOfMonth',
-          code:
-            candidateWeekday !== undefined ? RecurrenceError.weekday : RecurrenceError.dayOfMonth,
-          message: messages.todoApi.schedule,
-        });
-    } else if (frequency === RecurrenceFrequency.weekly) {
-      if (candidateDayOfMonth !== undefined)
-        errors.push({
-          field: 'dayOfMonth',
-          code: RecurrenceError.dayOfMonth,
-          message: messages.todoApi.schedule,
-        });
-      if (!isValidWeekday(candidateWeekday))
-        errors.push({
-          field: 'weekday',
-          code: RecurrenceError.weekday,
-          message: messages.todoApi.weekday,
-        });
-      else weekday = candidateWeekday;
-    } else {
-      if (candidateWeekday !== undefined)
-        errors.push({
-          field: 'weekday',
-          code: RecurrenceError.weekday,
-          message: messages.todoApi.schedule,
-        });
-      if (!isValidDayOfMonth(candidateDayOfMonth))
-        errors.push({
-          field: 'dayOfMonth',
-          code: RecurrenceError.dayOfMonth,
-          message: messages.todoApi.dayOfMonth,
-        });
-      else dayOfMonth = candidateDayOfMonth;
-    }
-  }
+  const schedule = normalizeRecurrenceSchedule(body, existing);
+  if (!schedule.ok)
+    for (const issue of schedule.errors)
+      errors.push({
+        field: issue.field,
+        code: issue.code,
+        message: issue.invalid ? messages.todoApi[issue.field] : messages.todoApi.schedule,
+      });
   if (errors.length) return { error: validationFailedResponse(requestId, errors) };
   return {
     input: {
       title: (title as string).trim(),
       assigneeMemberId: assigneeMemberId as string,
       ...(hasLabelField ? { labelId: labelId as string | null | undefined } : {}),
-      frequency: frequency as RecurrenceFrequency,
-      ...(weekday === undefined ? {} : { weekday }),
-      ...(dayOfMonth === undefined ? {} : { dayOfMonth }),
+      ...(schedule.ok ? schedule.schedule : {}),
     },
   };
 }

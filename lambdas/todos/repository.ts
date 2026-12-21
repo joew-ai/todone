@@ -22,18 +22,19 @@ import {
   MAX_HOUSEHOLD_RECURRENCE_TEMPLATES,
   RecurrenceApi,
   RecurrenceTemplateStatus,
-  isValidDayOfMonth,
   isValidRecurrenceFrequency,
   isValidRecurrenceRoundKey,
-  isValidStoredRecurrenceRoundKey,
-  isValidWeekday,
+  normalizeRecurrenceSchedule,
   type CreateRecurrenceTemplateInput,
   type EditRecurrenceTemplateInput,
+  type ExistingRecurrenceSchedule,
   type RecurrenceTemplateRecordLike,
+  type ResolvedRecurrenceSchedule,
 } from '../../shared/recurrenceContract';
 import {
   householdLocalDate,
   nextRecurrenceBoundary,
+  recurrenceBoundaryOnOrAfter,
   recurrenceDueDate,
   recurrencePeriodEnded,
   recurrenceRoundKey,
@@ -151,12 +152,7 @@ function requireInvariant(condition: unknown): asserts condition {
   if (!condition) throw new Error(INVALID_RECORD);
 }
 function validStoredSchedule(frequency: unknown, weekday: unknown, dayOfMonth: unknown): boolean {
-  if (!isValidRecurrenceFrequency(frequency)) return false;
-  if (frequency === RecurrenceFrequency.daily)
-    return weekday === undefined && dayOfMonth === undefined;
-  if (frequency === RecurrenceFrequency.weekly)
-    return isValidWeekday(weekday) && dayOfMonth === undefined;
-  return isValidDayOfMonth(dayOfMonth) && weekday === undefined;
+  return normalizeRecurrenceSchedule({ frequency, weekday, dayOfMonth }).ok;
 }
 
 function recordKey(householdId: string, sk: string): HouseholdStorageKey {
@@ -183,8 +179,17 @@ function templateAssigneeKey(householdId: string, memberId: string, templateId: 
   requireInvariant(isTodoIdentifier(templateId));
   return recordKey(householdId, `${templateAssigneePrefix(memberId)}${templateId}`);
 }
-function roundMarkerKey(householdId: string, templateId: string, roundKey: string) {
-  requireInvariant(isTodoIdentifier(templateId) && isValidStoredRecurrenceRoundKey(roundKey));
+function roundMarkerKey(
+  householdId: string,
+  templateId: string,
+  frequency: RecurrenceFrequency,
+  roundKey: string,
+) {
+  requireInvariant(
+    isTodoIdentifier(templateId) &&
+      isValidRecurrenceFrequency(frequency) &&
+      isValidRecurrenceRoundKey(frequency, roundKey),
+  );
   return recordKey(householdId, `${TEMPLATE_ROUND_PREFIX}${templateId}#${roundKey}`);
 }
 function roundPrefix(templateId: string) {
@@ -206,38 +211,13 @@ function templateReceiptKey(householdId: string, receiptId: string) {
   requireInvariant(/^[a-f0-9]{64}$/.test(receiptId));
   return recordKey(householdId, `IDEMPOTENCY#RECURRENCE_TEMPLATE#${receiptId}`);
 }
-interface ResolvedSchedule {
-  frequency: RecurrenceFrequency;
-  weekday?: number;
-  dayOfMonth?: number;
-}
-
 function resolveSchedule(
   input: Pick<CreateRecurrenceTemplateInput, 'frequency' | 'weekday' | 'dayOfMonth'>,
-  existing?: RecurrenceTemplateRecord,
-): ResolvedSchedule {
-  const frequency = input.frequency ?? existing?.frequency ?? RecurrenceFrequency.daily;
-  requireInvariant(isValidRecurrenceFrequency(frequency));
-  if (frequency === RecurrenceFrequency.daily)
-    requireInvariant(input.weekday === undefined && input.dayOfMonth === undefined);
-  if (frequency === RecurrenceFrequency.weekly) requireInvariant(input.dayOfMonth === undefined);
-  if (frequency === RecurrenceFrequency.monthly) requireInvariant(input.weekday === undefined);
-  const sameFrequency = existing?.frequency === frequency;
-  const weekday =
-    frequency === RecurrenceFrequency.weekly
-      ? (input.weekday ?? (sameFrequency ? existing?.weekday : undefined))
-      : undefined;
-  const dayOfMonth =
-    frequency === RecurrenceFrequency.monthly
-      ? (input.dayOfMonth ?? (sameFrequency ? existing?.dayOfMonth : undefined))
-      : undefined;
-  if (frequency === RecurrenceFrequency.weekly) requireInvariant(isValidWeekday(weekday));
-  if (frequency === RecurrenceFrequency.monthly) requireInvariant(isValidDayOfMonth(dayOfMonth));
-  return {
-    frequency,
-    ...(weekday === undefined ? {} : { weekday }),
-    ...(dayOfMonth === undefined ? {} : { dayOfMonth }),
-  };
+  existing?: ExistingRecurrenceSchedule,
+): ResolvedRecurrenceSchedule {
+  const normalized = normalizeRecurrenceSchedule(input, existing);
+  requireInvariant(normalized.ok);
+  return normalized.schedule;
 }
 function templateCreateReceipt(input: RecurrenceTemplateCreateRequest) {
   const schedule = resolveSchedule(input);
@@ -1128,7 +1108,7 @@ export class TodoRepository {
     );
     const schedule = resolveSchedule(input, template);
     const now = this.now();
-    let startsOn = template.startsOn;
+    let nextStartsOn: string | undefined;
     if (schedule.frequency !== template.frequency) {
       const timezone = await this.householdTimezone(template.householdId);
       if (!timezone)
@@ -1136,14 +1116,19 @@ export class TodoRepository {
           kind: 'conflict',
           template: await this.getTemplate(template.householdId, template.templateId),
         };
-      startsOn = nextRecurrenceBoundary(schedule.frequency, householdLocalDate(now, timezone));
+      const nextBoundary = nextRecurrenceBoundary(
+        schedule.frequency,
+        householdLocalDate(now, timezone),
+      );
+      const candidate = template.startsOn > nextBoundary ? template.startsOn : nextBoundary;
+      nextStartsOn = recurrenceBoundaryOnOrAfter(schedule.frequency, candidate);
     }
     const next: RecurrenceTemplateRecord = {
       ...template,
       title: title.trim(),
       assigneeMemberId,
       ...schedule,
-      startsOn,
+      ...(nextStartsOn === undefined ? {} : { startsOn: nextStartsOn }),
       status: RecurrenceTemplateStatus.active,
       version: template.version + 1,
       updatedBy: actor.callerSub,
@@ -1258,19 +1243,27 @@ export class TodoRepository {
     templateId: string;
     todoId: string;
     roundDate: string;
+    frequency?: RecurrenceFrequency;
   } {
-    const { householdId, templateId, todoId, roundDate } = row;
+    const { householdId, templateId, todoId, roundDate, frequency: storedFrequency } = row;
+    requireInvariant(isTodoIdentifier(householdId) && isTodoIdentifier(templateId));
+    if (roundDate === undefined) {
+      requireInvariant(todoId === undefined && storedFrequency === undefined);
+      return { householdId, templateId, todoId: '', roundDate: '' };
+    }
+    const frequency = storedFrequency ?? RecurrenceFrequency.daily;
     requireInvariant(
-      isTodoIdentifier(householdId) &&
-        isTodoIdentifier(templateId) &&
-        (todoId === undefined || isTodoIdentifier(todoId)) &&
-        (roundDate === undefined || isValidStoredRecurrenceRoundKey(roundDate)),
+      todoId !== undefined &&
+        isTodoIdentifier(todoId) &&
+        isValidRecurrenceFrequency(frequency) &&
+        isValidRecurrenceRoundKey(frequency, roundDate),
     );
     return {
       householdId,
       templateId,
-      todoId: (todoId as string | undefined) ?? '',
-      roundDate: (roundDate as string | undefined) ?? '',
+      todoId,
+      roundDate,
+      frequency: frequency as RecurrenceFrequency,
     };
   }
 
@@ -1334,6 +1327,7 @@ export class TodoRepository {
           );
           continue;
         }
+        requireInvariant(todo.frequency === entry.frequency);
         if (
           !recurrencePeriodEnded(
             todo.frequency ?? RecurrenceFrequency.daily,
@@ -1392,13 +1386,19 @@ export class TodoRepository {
         if (!template || template.status !== RecurrenceTemplateStatus.active) continue;
         if (today < template.startsOn) continue;
         const roundKeyValue = recurrenceRoundKey(template.frequency, today);
-        const markerKey = roundMarkerKey(entry.householdId, template.templateId, roundKeyValue);
+        const markerKey = roundMarkerKey(
+          entry.householdId,
+          template.templateId,
+          template.frequency,
+          roundKeyValue,
+        );
         const existing = await this.store.read(markerKey);
         if (existing) {
           requireInvariant(
             isTodoIdentifier(existing.todoId) &&
               existing.templateId === template.templateId &&
-              existing.roundDate === roundKeyValue,
+              existing.roundDate === roundKeyValue &&
+              (existing.frequency ?? RecurrenceFrequency.daily) === template.frequency,
           );
           continue;
         }
@@ -1433,6 +1433,7 @@ export class TodoRepository {
             put: {
               householdId: entry.householdId,
               templateId: template.templateId,
+              frequency: template.frequency,
               roundDate: roundKeyValue,
               todoId: todo.todoId,
             },
@@ -1447,6 +1448,7 @@ export class TodoRepository {
               householdId: entry.householdId,
               todoId: todo.todoId,
               templateId: template.templateId,
+              frequency: template.frequency,
               roundDate: roundKeyValue,
             },
           },
@@ -1946,8 +1948,13 @@ async function detachPreservedRolloverTodos(
   const todos = new TodoRepository(store);
   for (const row of rolloverRows) {
     if (row.templateId !== templateId) continue;
-    const { todoId, roundDate } = row;
-    requireInvariant(isTodoIdentifier(todoId) && isValidStoredRecurrenceRoundKey(roundDate));
+    const { todoId, roundDate, frequency: storedFrequency } = row;
+    const frequency = storedFrequency ?? RecurrenceFrequency.daily;
+    requireInvariant(
+      isTodoIdentifier(todoId) &&
+        isValidRecurrenceFrequency(frequency) &&
+        isValidRecurrenceRoundKey(frequency, roundDate),
+    );
     const todo = await todos.get(householdId, todoId);
     if (
       !todo ||
@@ -1956,6 +1963,7 @@ async function detachPreservedRolloverTodos(
       todo.roundDate !== roundDate
     )
       continue;
+    if (todo.frequency !== frequency) throw new PendingParentFailure('conflict');
     if (todo.assigneeMemberId === memberId) throw new PendingParentFailure('conflict');
     const next: ActiveTodoRecord = {
       ...nextFields(todo),
@@ -1988,6 +1996,7 @@ async function deleteTemplateRoundMarkers(
   store: ConditionalRecordStore,
   context: ChildRemovalContext,
   templateId: string,
+  templateFrequency?: RecurrenceFrequency,
 ): Promise<void> {
   requireInvariant(store.query);
   const { householdId } = context;
@@ -1996,14 +2005,17 @@ async function deleteTemplateRoundMarkers(
   for (let index = 0; index < markers.length; index += ROUND_DELETE_BATCH_SIZE) {
     const writes: ConditionalRecordWrite[] = [removalGuard(context)];
     for (const marker of markers.slice(index, index + ROUND_DELETE_BATCH_SIZE)) {
-      const { todoId, roundDate } = marker;
+      const { todoId, roundDate, frequency: storedFrequency } = marker;
+      const frequency = storedFrequency ?? RecurrenceFrequency.daily;
       requireInvariant(
         marker.templateId === templateId &&
           isTodoIdentifier(todoId) &&
-          isValidStoredRecurrenceRoundKey(roundDate),
+          isValidRecurrenceFrequency(frequency) &&
+          isValidRecurrenceRoundKey(frequency, roundDate) &&
+          (templateFrequency === undefined || frequency === templateFrequency),
       );
       writes.push({
-        key: roundMarkerKey(householdId, templateId, roundDate),
+        key: roundMarkerKey(householdId, templateId, frequency, roundDate),
         expected: { templateId, todoId, roundDate },
         delete: true,
       });
@@ -2033,9 +2045,9 @@ export async function removeAssignedRecurrenceTemplates(
         row.sk === templateAssigneePrefix(memberId) + String(templateId) &&
         isTodoIdentifier(templateId),
     );
-    await detachPreservedRolloverTodos(store, context, templateId);
-    await deleteTemplateRoundMarkers(store, context, templateId);
     const template = await todos.getTemplate(householdId, templateId);
+    await detachPreservedRolloverTodos(store, context, templateId);
+    await deleteTemplateRoundMarkers(store, context, templateId, template?.frequency);
     const writes: ConditionalRecordWrite[] = [removalGuard(context)];
     const templateKeyObj = templateKey(householdId, templateId);
     if (template) {

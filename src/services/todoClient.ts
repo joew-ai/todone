@@ -1,5 +1,7 @@
 import { messages } from '../i18n/messages';
 import { serializeCapabilities } from '../../shared/authorizationCapabilities';
+import { RecurrenceFrequency } from '../../shared/todoContract';
+import { isValidRecurrenceRoundKey } from '../../shared/recurrenceContract';
 import {
   TodoApi,
   TodoStatus,
@@ -129,10 +131,20 @@ function validRow(todo: ActiveTodo | HistoricalTodo) {
     todo.version < 1
   )
     return false;
-  const hasRecurrence = todo.templateId !== undefined || todo.roundDate !== undefined;
-  if (hasRecurrence && (!isTodoIdentifier(todo.templateId) || !isValidDueDate(todo.roundDate)))
+  const hasRecurrence =
+    todo.templateId !== undefined || todo.roundDate !== undefined || todo.frequency !== undefined;
+  const frequency = todo.frequency ?? RecurrenceFrequency.daily;
+  if (
+    hasRecurrence &&
+    (!isTodoIdentifier(todo.templateId) || !isValidRecurrenceRoundKey(frequency, todo.roundDate))
+  )
     return false;
-  if (!hasRecurrence && (todo.roundDate !== undefined || todo.detachedFromRollover !== undefined))
+  if (
+    !hasRecurrence &&
+    (todo.roundDate !== undefined ||
+      todo.frequency !== undefined ||
+      todo.detachedFromRollover !== undefined)
+  )
     return false;
   if (todo.detachedFromRollover !== undefined && todo.detachedFromRollover !== true) return false;
   if (todo.status === TodoStatus.active) return true;

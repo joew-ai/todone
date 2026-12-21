@@ -109,7 +109,7 @@ Open a row’s **Actions** button to see the permitted corrections. Edits reuse 
 - Editing a generated due date or reopening/undoing a completed generated round detaches it from rollover and returns it to ordinary active work until resolved.
 - A parent may correct `MISSED` to `COMPLETED`; children cannot alter missed or skipped outcomes.
 - History remains chronological and uses explicit status text. There is no trends, aggregation, chart, or missed-first surface.
-- Weekly/monthly implementation remains blocked until daily recurrence is implemented, locally verified, deployed through its approved process, and accepted.
+- Daily recurrence is the implemented and locally verified prerequisite baseline. Weekly rounds generate Sunday morning for the Sunday-through-Saturday week with the selected due weekday; monthly rounds generate on the first morning with the configured due day clamped independently for short months. Frequency changes wait for the next boundary of the new cadence.
 
 ## Global interruption and recovery
 

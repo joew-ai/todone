@@ -47,7 +47,7 @@ describe('daily recurrence scheduler boundary', () => {
     );
     expect(result).toEqual({ generated: 1, missed: 0, failures: 0 });
     const lines = log.mock.calls.map(([line]) => String(line));
-    expect(lines.some((line) => line.includes('recurrence.daily'))).toBe(true);
+    expect(lines.some((line) => line.includes('"route":"recurrence"'))).toBe(true);
     expect(lines.some((line) => line.includes('RoundsGenerated'))).toBe(true);
     expect(lines.join('\n')).not.toMatch(
       /Private Family|Private Child|Private routine title|parent|child|id-1|id-3/,
@@ -57,7 +57,7 @@ describe('daily recurrence scheduler boundary', () => {
   it('returns a generic failure without leaking raw diagnostics or identifiers', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const repository = await fixture();
-    vi.spyOn(repository.todos, 'reconcileDailyRecurrence').mockRejectedValue(
+    vi.spyOn(repository.todos, 'reconcileRecurrence').mockRejectedValue(
       new Error('private-table-diagnostic'),
     );
     await expect(handler({}, { repository })).rejects.toThrow('Recurrence generation failed.');

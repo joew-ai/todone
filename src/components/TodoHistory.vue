@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { TodoStatus, type HistoricalTodo, type TodoLabelOption } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
+import { generatedRecurrenceText } from '../presentation/recurrencePresentation';
 import TodoActions from './TodoActions.vue';
 import TodoIdentity from './TodoIdentity.vue';
 
@@ -26,18 +27,8 @@ const labelNames = computed(
 function labelName(todo: HistoricalTodo) {
   return todo.labelId ? (labelNames.value.get(todo.labelId) ?? '') : '';
 }
-const roundFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
 function recurrenceText(todo: HistoricalTodo) {
-  if (!todo.templateId || !todo.roundDate) return '';
-  return copy.recurrenceDaily.replace(
-    '{date}',
-    roundFormat.format(new Date(todo.roundDate + 'T00:00:00Z')),
-  );
+  return generatedRecurrenceText(todo);
 }
 const formatter = computed(() => {
   const options: Intl.DateTimeFormatOptions = {

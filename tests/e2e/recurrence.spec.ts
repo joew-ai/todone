@@ -17,25 +17,23 @@ test('a parent creates, edits and retires a daily routine with keyboard-accessib
   const state = await routineFixture(page, { templates: [] });
   await page.getByRole('link', { name: 'Routines', exact: true }).click();
   await expect(page).toHaveURL(/\/routines$/);
-  await expect(page.getByRole('heading', { name: 'Daily routines', exact: true })).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'No daily routines yet.', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Routines', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No routines yet.', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Create routine', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Create a daily routine' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create a routine' })).toBeVisible();
   const title = page.getByLabel('Title', { exact: true });
   await title.fill('  Brush teeth  ');
   await page.getByRole('radio', { name: syntheticAccounts.childtwo.displayName }).check();
   await page.getByRole('button', { name: 'Create routine', exact: true }).click();
-  await expect(page.getByText('Daily routine created.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Routine created.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Brush teeth', exact: true })).toBeVisible();
   expect(state.writes).toEqual(['POST']);
 
   await page.getByRole('button', { name: 'Edit Brush teeth', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Edit daily routine' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edit routine' })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Brush and floss');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByText('Daily routine updated.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Routine updated.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Brush and floss', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Retire Brush and floss', exact: true }).click();
@@ -53,7 +51,7 @@ test('routine loading failure offers an accessible retry without claiming succes
 }) => {
   const state = await routineFixture(page, { templates: [routine], failTemplates: true });
   await page.getByRole('link', { name: 'Routines', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('We couldn’t load the daily routines');
+  await expect(page.getByRole('alert')).toContainText('We couldn’t load the routines');
   await expect(page.getByRole('heading', { name: 'Brush teeth', exact: true })).toHaveCount(0);
   state.failTemplates = false;
   await page.getByRole('alert').getByRole('button', { name: 'Try again', exact: true }).click();
@@ -192,5 +190,84 @@ test('a denied retirement closes the confirmation dialog and focuses the recover
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByRole('alert')).toBeFocused();
-  await expect(page.getByText('No daily routines yet.')).toHaveCount(0);
+  await expect(page.getByText('No routines yet.')).toHaveCount(0);
+});
+
+test('a parent configures weekly and monthly cadence with plain-language boundaries and clamping', async ({
+  page,
+}) => {
+  const state = await routineFixture(page, { templates: [] });
+  await page.getByRole('link', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Create routine', exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Weekly reading');
+  await page.getByRole('radio', { name: syntheticAccounts.childtwo.displayName }).check();
+  await page.getByRole('radio', { name: 'Weekly', exact: true }).check();
+  const weekday = page.getByLabel('Due weekday', { exact: true });
+  await expect(weekday).toBeVisible();
+  await weekday.selectOption({ label: 'Wednesday' });
+  await expect(
+    page.getByText('The first round becomes eligible at the next Sunday boundary.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Create routine', exact: true }).press('Enter');
+  await expect(page.getByText('Routine created.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Weekly · due Wednesday · starts Dec 20, 2026')).toBeVisible();
+  expect(state.requests[0]!.body).toMatchObject({
+    title: 'Weekly reading',
+    assigneeMemberId: syntheticAccounts.childtwo.memberId,
+    frequency: 'WEEKLY',
+    weekday: 3,
+  });
+  expect(state.requests[0]!.body).not.toHaveProperty('dayOfMonth');
+
+  await page.getByRole('button', { name: 'Edit Weekly reading', exact: true }).click();
+  await page.getByRole('radio', { name: 'Monthly', exact: true }).check();
+  await expect(page.getByLabel('Due day of month', { exact: true })).toBeVisible();
+  await expect(page.getByText(/shorter months, this round is due on the last day/i)).toBeVisible();
+  await page.getByLabel('Due day of month', { exact: true }).fill('31');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByText('Routine updated.', { exact: false })).toBeVisible();
+  await expect(
+    page.getByText('Monthly · due day 31 (short months use their last day) · starts Jan 1, 2027'),
+  ).toBeVisible();
+  expect(state.requests[1]!.body).toMatchObject({
+    title: 'Weekly reading',
+    frequency: 'MONTHLY',
+    dayOfMonth: 31,
+  });
+  expect(state.requests[1]!.body).not.toHaveProperty('weekday');
+
+  await page.getByRole('button', { name: 'Edit Weekly reading', exact: true }).click();
+  await page.getByLabel('Due day of month', { exact: true }).fill('32');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Check the highlighted fields.');
+  expect(state.writes).toEqual(['POST', 'PUT']);
+});
+
+test('weekly and monthly generated work keeps cadence context in active lists and child history', async ({
+  page,
+}) => {
+  const weekly: ActiveTodo = {
+    ...activeGeneratedTodo,
+    todoId: 'weekly-round',
+    title: 'Weekly reading',
+    roundDate: '2026-12-13',
+    dueDate: '2026-12-16',
+    frequency: 'WEEKLY',
+    assigneeMemberId: syntheticAccounts.childtwo.memberId,
+  };
+  const monthly = {
+    ...missedGeneratedTodo,
+    todoId: 'monthly-round',
+    title: 'Monthly filters',
+    roundDate: '2026-11',
+    dueDate: '2026-11-30',
+    frequency: 'MONTHLY' as const,
+    allowedActions: [],
+  };
+  await historyFixture(page, [weekly, monthly], [], true);
+  await expect(page.getByText('Weekly routine · week of Dec 13, 2026')).toBeVisible();
+  await link(page, 'History').click();
+  await expect(page.getByText('Monthly routine · Nov 2026')).toBeVisible();
+  await expect(page.locator('.history-missed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Actions for Monthly filters' })).toHaveCount(0);
 });

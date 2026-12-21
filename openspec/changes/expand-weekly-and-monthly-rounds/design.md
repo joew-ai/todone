@@ -21,7 +21,7 @@ Daily recurrence has established template/generated-Todo, timezone, server gener
 ## Visual and UX Direction
 
 - Extend the accepted daily-template and generated-Todo patterns from `visual-design-foundation`; cadence choice should add progressive schedule fields, not create separate daily, weekly, and monthly visual systems.
-- Explore frequency selection, weekly weekday, monthly day/clamping explanation, next-boundary activation, future-only edits, retirement, generation failure, and history context before implementation.
+- Explore frequency selection, weekly weekday, monthly day/clamping explanation, next-boundary activation, future-only edits, retirement, generation failure, and history context before implementation. Accepted reference states are recorded in [weekly-monthly-rounds.html](../../../docs/ux/references/weekly-monthly-rounds.html).
 - Show the schedule summary in plain language close to the affected controls and in compact secondary metadata on generated work. Explain short-month clamping and next-period activation when relevant without placing permanent instructional paragraphs on every template row.
 - Keep cadence and missed/skipped outcomes readable through text and stable hierarchy. Do not add calendar dashboards, charts, trends, decorative day illustrations, or cadence-specific colors.
 - Review month-length, leap-year, boundary, frequency-change, loading/error/retry, reduced-motion, long-content, 320-pixel reflow, 200-percent zoom, and compact/medium/wide compositions on the implemented UI before completion.
@@ -33,9 +33,9 @@ Daily recurrence has established template/generated-Todo, timezone, server gener
 
 ## Migration Plan
 
-- Treat existing templates without a frequency field as `daily` before introducing weekly/monthly creation or cadence editing.
-- Deploy read/write compatibility for frequency and cadence fields first, then enable the new scheduler paths, then enable UI controls.
-- Rollback disables weekly/monthly creation and scheduling while preserving existing generated Todos and daily behavior. Templates already using a non-daily cadence remain readable and may be removed, but no new rounds are generated until the feature is restored.
+- Treat existing templates and generated Todos without a frequency field as `daily` before introducing weekly/monthly creation or cadence editing; persist normalized `DAILY` on the next write.
+- Deploy read/write compatibility for frequency and cadence fields first, then enable the new scheduler paths, then enable UI controls. Weekly round keys use the Sunday start date and monthly keys use `YYYY-MM`; current-period-only reconciliation never backfills elapsed periods.
+- Rollback disables weekly/monthly creation and scheduling while preserving existing generated Todos and daily behavior. Templates already using a non-daily cadence remain readable and may be removed, but no new rounds are generated until the feature is restored. Keep cadence-aware handlers and child-removal support deployed while non-daily round keys or history exist; an older handler cannot validate monthly keys or preserve cadence fields on edit.
 
 ## Child-removal extension contract
 

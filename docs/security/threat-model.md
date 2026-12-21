@@ -168,19 +168,23 @@ revocation-aware reads. No capability grants are persisted.
 Treat IDs, continuation positions, action arrays, versions and retry keys as untrusted. The server rebuilds the household partition and authorized prefix even for a valid continuation. A cursor grants no authority. Only the principal's own projection is queried for a child. A stale child cannot infer sibling completion from a different error or readback. The write transaction checks current memberships and lifecycle, so deactivation prevents late writes from restoring purged work. The removal index covers completed rows and associated creation receipts. Keep titles, names, cursor values, request bodies, IDs and receipt data out of telemetry, URLs for page navigation, private caches and persisted browser state. Log route templates, request IDs and coarse outcomes.
 
 
-## Daily recurrence boundaries
+## Recurrence boundaries
 
 Recurrence templates and generated Todos remain household-partitioned; template IDs never grant
 cross-household access. Template create/edit/retire require active-parent central policy decisions
 before target reads or writes, with versioned conditional updates and completed-receipt replay only
 through `request.completed.replay`. Scheduled reconciliation runs under a separate service principal
 with `recurrence.generate` only; it never consumes an HTTP caller identity or inherits user grants.
-A deterministic `RECURRENCE_ROUND#<templateId>#<localDate>` transaction key makes generation
-idempotent without duplicates, and current-only reconciliation never backfills elapsed days.
+A deterministic `RECURRENCE_ROUND#<templateId>#<roundKey>` transaction key makes generation
+idempotent without duplicates for daily dates, weekly Sunday start dates, and monthly `YYYY-MM`
+keys; current-only reconciliation never backfills elapsed periods. Cadence fields are validated
+strictly against the selected frequency before any target read or write, and monthly clamping is
+recalculated independently from the stored due day so a short month cannot permanently drift the
+schedule.
 Household timezone comes from stored bootstrap data, never browser input. Missed/skipped metadata
 is immutable in product APIs; children can read only their own history and cannot correct missed
 rounds. Archive on active generated work is an irreversible `SKIPPED` transition without reason.
-Child removal purges assigned templates, round markers, template indexes/receipts/count, and Todos
+Child removal purges assigned templates of every cadence, round markers, template indexes/receipts/count, and Todos
 and restricted audit snapshots still owned by that child through the assignment index fail-closed
 before identity deletion and username release. Generated Todos reassigned to another active
 member survive as detached ordinary work; active preserved rollover rounds are detached from

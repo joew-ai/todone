@@ -7,7 +7,7 @@ import { getHouseholdRepository } from '../households/runtime';
 import { logRequest } from '../shared/logger';
 import { emitRecurrenceMetrics } from '../shared/metrics';
 
-const SERVICE_ROUTE = 'recurrence.daily';
+const SERVICE_ROUTE = 'recurrence';
 const GENERATION_FAILED = 'RECURRENCE_GENERATION_FAILED';
 
 export interface RecurrenceHandlerDependencies {
@@ -25,7 +25,7 @@ export async function reconcileRecurrence(
 ): Promise<{ generated: number; missed: number; failures: number }> {
   if (!enforceCapability({ kind: 'recurrence-service' }, Capability.recurrenceGenerate))
     throw new Error('Recurrence generation is not authorized.');
-  return repository.todos.reconcileDailyRecurrence(at);
+  return repository.todos.reconcileRecurrence(at);
 }
 
 export async function handler(

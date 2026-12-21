@@ -93,7 +93,7 @@ export function emitRecurrenceMetrics(fields: RecurrenceMetricFields): void {
           },
         ],
       },
-      Job: 'daily-recurrence',
+      Job: 'recurrence',
       RoundsGenerated: fields.generated,
       RoundsMissed: fields.missed,
       GenerationFailures: fields.failures,

@@ -5,7 +5,7 @@ import {
   RecurrenceTemplateStatus,
   type RecurrenceTemplate,
 } from '../../shared/recurrenceContract';
-import { TodoApi, TodoStatus } from '../../shared/todoContract';
+import { RecurrenceFrequency, TodoApi, TodoStatus } from '../../shared/todoContract';
 import { IDEMPOTENCY_HEADER } from '../../shared/familyAccountContract';
 import { installSessionHttpFixture, signInSynthetic, syntheticAccounts } from './browserSession';
 
@@ -13,6 +13,7 @@ export const routine: RecurrenceTemplate = {
   templateId: 'brush-teeth',
   title: 'Brush teeth',
   assigneeMemberId: syntheticAccounts.childtwo.memberId,
+  frequency: RecurrenceFrequency.daily,
   status: RecurrenceTemplateStatus.active,
   version: 1,
   startsOn: '2026-12-18',
@@ -31,6 +32,11 @@ export async function routineFixture(
     templates: options.templates ?? [],
     failTemplates: options.failTemplates ?? false,
     writes: [] as string[],
+    requests: [] as Array<{
+      method: string;
+      path: string;
+      body: Record<string, unknown>;
+    }>,
   };
   const parentMember = {
     memberId: syntheticAccounts.parentone.memberId,
@@ -84,15 +90,25 @@ export async function routineFixture(
       }
       if (options.onTemplateWrite) return options.onTemplateWrite(route, request.method());
       state.writes.push(request.method());
+      const body = request.postDataJSON() as Record<string, unknown>;
+      state.requests.push({ method: request.method(), path, body });
       if (request.method() === 'POST' && path === RecurrenceApi.templates) {
         expect(request.headers()[IDEMPOTENCY_HEADER]).toBeTruthy();
-        const body = request.postDataJSON();
         const created: RecurrenceTemplate = {
           ...routine,
-          templateId: 'created-routine',
-          title: body.title,
-          assigneeMemberId: body.assigneeMemberId,
-          ...(body.labelId ? { labelId: body.labelId } : {}),
+          templateId: `created-routine-${state.templates.length + 1}`,
+          title: body.title as string,
+          assigneeMemberId: body.assigneeMemberId as string,
+          frequency: (body.frequency as RecurrenceTemplate['frequency']) ?? routine.frequency,
+          startsOn:
+            body.frequency === 'WEEKLY'
+              ? '2026-12-20'
+              : body.frequency === 'MONTHLY'
+                ? '2027-01-01'
+                : routine.startsOn,
+          ...(typeof body.weekday === 'number' ? { weekday: body.weekday } : {}),
+          ...(typeof body.dayOfMonth === 'number' ? { dayOfMonth: body.dayOfMonth } : {}),
+          ...(body.labelId ? { labelId: body.labelId as string } : {}),
           version: 1,
         };
         state.templates = [...state.templates, created];
@@ -100,12 +116,23 @@ export async function routineFixture(
       }
       const template = state.templates[0]!;
       if (request.method() === 'PUT' && path === RecurrenceApi.editTemplate(template.templateId)) {
-        const body = request.postDataJSON();
         expect(body.version).toBe(template.version);
-        const updated = {
-          ...template,
-          title: body.title,
-          assigneeMemberId: body.assigneeMemberId,
+        const { weekday: _weekday, dayOfMonth: _dayOfMonth, ...base } = template;
+        const updated: RecurrenceTemplate = {
+          ...base,
+          title: body.title as string,
+          assigneeMemberId: body.assigneeMemberId as string,
+          frequency: (body.frequency as RecurrenceTemplate['frequency']) ?? template.frequency,
+          startsOn:
+            body.frequency === 'WEEKLY'
+              ? '2026-12-20'
+              : body.frequency === 'MONTHLY'
+                ? '2027-01-01'
+                : body.frequency === 'DAILY'
+                  ? '2026-12-18'
+                  : template.startsOn,
+          ...(typeof body.weekday === 'number' ? { weekday: body.weekday } : {}),
+          ...(typeof body.dayOfMonth === 'number' ? { dayOfMonth: body.dayOfMonth } : {}),
           version: template.version + 1,
         };
         state.templates = state.templates.map((row) =>
@@ -117,7 +144,6 @@ export async function routineFixture(
         request.method() === 'DELETE' &&
         path === RecurrenceApi.retireTemplate(template.templateId)
       ) {
-        const body = request.postDataJSON();
         expect(body.version).toBe(template.version);
         const retired = {
           ...template,
@@ -144,6 +170,7 @@ export const missedGeneratedTodo = {
   dueDate: '2026-12-17',
   templateId: 'routine-template',
   roundDate: '2026-12-17',
+  frequency: RecurrenceFrequency.daily,
   status: TodoStatus.missed,
   version: 2,
   missedAt: '2026-12-18T06:00:00.000Z',
@@ -177,6 +204,7 @@ export const activeGeneratedTodo = {
   dueDate: '2026-12-18',
   templateId: 'routine-template',
   roundDate: '2026-12-18',
+  frequency: RecurrenceFrequency.daily,
   status: TodoStatus.active,
   version: 1,
   allowedActions: [Capability.todoComplete],

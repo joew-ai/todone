@@ -59,6 +59,12 @@ export const MAX_TODO_LABEL_LENGTH = 40;
 export const MAX_HOUSEHOLD_LABELS = 100;
 export const MAX_TODO_LABEL_SUGGESTIONS = 20;
 export const RECURRENCE_SYSTEM_ACTOR = 'system:recurrence';
+export const RecurrenceFrequency = {
+  daily: 'DAILY',
+  weekly: 'WEEKLY',
+  monthly: 'MONTHLY',
+} as const;
+export type RecurrenceFrequency = (typeof RecurrenceFrequency)[keyof typeof RecurrenceFrequency];
 export interface TodoMessages {
   confirmation: string;
   parent: string;
@@ -66,6 +72,10 @@ export interface TodoMessages {
   title: string;
   assignee: string;
   dueDate: string;
+  frequency: string;
+  weekday: string;
+  dayOfMonth: string;
+  schedule: string;
   label: string;
   labelName: string;
   labelDuplicate: string;
@@ -100,7 +110,9 @@ export interface TodoLabelAssignmentInput {
 }
 export interface TodoRecurrenceFields {
   templateId?: string;
+  /** Cadence-specific round key: YYYY-MM-DD for daily/weekly, YYYY-MM for monthly. */
   roundDate?: string;
+  frequency?: RecurrenceFrequency;
   detachedFromRollover?: true;
 }
 export interface ActiveTodo extends CreateTodoInput, TodoRecurrenceFields {

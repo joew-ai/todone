@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weekly and monthly recurring rounds · reference states</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --forest: #254636;
+        --forest-deep: #173024;
+        --paper: #f7f2e7;
+        --bark: #3b3128;
+        --secondary: #6b6257;
+        --danger: #9b2c2c;
+        --line: rgb(23 48 36 / 0.2);
+        --focus: #0c5b8a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--bark);
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        line-height: 1.45;
+      }
+      header { background: var(--forest-deep); color: #fff; padding: 1rem; font-weight: 700; }
+      main { max-width: 64rem; margin: 0 auto; padding: 1.25rem; }
+      section { margin: 2rem 0; }
+      h1, h2, h3, h4 { margin: 0 0 0.35rem; }
+      h2 { font-size: 1.5rem; }
+      h3 { font-size: 1.1rem; }
+      p { margin: 0.25rem 0; }
+      .muted { color: var(--secondary); font-size: 0.9rem; }
+      .rows { list-style: none; padding: 0; margin: 0.75rem 0; border-bottom: 1px solid var(--line); }
+      .row { padding: 0.9rem 0.35rem; border-top: 1px solid var(--line); }
+      .inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+      .pill {
+        display: inline-block;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.1rem 0.55rem;
+        font-size: 0.78rem;
+        background: #fff;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.65rem; }
+      button {
+        min-height: 2.75rem;
+        padding: 0.5rem 0.9rem;
+        border-radius: 0.6rem;
+        border: 1px solid var(--forest);
+        background: #fff;
+        color: var(--forest-deep);
+        font: inherit;
+      }
+      button.primary { background: var(--forest); color: #fff; }
+      .form { display: grid; gap: 0.85rem; max-width: 34rem; }
+      label { font-weight: 650; display: block; margin-bottom: 0.25rem; }
+      input[type='text'], input[type='number'], select {
+        width: 100%;
+        min-height: 2.75rem;
+        border: 1px solid var(--line);
+        border-radius: 0.55rem;
+        padding: 0.45rem 0.6rem;
+        font: inherit;
+      }
+      fieldset { border: 0; padding: 0; }
+      .radio { display: flex; gap: 0.5rem; align-items: center; min-height: 2.4rem; }
+      .notice { border-left: 3px solid var(--line); padding: 0.5rem 0.75rem; margin-top: 0.5rem; }
+      .error { color: var(--danger); border-left: 3px solid var(--danger); padding-left: 0.65rem; }
+      .missed { color: var(--danger); font-weight: 700; border-left: 3px solid var(--danger); padding-left: 0.55rem; }
+      .missed::before { content: '● '; font-size: 0.6rem; }
+      .dialog {
+        border: 1px solid var(--line);
+        border-radius: 0.8rem;
+        padding: 1rem;
+        max-width: 32rem;
+        background: #fff;
+      }
+      .bar { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+      .wide-grid { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1.5rem; }
+      @media (max-width: 640px) {
+        .wide-grid { grid-template-columns: 1fr; }
+        main { padding: 0.85rem; }
+      }
+      @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+    </style>
+  </head>
+  <body>
+    <header>Todone · Weekly and monthly rounds reference</header>
+    <main>
+      <h2>Compact-first accepted hierarchy</h2>
+      <p class="muted">
+        The existing routine list, form, and generated-Todo anatomy stay unchanged. Cadence adds
+        progressively disclosed schedule controls and plain-language summaries; wide composition
+        keeps the same routine identity/schedule column beside actions, with no calendar dashboard,
+        chart, cadence-specific color, or decorative day illustration.
+      </p>
+
+      <section aria-labelledby="list-heading">
+        <div class="bar">
+          <h3 id="list-heading">Routines · active and retired</h3>
+          <button class="primary" type="button">Create routine</button>
+        </div>
+        <ul class="rows">
+          <li class="row wide-grid">
+            <div>
+              <h4>Weekly reading</h4>
+              <span class="pill">Morning</span>
+            </div>
+            <div>
+              <p class="muted">Weekly · due Wednesday · starts Dec 20, 2026</p>
+              <p class="inline"><span class="pill">Child profile</span></p>
+              <div class="actions">
+                <button type="button">Edit</button>
+                <button type="button">Retire</button>
+              </div>
+            </div>
+          </li>
+          <li class="row wide-grid">
+            <div>
+              <h4>Monthly deep clean</h4>
+              <span class="pill">Household</span>
+            </div>
+            <div>
+              <p class="muted">
+                Monthly · due day 31 (short months use their last day) · starts Jan 1, 2027
+              </p>
+              <p class="inline"><span class="pill">Child profile</span></p>
+              <div class="actions">
+                <button type="button">Edit</button>
+                <button type="button">Retire</button>
+              </div>
+            </div>
+          </li>
+          <li class="row wide-grid">
+            <div>
+              <h4>Weekly laundry</h4>
+              <span class="pill">Retired</span>
+            </div>
+            <div>
+              <p class="muted">Weekly · due Monday · starts Dec 13, 2026</p>
+              <p class="muted">Existing Todos and history remain visible.</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="form-heading">
+        <h3 id="form-heading">Create / edit routine form</h3>
+        <div class="form">
+          <div>
+            <label for="ref-title">Title</label>
+            <input id="ref-title" type="text" value="Weekly reading" />
+            <p class="muted">Up to 200 characters.</p>
+          </div>
+          <fieldset>
+            <legend><strong>Assign to</strong></legend>
+            <label class="radio"><input type="radio" name="ref-member" checked /> Child profile</label>
+            <label class="radio"><input type="radio" name="ref-member" /> Parent profile</label>
+          </fieldset>
+          <fieldset>
+            <legend><strong>Repeat</strong></legend>
+            <label class="radio"><input type="radio" name="ref-frequency" /> Daily</label>
+            <label class="radio"><input type="radio" name="ref-frequency" checked /> Weekly</label>
+            <label class="radio"><input type="radio" name="ref-frequency" /> Monthly</label>
+          </fieldset>
+          <div>
+            <label for="ref-weekday">Due weekday</label>
+            <select id="ref-weekday">
+              <option>Sunday</option>
+              <option>Monday</option>
+              <option>Tuesday</option>
+              <option selected>Wednesday</option>
+              <option>Thursday</option>
+              <option>Friday</option>
+              <option>Saturday</option>
+            </select>
+            <p class="muted">The round generates on Sunday and is due on this weekday.</p>
+          </div>
+          <div class="notice">
+            <p>
+              Weekly: creates one ordinary Todo each Sunday for that week, due on the selected
+              weekday. First round eligible at the next Sunday boundary. Changes apply to future
+              rounds only; already-generated Todos remain unchanged.
+            </p>
+          </div>
+          <div class="notice">
+            <p>
+              Monthly: creates one ordinary Todo on the first day of each month, due on the
+              selected day (clamped to that month’s last day when shorter; clamping resets each
+              month). First round eligible on the first day of the next month.
+            </p>
+            <label for="ref-day">Due day of month</label>
+            <input id="ref-day" type="number" min="1" max="31" value="31" />
+            <p class="muted">Use 1 to 31. In shorter months, this round is due on the last day of that month.</p>
+          </div>
+          <div>
+            <label for="ref-label">Label (optional)</label>
+            <input id="ref-label" type="text" value="Morning" />
+          </div>
+          <div class="actions">
+            <button class="primary" type="button">Save changes</button>
+            <button type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="current-heading">
+        <h3 id="current-heading">Current generated work</h3>
+        <ul class="rows">
+          <li class="row">
+            <h4>Weekly reading</h4>
+            <p class="muted">Weekly routine · week of Dec 20, 2026</p>
+            <p class="muted">Assigned to Child profile · Due Dec 23, 2026</p>
+          </li>
+          <li class="row">
+            <h4>Monthly deep clean</h4>
+            <p class="muted">Monthly routine · Jan 2027</p>
+            <p class="muted">Assigned to Child profile · Due Jan 31, 2027</p>
+          </li>
+          <li class="row">
+            <h4>Weekly reading</h4>
+            <p class="muted">Weekly routine · ordinary work</p>
+            <p class="muted">Due Dec 27, 2026 · detached from automatic rollover</p>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="history-heading">
+        <h3 id="history-heading">Chronological member history</h3>
+        <ol class="rows">
+          <li class="row">
+            <h4>Monthly deep clean</h4>
+            <p class="muted">Monthly routine · Nov 2026</p>
+            <p class="missed">Missed <span class="muted">Dec 1, 2026, 12:00 AM</span></p>
+          </li>
+          <li class="row">
+            <h4>Weekly reading</h4>
+            <p class="muted">Weekly routine · week of Dec 13, 2026</p>
+            <p><strong>Skipped</strong> by Parent profile <span class="muted">Dec 17, 2026, 6:00 AM</span></p>
+          </li>
+          <li class="row">
+            <h4>Weekly reading</h4>
+            <p class="muted">Weekly routine · week of Dec 6, 2026</p>
+            <p>Completed by Child profile <span class="muted">Dec 9, 2026, 8:00 PM</span></p>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="dialog-heading">
+        <h3 id="dialog-heading">Retirement and skip confirmations</h3>
+        <div class="dialog" role="group" aria-label="Retire this routine?">
+          <h4>Retire this routine?</h4>
+          <p><strong>Weekly reading</strong></p>
+          <p>Future rounds stop generating. Existing and historical Todos remain unchanged.</p>
+          <div class="actions">
+            <button type="button">Cancel</button>
+            <button class="primary" type="button">Retire routine</button>
+          </div>
+        </div>
+        <div class="dialog" role="group" aria-label="Skip this round?">
+          <h4>Skip this round?</h4>
+          <p><strong>Weekly reading</strong></p>
+          <p>Skipping records this round as skipped and cannot be undone.</p>
+          <div class="actions">
+            <button type="button">Cancel</button>
+            <button class="primary" type="button">Skip round</button>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="states-heading">
+        <h3 id="states-heading">Empty, loading, failure, and validation states</h3>
+        <p><strong>Loading:</strong> Loading routines… (reserved status region, no layout shift)</p>
+        <p><strong>Empty:</strong> No routines yet. Create a daily, weekly, or monthly routine to generate ordinary Todos.</p>
+        <p class="error" role="alert">
+          We couldn’t load the routines. Try again. <button type="button">Try again</button>
+        </p>
+        <p class="error" role="alert">
+          Choose daily, weekly, or monthly. | Choose a weekday from Sunday to Saturday for a weekly routine. | Enter a day from 1 to 31 for a monthly routine.
+        </p>
+        <p class="muted">
+          Failure feedback never claims current routine work is complete. Frequency fields are
+          progressive: only the selected cadence’s due control appears. Reduced motion preserves
+          text, focus and removal; history stays calm and chronological with no trends, charts,
+          aggregation, calendar dashboard, or missed-only filter.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

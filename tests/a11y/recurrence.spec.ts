@@ -65,11 +65,11 @@ test('routine empty and failure states keep recoverable accessible feedback', as
 }, info) => {
   const state = await routineFixture(page, { templates: [], failTemplates: true });
   await page.getByRole('link', { name: 'Routines', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('We couldn’t load the daily routines');
+  await expect(page.getByRole('alert')).toContainText('We couldn’t load the routines');
   await checkAccessibility(page, info, 'routine-failure');
   state.failTemplates = false;
   await page.getByRole('alert').getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'No daily routines yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No routines yet.' })).toBeVisible();
   await checkAccessibility(page, info, 'routine-empty');
 });
 
@@ -131,4 +131,33 @@ test('current and detached generated Todos keep ordinary Todo hierarchy and recu
   await expect(page.getByText('Daily routine · Dec 21, 2026', { exact: true })).toBeVisible();
   await expect(page.getByText('Daily routine · Dec 18, 2026')).toHaveCount(0);
   await checkAccessibility(page, info, 'routine-current-detached');
+});
+
+test('weekly and monthly routine controls and generated history context remain accessible', async ({
+  page,
+}, info) => {
+  const weekly = {
+    ...routine,
+    templateId: 'weekly-reading',
+    title: 'Weekly reading',
+    frequency: 'WEEKLY' as const,
+    weekday: 3,
+    startsOn: '2026-12-20',
+  };
+  const monthly = {
+    ...routine,
+    templateId: 'monthly-clean',
+    title: 'Monthly deep clean',
+    frequency: 'MONTHLY' as const,
+    dayOfMonth: 31,
+    startsOn: '2027-01-01',
+  };
+  await routineFixture(page, { templates: [weekly, monthly] });
+  await page.getByRole('link', { name: 'Routines', exact: true }).click();
+  await expect(page.getByText('Weekly · due Wednesday · starts Dec 20, 2026')).toBeVisible();
+  await checkAccessibility(page, info, 'routine-weekly-monthly-list');
+  await page.getByRole('button', { name: 'Edit Weekly reading', exact: true }).click();
+  await checkAccessibility(page, info, 'routine-weekly-edit');
+  await page.getByRole('radio', { name: 'Monthly', exact: true }).check();
+  await checkAccessibility(page, info, 'routine-monthly-edit');
 });

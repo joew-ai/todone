@@ -634,7 +634,7 @@ resource "aws_cloudwatch_event_rule" "daily_recurrence" {
 resource "aws_cloudwatch_event_target" "daily_recurrence" {
   rule      = aws_cloudwatch_event_rule.daily_recurrence.name
   target_id = "daily-recurrence"
-  arn       = module.lambdas["recurrence"].invoke_arn
+  arn       = module.lambdas["recurrence"].function_arn
 }
 
 resource "aws_lambda_permission" "daily_recurrence_eventbridge" {

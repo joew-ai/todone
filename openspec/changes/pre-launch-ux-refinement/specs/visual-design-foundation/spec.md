@@ -63,3 +63,10 @@ Primary header navigation links SHALL pair a decorative outline icon with their 
 #### Scenario: Compact header reflows
 - **WHEN** the header renders at 320 CSS pixels
 - **THEN** navigation, Create Todo, and the profile menu remain visible without horizontal scrolling
+
+### Requirement: Summit Trail Flag Brand Mark
+The application header SHALL present a single-ink summit trail flag mark beside the Todone wordmark, using a clean single-peak silhouette and solid pennant that remains legible at header size. The refined mark SHALL replace the former tree icon.
+
+#### Scenario: Member views the application header
+- **WHEN** a signed-in or restoring member views the Todone header
+- **THEN** the refined summit trail flag mark appears beside the wordmark at a crisp 22px size

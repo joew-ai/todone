@@ -149,7 +149,7 @@
   <body>
     <p class="note">
       <strong>Reference only</strong> — five logo directions that keep Todone's nature feel without
-      the generic tree illustration. Pick one and it will replace the current header mark.
+      the generic tree illustration. The summit trail flag was selected and refined for the app header.
     </p>
     <main class="shell">
       <div class="intro">
@@ -187,7 +187,7 @@
       </section>
 
       <div class="grid" id="options" role="group" aria-label="Logo concepts">
-        <button class="card" type="button" data-logo="clipboard" aria-pressed="true">
+        <button class="card" type="button" data-logo="clipboard" aria-pressed="false">
           <div class="card__top">
             <span class="card__logo" data-card-logo></span>
             <div>
@@ -238,14 +238,14 @@
           </div>
         </button>
 
-        <button class="card" type="button" data-logo="trail" aria-pressed="false">
+        <button class="card" type="button" data-logo="trail" aria-pressed="true">
           <div class="card__top">
             <span class="card__logo" data-card-logo></span>
             <div>
               <h2>Summit trail flag</h2>
               <p>
-                A simple mountain ridge with a trail flag carrying a check. Nods to hikes and
-                reaching the top, with an outdoorsy, accomplishment feel.
+                A single clean summit peak with a solid trail flag. Refined from the earlier
+                two-peak draft for crisp legibility at header size; now the app's active mark.
               </p>
             </div>
           </div>
@@ -273,8 +273,8 @@
         </button>
       </div>
       <p class="hint">
-        The current app still uses the existing tree mark until you choose one of these (or a
-        hybrid).
+        The active app header uses the refined summit trail flag at 22px. The other concepts are
+        retained as exploration references.
       </p>
     </main>
     <script>
@@ -305,12 +305,10 @@
             <path d="m19 27 5 5 9-11" stroke-width="2.6"/>
           </svg>`,
         trail: `
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 39 19 18l7 10 5-7 12 18"/>
-            <path d="M24 8v17"/>
-            <path d="M24 8h12l-3.2 4.2L36 16.4H24"/>
-            <path d="m27.5 12 1.8 1.8 3.2-3.8" stroke-width="1.8"/>
-            <path d="M10 39h28"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 20 11 7.2l8.5 12.8" />
+            <path d="M11 7.6V2.2" stroke-width="2.4" />
+            <path d="M11 2.2h8.2l-1.9 2.5 1.9 2.5H11z" fill="currentColor" stroke="none" />
           </svg>`,
         contour: `
           <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -335,7 +333,7 @@
       options.forEach((card) => {
         card.addEventListener('click', () => applyLogo(card.dataset.logo));
       });
-      applyLogo('clipboard');
+      applyLogo('trail');
     </script>
   </body>
 </html>

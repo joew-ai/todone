@@ -57,6 +57,8 @@ describe('App', () => {
       },
     });
     expect(wrapper.get('h1').text()).toBe(app.name);
+    expect(wrapper.get('h1 svg').exists()).toBe(true);
+    expect(wrapper.get('h1 svg').attributes('viewBox')).toBe('0 0 24 24');
     expect(wrapper.findAll('h1')).toHaveLength(1);
     expect(wrapper.get('a.skip-link').attributes('href')).toBe('#main-content');
     expect(wrapper.get('#main-content').exists()).toBe(true);

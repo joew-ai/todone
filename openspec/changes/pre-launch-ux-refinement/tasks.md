@@ -39,3 +39,8 @@
 - [x] 6.2 Add a repeat-loop icon to the Routines header link and move Create Todo into the right-justified header action group beside the profile menu.
 - [x] 6.3 Add layout/reflow coverage and rerun required verification.
 
+## 7. Selected Brand Mark
+
+- [x] 7.1 Refine the summit trail flag concept into a clean single-peak, solid-pennant mark that stays legible at 22px and apply it to the app and fallback headers.
+- [x] 7.2 Record the accepted/refined concept in the logo reference and documentation, then rerun verification.
+

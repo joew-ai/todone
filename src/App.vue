@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { app } from '../app.config';
 import { Capability, hasCapability } from '../shared/authorizationCapabilities';
-import { ListTodo, Plus, Repeat2, Trees, UsersRound } from '@lucide/vue';
+import { ListTodo, Plus, Repeat2, UsersRound } from '@lucide/vue';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { activeCapabilities, activeMembership } from './presentation/appContext';
 import { messages } from './i18n/messages';
 import { AppRouteName } from './router/routes';
 import AccountMenu from './components/AccountMenu.vue';
+import SummitTrailFlag from './components/SummitTrailFlag.vue';
 
 const route = useRoute();
 const inTodoSection = computed(
@@ -36,7 +37,7 @@ const showAccountMenu = computed(() => activeMembership.value !== null);
   <header class="app-header border-b border-action-deep/15 bg-action-deep text-profile-on">
     <div class="app-header__inner">
       <h1 class="flex shrink-0 items-center gap-2 text-xl font-semibold tracking-tight">
-        <Trees :size="22" stroke-width="1.75" aria-hidden="true" />
+        <SummitTrailFlag :size="22" />
         {{ app.name }}
       </h1>
       <nav v-if="hasApplicationNavigation" class="app-header__nav" aria-label="Application">

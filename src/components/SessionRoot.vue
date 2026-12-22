@@ -9,6 +9,7 @@ import { isPublicRouteName, type AppRouteName } from '../router/routes';
 import { applyMembershipContext } from '../presentation/appContext';
 import { applyProfileTone, clearProfileTone } from '../presentation/profileTone';
 import { messages } from '../i18n/messages';
+import SummitTrailFlag from './SummitTrailFlag.vue';
 
 const session = useSessionController();
 const route = useRoute();
@@ -174,7 +175,10 @@ onBeforeUnmount(() => {
   </div>
   <div v-else>
     <header class="bg-action-deep px-5 py-4 text-xl font-semibold text-profile-on">
-      {{ app.name }}
+      <span class="inline-flex items-center gap-2">
+        <SummitTrailFlag :size="22" />
+        {{ app.name }}
+      </span>
     </header>
     <main id="main-content" class="mx-auto max-w-xl px-5 py-8">
       <template v-if="session.state.value.kind === 'recoverable-error' || retrying">

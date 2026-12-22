@@ -19,6 +19,7 @@
 import { app } from '../app.config';
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import {
   copyFileSync,
   existsSync,
@@ -118,6 +119,14 @@ async function buildLambda(name: string): Promise<BuildResult> {
   utimesSync(packagePath, REPRODUCIBLE_ZIP_TIME, REPRODUCIBLE_ZIP_TIME);
   utimesSync(catalogPath, REPRODUCIBLE_ZIP_TIME, REPRODUCIBLE_ZIP_TIME);
   execFileSync('zip', ['-qX', zipPath, 'index.js', 'package.json', 'en.yml'], { cwd: outDir });
+
+  // Lambda's module config hard-codes index.handler. Fail the build locally rather
+  // than publishing an artifact that cannot start in production.
+  const require = createRequire(import.meta.url);
+  const bundle = require(outfile) as { handler?: unknown };
+  if (typeof bundle.handler !== 'function') {
+    throw new Error(`Built artifact for ${name} does not export a handler function.`);
+  }
 
   const bytes = readFileSync(zipPath);
   const sha256 = createHash('sha256').update(bytes).digest('hex');

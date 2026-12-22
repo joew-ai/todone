@@ -1210,3 +1210,30 @@ export const retireRecurrenceTemplateHandler = todoHandler(
     return json(HttpStatus.ok, { template: templateView(principal, result.template) });
   },
 );
+
+const routeHandlers: Record<string, ReturnType<typeof todoHandler>> = {
+  [`GET ${TodoApi.list}`]: listHandler,
+  [`POST ${TodoApi.create}`]: createHandler,
+  [`GET ${TodoApi.history}`]: historyHandler,
+  [`GET ${TodoApi.labels}`]: todoLabelsHandler,
+  [`POST ${TodoApi.labels}`]: createTodoLabelHandler,
+  [`PUT ${TodoApi.editRoute}`]: editHandler,
+  [`PUT ${TodoApi.labelRoute}`]: labelHandler,
+  [`POST ${TodoApi.archiveRoute}`]: archiveHandler,
+  [`POST ${TodoApi.restoreRoute}`]: restoreHandler,
+  [`POST ${TodoApi.reopenRoute}`]: reopenHandler,
+  [`DELETE ${TodoApi.deleteRoute}`]: deleteHandler,
+  [`POST ${TodoApi.completionRoute}`]: completeHandler,
+  [`POST ${TodoApi.missedCorrectionRoute}`]: missedCorrectionHandler,
+  [`GET ${RecurrenceApi.templates}`]: listRecurrenceTemplatesHandler,
+  [`POST ${RecurrenceApi.createTemplate}`]: createRecurrenceTemplateHandler,
+  [`PUT ${RecurrenceApi.templateRoute}`]: editRecurrenceTemplateHandler,
+  [`DELETE ${RecurrenceApi.templateRoute}`]: retireRecurrenceTemplateHandler,
+};
+
+/** Single API Gateway entry point; API Gateway routes by configured route key. */
+export async function handler(event: Event, deps: Dependencies = {}): Promise<Response> {
+  const routeHandler = event.routeKey ? routeHandlers[event.routeKey] : undefined;
+  if (!routeHandler) return unavailable(event.requestContext?.requestId ?? 'unknown');
+  return routeHandler(event, deps);
+}

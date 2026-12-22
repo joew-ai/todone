@@ -27,6 +27,26 @@ export interface ProfileHandlerDependencies {
   verifier?: TokenVerifier;
 }
 
+/** Single API Gateway entry point; the module dispatches by HTTP method. */
+export async function handler(
+  event: APIGatewayProxyEventV2,
+  dependencies?: ProfileHandlerDependencies,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  if (event.routeKey === `GET ${PROFILE_ROUTE}`) return readHandler(event, dependencies);
+  if (event.routeKey === `PUT ${PROFILE_ROUTE}`) return updateHandler(event, dependencies);
+  if (event.routeKey === undefined) {
+    const method = event.requestContext?.http?.method;
+    if (method === 'GET') return readHandler(event, dependencies);
+    if (method === 'PUT') return updateHandler(event, dependencies);
+  }
+  return errorResponse(
+    HttpStatus.notFound,
+    HouseholdErrorCode.targetNotFound,
+    messages.membershipApi.targetNotFound,
+    event.requestContext?.requestId ?? 'unknown',
+  );
+}
+
 export async function readHandler(
   event: APIGatewayProxyEventV2,
   dependencies?: ProfileHandlerDependencies,

@@ -61,6 +61,25 @@ list/describe operations are operator-only and are not added to a Lambda's IAM p
 | Child removal stopped after lookup deletion | The non-expiring revocation marker must still deny all old-token Membership/bootstrap attempts. Confirm Cognito absence or delete the original `sub`; only then bound expiry and record a completed parent-owned replay. No username reuse claim precedes this confirmation. |
 | Guard or binding is missing on a legacy pending parent | Do not invent proof, clear ownership blindly, or use the retired administrative verification helper. Repair/recreate the pending account under this procedure before product activation. |
 
+## Legacy first-parent Membership backfill
+
+Pre-family-account first-parent records stored `active: true` without `username` or
+`activationState`, so current Membership resolution fails closed with
+`MEMBERSHIP_INCONSISTENT`. After confirming the live table contains that legacy shape, run
+the operator-owned script from the checkout with an authorized profile:
+
+```sh
+npx tsx scripts/backfill-legacy-memberships.ts
+npx tsx scripts/backfill-legacy-memberships.ts --apply
+```
+
+The first invocation is a dry run. Set `TODONE_TABLE_NAME` and `COGNITO_USER_POOL_ID` (from
+Terraform outputs) plus `AWS_PROFILE`/`AWS_REGION`; the script reads usernames from Cognito and
+performs conditional two-copy updates. It preserves `active` for rollback compatibility and
+fails without writing when records differ unexpectedly. Re-run the dry run afterward to confirm
+zero repairable records. A missing Profile is expected for these old accounts and is completed
+through the normal `/profile/setup` flow after sign-in.
+
 ## Conditional repair commands
 
 Prepare `repair-transaction.json` privately as a DynamoDB `TransactWriteItems` request. Every

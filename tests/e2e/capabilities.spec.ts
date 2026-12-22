@@ -73,7 +73,7 @@ test('navigation follows returned capabilities even when role says parent; unkno
   const nav = page.getByRole('navigation', { name: 'Application' });
   await expect(nav.getByRole('link', { name: 'Family', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Security', exact: true })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Create Todo' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Create Todo', exact: true })).toHaveCount(0);
   await expect(accountMenuButton(page)).toBeVisible();
   await openAccountMenu(page);
   await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();

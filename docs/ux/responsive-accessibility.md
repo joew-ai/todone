@@ -24,6 +24,7 @@ Breakpoints are layout tools, not device detection. Features and authorization d
 - A skip link moves focus to main content and is visible when focused.
 - Route changes set a meaningful document title and move focus to the new page heading or an intentional error summary. They do not reset focus unpredictably during background refreshes.
 - The signed-in content surface is shared across pages: continuous full-width on compact layouts and bordered/rounded paper on medium and wide layouts. Modal backdrops are neutral, not tinted with the active profile color. Child My Todos uses the same readable surface as parent pages.
+- Header navigation uses text labels with decorative icons; parents' Create Todo action is grouped beside the account menu on the right and remains inside the 320px reflow width.
 - DOM order is the reading and keyboard order. CSS visual reordering MUST NOT create a different semantic sequence.
 - Current navigation is indicated in text/semantics, not color alone.
 - Browser back/forward behavior is preserved. Modal state that blocks navigation is used only for a real confirmation or focused task.

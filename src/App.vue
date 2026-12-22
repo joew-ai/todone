@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { app } from '../app.config';
 import { Capability, hasCapability } from '../shared/authorizationCapabilities';
-import { ListTodo, Plus, Trees, UsersRound } from '@lucide/vue';
+import { ListTodo, Plus, Repeat2, Trees, UsersRound } from '@lucide/vue';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { activeCapabilities, activeMembership } from './presentation/appContext';
@@ -77,8 +77,14 @@ const showAccountMenu = computed(() => activeMembership.value !== null);
           :class="{ 'router-link-exact-active': inRoutineSection }"
           :aria-current="inRoutineSection ? 'page' : undefined"
         >
+          <Repeat2 :size="18" aria-hidden="true" />
           {{ messages.routines.nav }}
         </RouterLink>
+      </nav>
+      <div
+        v-if="hasCapability(activeCapabilities, Capability.todoCreate) || showAccountMenu"
+        class="app-header__actions"
+      >
         <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.todoCreate)"
           :to="{ name: AppRouteName.newTodo }"
@@ -87,8 +93,8 @@ const showAccountMenu = computed(() => activeMembership.value !== null);
           <Plus :size="18" aria-hidden="true" />
           {{ messages.todos.create }}
         </RouterLink>
-      </nav>
-      <AccountMenu v-if="showAccountMenu" />
+        <AccountMenu v-if="showAccountMenu" />
+      </div>
     </div>
   </header>
 

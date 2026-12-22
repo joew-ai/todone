@@ -14,10 +14,7 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
   const state = labelState({ labels: [bedtime] });
   await openLabelPage(page, 'parentone', state);
   await page.getByRole('link', { name: 'Todos', exact: true }).click();
-  await page
-    .getByRole('navigation', { name: 'Application' })
-    .getByRole('link', { name: 'Create Todo' })
-    .click();
+  await page.getByRole('link', { name: 'Create Todo', exact: true }).click();
   const title = page.getByLabel('Title', { exact: true });
   await title.fill('Read a chapter');
   await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
@@ -47,10 +44,7 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
     labelId: 'morning',
   });
 
-  await page
-    .getByRole('navigation', { name: 'Application' })
-    .getByRole('link', { name: 'Create Todo' })
-    .click();
+  await page.getByRole('link', { name: 'Create Todo', exact: true }).click();
   await title.fill('Pack a bag');
   await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   await labelInput(page).fill('bedtime');

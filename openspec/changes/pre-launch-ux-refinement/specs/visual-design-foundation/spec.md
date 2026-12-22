@@ -52,3 +52,14 @@ Signed-in pages SHALL NOT present dedicated manual Refresh buttons. Initial read
 #### Scenario: A read fails
 - **WHEN** a Todo or routine read fails
 - **THEN** the error region offers Try again without a separate header Refresh button
+
+### Requirement: Header Icons and Action Grouping
+Primary header navigation links SHALL pair a decorative outline icon with their visible text label, including a clock or repeat-loop icon for Routines. The parent Create Todo action SHALL sit in the right-justified header action group beside the profile menu and SHALL remain usable without horizontal overflow at 320px.
+
+#### Scenario: Parent views the header
+- **WHEN** an active parent loads any signed-in page
+- **THEN** Routines shows a repeat-loop icon beside its text and Create Todo is aligned on the right beside the profile menu
+
+#### Scenario: Compact header reflows
+- **WHEN** the header renders at 320 CSS pixels
+- **THEN** navigation, Create Todo, and the profile menu remain visible without horizontal scrolling

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { app } from '../../app.config';
+import { accountMenuButton } from '../helpers/accountMenu';
 import { IDEMPOTENCY_HEADER } from '../../shared/familyAccountContract';
 import { TodoApi, type ActiveTodo } from '../../shared/todoContract';
 import {
@@ -14,8 +15,7 @@ import {
 const submit = (page: Page) => page.getByRole('button', { name: 'Create Todo', exact: true });
 const complete = (page: Page, todo: ActiveTodo) =>
   page.getByRole('button', { name: new RegExp(`^Complete ${todo.title}`) });
-const createLink = (page: Page) =>
-  page.getByRole('navigation', { name: 'Application' }).getByRole('link', { name: 'Create Todo' });
+const createLink = (page: Page) => page.getByRole('link', { name: 'Create Todo', exact: true });
 const childHeading = (page: Page) =>
   page.getByRole('heading', { name: app.child.link, exact: true });
 const announcement = (page: Page, text: string) =>
@@ -236,4 +236,27 @@ test('active Todo lists sort by due date descending with undated Todos last', as
   ]);
   await page.getByRole('link', { name: 'Todos', exact: true }).click();
   await expect(page.locator('.todo-title')).toHaveText(['Late due', 'Early due', 'No due date']);
+});
+
+test('header shows a Routine icon and places Create Todo beside the account menu', async ({
+  page,
+}) => {
+  await openTodos(page, 'parentone', []);
+  const nav = page.getByRole('navigation', { name: 'Application' });
+  const routines = nav.getByRole('link', { name: 'Routines', exact: true });
+  await expect(routines.locator('svg')).toHaveCount(1);
+  const create = page.getByRole('link', { name: 'Create Todo', exact: true });
+  const account = accountMenuButton(page);
+  const createBox = await create.boundingBox();
+  const accountBox = await account.boundingBox();
+  expect(createBox).not.toBeNull();
+  expect(accountBox).not.toBeNull();
+  expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(accountBox!.x);
+  expect(createBox!.y).toBeLessThan(accountBox!.y + accountBox!.height);
+  expect(accountBox!.y).toBeLessThan(createBox!.y + createBox!.height);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
+  await expect(routines).toBeVisible();
 });

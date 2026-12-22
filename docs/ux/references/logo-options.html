@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Todone logo concepts · reference</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bark: #2e2925;
+        --muted: #6f675f;
+        --secondary: #504943;
+        --forest: #1f563f;
+        --deep: #143d2e;
+        --soft: #e5eee7;
+        --canvas: #f6f1e8;
+        --paper: #fffcf6;
+        --line: #d8cec0;
+        --focus: #216f4f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--bark);
+        font: 16px/1.45 Avenir Next, Avenir, Segoe UI, Inter, system-ui, sans-serif;
+      }
+      button { font: inherit; }
+      .note {
+        margin: 0;
+        padding: 0.7rem 1rem;
+        background: var(--bark);
+        color: var(--paper);
+        text-align: center;
+        font-size: 0.9rem;
+      }
+      .note strong { color: #dcebdc; }
+      .shell { max-width: 1040px; margin: 1.5rem auto 3rem; padding: 0 1rem; }
+      .intro { max-width: 62ch; }
+      .intro h1 { margin: 0; font-size: 1.75rem; color: var(--deep); letter-spacing: -0.03em; }
+      .intro p { margin: 0.4rem 0 0; color: var(--secondary); }
+      .preview {
+        margin: 1.25rem 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 1.1rem;
+        background: var(--paper);
+        box-shadow: 0 12px 30px rgb(46 41 37 / 0.1);
+      }
+      .preview__label {
+        margin: 0;
+        padding: 0.6rem 1rem;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.82rem;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .preview__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.85rem 1rem;
+        background: linear-gradient(120deg, var(--deep), var(--forest));
+        color: var(--paper);
+      }
+      .brand-lockup { display: inline-flex; align-items: center; gap: 0.5rem; }
+      .brand-lockup svg { width: 26px; height: 26px; flex: none; }
+      .brand-lockup strong { font-size: 1.2rem; letter-spacing: -0.02em; }
+      .preview__header--compact { padding-inline: 0.7rem; }
+      .preview__header--compact .brand-lockup strong { font-size: 1.05rem; }
+      .preview__header--compact .brand-lockup svg { width: 22px; height: 22px; }
+      .preview__account {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.2rem 0.45rem 0.2rem 0.2rem;
+        border: 1px solid rgb(255 252 246 / 0.4);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.08);
+        font-size: 0.75rem;
+        font-weight: 700;
+      }
+      .preview__avatar {
+        display: grid;
+        width: 1.9rem;
+        height: 1.9rem;
+        place-items: center;
+        border-radius: 999px;
+        background: #2f6b4f;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+        gap: 1rem;
+        margin-top: 1.25rem;
+      }
+      .card {
+        display: grid;
+        gap: 0.85rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+        background: var(--paper);
+        text-align: left;
+      }
+      .card[aria-pressed='true'] {
+        border-color: var(--forest);
+        box-shadow: 0 0 0 2px rgb(31 86 63 / 0.16);
+      }
+      .card__top { display: flex; align-items: flex-start; gap: 0.85rem; }
+      .card__logo {
+        display: grid;
+        width: 5.5rem;
+        height: 5.5rem;
+        flex: none;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+        background: var(--canvas);
+        color: var(--deep);
+      }
+      .card__logo svg { width: 68px; height: 68px; }
+      .card__small {
+        display: grid;
+        width: 2rem;
+        height: 2rem;
+        place-items: center;
+        border-radius: 999px;
+        background: var(--forest);
+        color: var(--paper);
+      }
+      .card__small svg { width: 18px; height: 18px; }
+      .card h2 { margin: 0; font-size: 1.08rem; color: var(--deep); }
+      .card p { margin: 0.25rem 0 0; color: var(--secondary); font-size: 0.9rem; }
+      .card__meta { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.82rem; }
+      .card__meta span { font-weight: 650; }
+      .hint { margin: 1rem 0 0; color: var(--muted); font-size: 0.85rem; }
+      button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+      @media (max-width: 520px) {
+        .shell { margin-top: 1rem; padding: 0 0.75rem; }
+        .card__logo { width: 4.75rem; height: 4.75rem; }
+        .card__logo svg { width: 58px; height: 58px; }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="note">
+      <strong>Reference only</strong> — five logo directions that keep Todone's nature feel without
+      the generic tree illustration. Pick one and it will replace the current header mark.
+    </p>
+    <main class="shell">
+      <div class="intro">
+        <h1>Todone logo concepts</h1>
+        <p>
+          Each mark is designed to stay readable at 22–26px in the header, work in one ink color,
+          and feel outdoorsy and mature rather than childish. Select a card to preview it in the
+          header lockup.
+        </p>
+      </div>
+
+      <section class="preview" aria-labelledby="preview-heading">
+        <p class="preview__label" id="preview-heading">Header preview · selected concept</p>
+        <div class="preview__header">
+          <span class="brand-lockup" id="preview-desktop">
+            <span data-logo-slot="desktop"></span>
+            <strong>Todone</strong>
+          </span>
+          <span class="brand-lockup">Family · Todos · Routines</span>
+          <span class="preview__account">
+            <span class="preview__avatar">PP</span>
+            <span>Parent</span>
+          </span>
+        </div>
+        <div class="preview__header preview__header--compact">
+          <span class="brand-lockup" id="preview-compact">
+            <span data-logo-slot="compact"></span>
+            <strong>Todone</strong>
+          </span>
+          <span class="preview__account">
+            <span class="preview__avatar">PP</span>
+            <span>P</span>
+          </span>
+        </div>
+      </section>
+
+      <div class="grid" id="options" role="group" aria-label="Logo concepts">
+        <button class="card" type="button" data-logo="clipboard" aria-pressed="true">
+          <div class="card__top">
+            <span class="card__logo" data-card-logo></span>
+            <div>
+              <h2>Clipboard &amp; checks</h2>
+              <p>
+                A warm, simple clipboard with one checked box and two list lines. The most
+                immediately “todo” of the set, kept nature-friendly with rounded forest outlines.
+              </p>
+            </div>
+          </div>
+          <div class="card__meta">
+            <span class="card__small" data-card-small></span>
+            <span>Header size preview</span>
+          </div>
+        </button>
+
+        <button class="card" type="button" data-logo="stump" aria-pressed="false">
+          <div class="card__top">
+            <span class="card__logo" data-card-logo></span>
+            <div>
+              <h2>Stump &amp; carved check</h2>
+              <p>
+                A tree stump with growth rings and a check grooved into the top — a literal nod to
+                logging off a task while staying grounded in the campy forest palette.
+              </p>
+            </div>
+          </div>
+          <div class="card__meta">
+            <span class="card__small" data-card-small></span>
+            <span>Header size preview</span>
+          </div>
+        </button>
+
+        <button class="card" type="button" data-logo="leaf" aria-pressed="false">
+          <div class="card__top">
+            <span class="card__logo" data-card-logo></span>
+            <div>
+              <h2>Leaf &amp; check vein</h2>
+              <p>
+                A single leaf whose central vein becomes a check. Quiet and mature, reads as
+                growth and completion without needing a written checklist.
+              </p>
+            </div>
+          </div>
+          <div class="card__meta">
+            <span class="card__small" data-card-small></span>
+            <span>Header size preview</span>
+          </div>
+        </button>
+
+        <button class="card" type="button" data-logo="trail" aria-pressed="false">
+          <div class="card__top">
+            <span class="card__logo" data-card-logo></span>
+            <div>
+              <h2>Summit trail flag</h2>
+              <p>
+                A simple mountain ridge with a trail flag carrying a check. Nods to hikes and
+                reaching the top, with an outdoorsy, accomplishment feel.
+              </p>
+            </div>
+          </div>
+          <div class="card__meta">
+            <span class="card__small" data-card-small></span>
+            <span>Header size preview</span>
+          </div>
+        </button>
+
+        <button class="card" type="button" data-logo="contour" aria-pressed="false">
+          <div class="card__top">
+            <span class="card__logo" data-card-logo></span>
+            <div>
+              <h2>Topographic check</h2>
+              <p>
+                Rounded trail-map contour rings with a check cut through the middle. The most
+                abstract and minimal option; scales cleanly to app-icon size.
+              </p>
+            </div>
+          </div>
+          <div class="card__meta">
+            <span class="card__small" data-card-small></span>
+            <span>Header size preview</span>
+          </div>
+        </button>
+      </div>
+      <p class="hint">
+        The current app still uses the existing tree mark until you choose one of these (or a
+        hybrid).
+      </p>
+    </main>
+    <script>
+      const icons = {
+        clipboard: `
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="10" y="10" width="28" height="33" rx="4"/>
+            <rect x="17" y="6" width="14" height="8" rx="2"/>
+            <rect x="16" y="19" width="6" height="6" rx="1.2"/>
+            <path d="m17.2 21.8 1.5 1.6 2.7-3.2"/>
+            <path d="M26 22h6"/>
+            <rect x="16" y="29" width="6" height="6" rx="1.2"/>
+            <path d="M26 32h6"/>
+          </svg>`,
+        stump: `
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 16v15c0 3.6 5.8 6.5 13 6.5s13-2.9 13-6.5V16"/>
+            <ellipse cx="24" cy="16" rx="13" ry="6"/>
+            <path d="M16 22c2.5 1.4 5.2 2 8 2s5.5-.6 8-2"/>
+            <ellipse cx="24" cy="16" rx="6.5" ry="2.8"/>
+            <path d="m20.5 14.5 2.5 2.7 5-5.2" stroke-width="2.6"/>
+            <path d="M9 35.5c2.5 2 4.5 2.5 7 2M39 35.5c-2.5 2-4.5 2.5-7 2"/>
+          </svg>`,
+        leaf: `
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M39 9C24 9 13 17 13 29c0 5.7 4 9.8 9.6 9.8C36 38.8 43 26 39 9Z"/>
+            <path d="M11 40C18 32 25 25 34 16"/>
+            <path d="m19 27 5 5 9-11" stroke-width="2.6"/>
+          </svg>`,
+        trail: `
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 39 19 18l7 10 5-7 12 18"/>
+            <path d="M24 8v17"/>
+            <path d="M24 8h12l-3.2 4.2L36 16.4H24"/>
+            <path d="m27.5 12 1.8 1.8 3.2-3.8" stroke-width="1.8"/>
+            <path d="M10 39h28"/>
+          </svg>`,
+        contour: `
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M24 5c9.5 0 16.5 7 18 15 2 11-5 20-16 22C15 44 6 36 6 25 6 14 14 5 24 5Z"/>
+            <path d="M24 11c6.2 0 10.8 4.7 12 10.5 1.4 7.5-3.2 14-10.5 15.4C17.8 38.4 12 33.8 11 26.8 9.8 18.5 15 11 24 11Z"/>
+            <path d="m16.5 24 5.2 5.3L33 16.5" stroke-width="3"/>
+          </svg>`,
+      };
+      const options = [...document.querySelectorAll('[data-logo]')];
+      function applyLogo(name) {
+        options.forEach((card) => {
+          const active = card.dataset.logo === name;
+          card.setAttribute('aria-pressed', String(active));
+          const svg = icons[card.dataset.logo];
+          card.querySelector('[data-card-logo]').innerHTML = svg;
+          card.querySelector('[data-card-small]').innerHTML = svg;
+          card.classList.toggle('is-active', active);
+        });
+        document.querySelector('[data-logo-slot="desktop"]').innerHTML = icons[name];
+        document.querySelector('[data-logo-slot="compact"]').innerHTML = icons[name];
+      }
+      options.forEach((card) => {
+        card.addEventListener('click', () => applyLogo(card.dataset.logo));
+      });
+      applyLogo('clipboard');
+    </script>
+  </body>
+</html>

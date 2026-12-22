@@ -30,7 +30,7 @@ AWS credentials, or live-provider checks were run.
 | Check | Result |
 | --- | --- |
 | `npm run verify-local` | Passed format check, lint, typecheck, 1009 unit tests, 91 integration tests, production PWA build, 15 build-only Lambda artifacts, and strict OpenSpec validation (13 passed). |
-| `npx playwright test tests/e2e --reporter=line` | 415 passed across Chromium compact/medium/wide, Firefox wide, and WebKit wide. |
+| `npx playwright test tests/e2e --reporter=line` | 420 passed across Chromium compact/medium/wide, Firefox wide, and WebKit wide. |
 | `npx playwright test tests/a11y --reporter=line` | 105 passed including axe WCAG A/AA, 320px reflow, 200% text zoom, account-menu open state, label combobox states, routine forms, and child Todo styling. |
 | Diff/scope | `git diff --check` and Prettier checks clean; no dependency or infrastructure changes. |
 

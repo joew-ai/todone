@@ -36,10 +36,7 @@ test('label suggestions, create and clear controls are accessible at compact ref
   page,
 }, info) => {
   await openLabelPage(page, 'parentone', labelState());
-  await page
-    .getByRole('navigation', { name: 'Application' })
-    .getByRole('link', { name: 'Create Todo' })
-    .click();
+  await page.getByRole('link', { name: 'Create Todo', exact: true }).click();
   await page.getByLabel('Title', { exact: true }).fill('Read a chapter');
   await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   const label = page.getByLabel('Label (optional)', { exact: true });

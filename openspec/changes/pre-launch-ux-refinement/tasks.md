@@ -33,3 +33,9 @@
 - [x] 5.5 Show original due dates in history and a red overdue indication for completed-past-due Todos.
 - [x] 5.6 Add unit, E2E, and accessibility coverage and rerun required verification.
 
+## 6. Final Header and Brand Polish
+
+- [x] 6.1 Create five visual logo concept options in `docs/ux/references/logo-options.html` for owner selection, including clipboard/checks, carved tree stump, leaf check, summit trail flag, and topographic check.
+- [x] 6.2 Add a repeat-loop icon to the Routines header link and move Create Todo into the right-justified header action group beside the profile menu.
+- [x] 6.3 Add layout/reflow coverage and rerun required verification.
+

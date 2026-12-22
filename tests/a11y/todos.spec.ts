@@ -23,10 +23,7 @@ test('parents can navigate a long assignment and correct form errors from the fo
   await expect(page.getByRole('heading', { name: 'Family Todos' })).toBeFocused();
   await expect(page.getByRole('button', { name: /^Complete A/ })).toHaveAccessibleName(/overdue/i);
   await checkAccessibility(page);
-  await page
-    .getByRole('navigation', { name: 'Application' })
-    .getByRole('link', { name: 'Create Todo' })
-    .click();
+  await page.getByRole('link', { name: 'Create Todo', exact: true }).click();
   await expect(page.getByLabel('Assign to', { exact: true })).toBeEnabled();
   await checkAccessibility(page);
   await page.getByRole('button', { name: 'Create Todo', exact: true }).press('Enter');

@@ -211,7 +211,7 @@ body {
     margin-inline: auto;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'brand account'
+      'brand actions'
       'nav nav';
     align-items: center;
     gap: 0.5rem 0.75rem;
@@ -228,14 +228,47 @@ body {
     gap: 0.25rem;
     font-size: 0.875rem;
   }
+  .app-header__actions {
+    grid-area: actions;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+  }
+  .app-header__actions .todo-create-link {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
   @media (min-width: 768px) {
     .app-header__inner {
       grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'brand nav account';
+      grid-template-areas: 'brand nav actions';
       padding-inline: 1.5rem;
     }
     .app-header__nav {
       justify-content: flex-start;
+    }
+  }
+  @media (max-width: 24rem) {
+    .app-header__inner {
+      gap: 0.45rem 0.35rem;
+      padding-inline: 0.65rem;
+    }
+    .app-header__inner > h1 {
+      gap: 0.35rem;
+      font-size: 1.05rem;
+    }
+    .app-header__actions {
+      gap: 0.25rem;
+    }
+    .app-header__actions .todo-create-link {
+      gap: 0.3rem;
+      padding-inline: 0.55rem;
+      font-size: 0.8rem;
+    }
+    .account-menu__chevron {
+      display: none;
     }
   }
   @media (min-width: 1024px) {
@@ -245,11 +278,11 @@ body {
   }
   .account-menu {
     position: relative;
-    grid-area: account;
-    justify-self: end;
+    flex: 0 0 auto;
   }
   .account-menu__trigger {
     display: inline-flex;
+    min-width: 2.75rem;
     min-height: 2.75rem;
     align-items: center;
     gap: 0.35rem;

@@ -61,10 +61,7 @@ test('a parent assigns a Todo and an independently signed-in child completes it 
   const title = `Pack the library books ${suffix}`;
   await signInLocalParent(page);
   await createLocalChild(page, username, displayName, password);
-  await page
-    .getByRole('navigation', { name: 'Application' })
-    .getByRole('link', { name: 'Create Todo' })
-    .click();
+  await page.getByRole('link', { name: 'Create Todo', exact: true }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('Assign to', { exact: true }).selectOption({ label: displayName });
   await page.getByLabel('Due date (optional)').fill('2000-02-29');

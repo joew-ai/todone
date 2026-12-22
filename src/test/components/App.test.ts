@@ -26,13 +26,24 @@ describe('App', () => {
       await router.isReady();
       const wrapper = mount(App, { global: { plugins: [router] } });
       const navigation = wrapper.get('nav');
-      expect(navigation.findAll('a').map((link) => link.attributes('href'))).toEqual(
+      expect(
+        wrapper
+          .get('header')
+          .findAll('a')
+          .map((link) => link.attributes('href')),
+      ).toEqual(
         role === 'child' ? [app.child.path] : ['/family', '/todos', '/routines', '/todos/new'],
       );
+      expect(navigation.findAll('a').map((link) => link.attributes('href'))).toEqual(
+        role === 'child' ? [app.child.path] : ['/family', '/todos', '/routines'],
+      );
+      if (role === 'parent') expect(navigation.get('a[href="/routines"] svg').exists()).toBe(true);
       expect(navigation.get('[aria-current="page"]').attributes('href')).toBe(
         role === 'child' ? app.child.path : '/family',
       );
       expect(navigation.findAll('button')).toHaveLength(0);
+      if (role === 'parent') expect(wrapper.get('header').text()).toContain('Create Todo');
+      else expect(wrapper.get('header').text()).not.toContain('Create Todo');
       wrapper.unmount();
     },
   );

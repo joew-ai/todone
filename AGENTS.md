@@ -110,6 +110,12 @@
 - Use links for navigation, including row-level and compact navigation. Reserve buttons for mutations, submission, confirmation, or another action that changes state.
 - Make the current route visually unambiguous in persistent navigation. Group primary submit and cancel/navigation controls with deliberate spacing rather than relying on incidental form rhythm.
 - When a compact form does not need the containment of a dialog or focused secondary detail, use a continuous full-width surface rather than a mobile card.
+- Use one shared page-surface treatment across application pages: continuous full-width paper on compact layouts and bordered, rounded paper on medium and wide layouts. Do not tint content reading surfaces with profile color; use neutral modal backdrops.
+- Prefer compact, accessible dropdowns, comboboxes, and autocomplete controls over long radio lists or a button per option (for example assignees, labels, and repeat schedules), retaining native mobile usability and keyboard support.
+- Keep primary role navigation and account/session actions (profile, security, sign-out) in the persistent header/account menu. Avoid duplicate page-level Sign out or dead Refresh controls; provide contextual Try again/Reload actions only for recoverable errors or conflicts.
+- Prefer explicit labelled action buttons with text plus an icon over ambiguous icon-only controls (for example completion). Keep touch targets at least 44px and pair state changes with accessible announcements and rewarding server-confirmed feedback where appropriate.
+- Write user-facing helper and confirmation copy in short, plain, approachable language rather than technical implementation terms.
+- Reuse shared page-surface, form-control, menu, and dialog components/tokens instead of page-specific one-offs, and sweep related pages for consistency when changing a shared pattern.
 
 ## Prohibited actions
 

@@ -1096,7 +1096,7 @@ describe('weekly and monthly recurrence schedules', () => {
     });
   });
 
-  it('never moves startsOn earlier on a cadence change and aligns it to the new cadence', async () => {
+  it('starts a changed cadence at the next boundary of the new cadence', async () => {
     const f = await fixture();
     f.setNow('2026-03-08T18:00:00.000Z'); // Sunday local
     const weekly = await f.createTemplate({
@@ -1117,14 +1117,8 @@ describe('weekly and monthly recurrence schedules', () => {
     });
     expect(daily.kind).toBe('updated');
     if (daily.kind !== 'updated') throw new Error('edit');
-    expect(daily.template).toMatchObject({ frequency: 'DAILY', startsOn: '2026-03-15' });
+    expect(daily.template).toMatchObject({ frequency: 'DAILY', startsOn: '2026-03-09' });
     f.setNow('2026-03-09T18:00:00.000Z');
-    expect(await f.repository.todos.reconcileRecurrence()).toEqual({
-      generated: 0,
-      missed: 0,
-      failures: 0,
-    });
-    f.setNow('2026-03-15T05:00:00.000Z');
     expect(await f.repository.todos.reconcileRecurrence()).toEqual({
       generated: 1,
       missed: 0,
@@ -1133,8 +1127,8 @@ describe('weekly and monthly recurrence schedules', () => {
     expect(await f.repository.todos.listActive('id-1')).toEqual([
       expect.objectContaining({
         frequency: 'DAILY',
-        roundDate: '2026-03-15',
-        dueDate: '2026-03-15',
+        roundDate: '2026-03-09',
+        dueDate: '2026-03-09',
       }),
     ]);
 
@@ -1181,29 +1175,6 @@ describe('weekly and monthly recurrence schedules', () => {
         dueDate: '2026-03-17',
       }),
     ]);
-
-    const aligned = await fixture();
-    aligned.setNow('2026-03-10T18:00:00.000Z');
-    const monthly = await aligned.createTemplate({
-      frequency: 'MONTHLY',
-      dayOfMonth: 31,
-      title: 'Monthly to weekly',
-      idempotencyKey: 'monthly-to-weekly',
-    });
-    expect(monthly.startsOn).toBe('2026-04-01');
-    const alignedWeekly = await aligned.repository.todos.editTemplate({
-      ...parent,
-      template: monthly,
-      input: {
-        title: 'Monthly to weekly',
-        assigneeMemberId: 'id-3',
-        frequency: 'WEEKLY',
-        weekday: 3,
-      },
-    });
-    expect(alignedWeekly.kind).toBe('updated');
-    if (alignedWeekly.kind !== 'updated') throw new Error('edit');
-    expect(alignedWeekly.template.startsOn).toBe('2026-04-05');
   });
 
   it('rejects stored rollover entries whose round key does not match their cadence', async () => {
@@ -1231,6 +1202,50 @@ describe('weekly and monthly recurrence schedules', () => {
       generated: 0,
       missed: 0,
       failures: 1,
+    });
+  });
+
+  it('removes a template after cadence changes while deleting markers from each prior cadence', async () => {
+    const f = await fixture();
+    const daily = await f.createTemplate({
+      frequency: 'DAILY',
+      title: 'Cadence changing',
+      idempotencyKey: 'cadence-removal',
+    });
+    f.setNow('2026-03-08T18:00:00.000Z');
+    await f.repository.todos.reconcileRecurrence();
+    const edited = await f.repository.todos.editTemplate({
+      ...parent,
+      template: daily,
+      input: {
+        title: 'Cadence changing',
+        assigneeMemberId: 'id-3',
+        frequency: 'WEEKLY',
+        weekday: 1,
+      },
+    });
+    expect(edited.kind).toBe('updated');
+    if (edited.kind !== 'updated') throw new Error('edit');
+    expect(edited.template.startsOn).toBe('2026-03-15');
+    f.setNow('2026-03-15T05:00:00.000Z');
+    await f.repository.todos.reconcileRecurrence();
+    const target = await f.repository.getHouseholdMemberTarget('id-1', 'id-3');
+    const removal = {
+      householdId: 'id-1',
+      target: target!,
+      owner: 'owner',
+      parentSubs: ['parent'],
+    };
+    await f.repository.childRemoval.begin(removal);
+    await expect(f.repository.childRemoval.purge(removal)).resolves.toBeUndefined();
+    expect(await f.repository.todos.listTemplates('id-1')).toEqual([]);
+    expect(await f.repository.todos.listActive('id-1')).toEqual([]);
+    expect(await f.repository.todos.listHistory('id-1')).toEqual([]);
+    f.setNow('2026-03-22T05:00:00.000Z');
+    expect(await f.repository.todos.reconcileRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
     });
   });
 

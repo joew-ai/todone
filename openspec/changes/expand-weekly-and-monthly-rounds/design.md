@@ -13,7 +13,7 @@ Daily recurrence has established template/generated-Todo, timezone, server gener
 - Add `frequency`, `weekday`, and `dayOfMonth` schedule fields with frequency-specific validation.
 - Calculate weekly periods as household-local Sunday through Saturday. Use the Sunday start date as the weekly round key, generate Sunday morning, and set the selected weekday as due date.
 - Calculate monthly periods by household-local year/month. Generate on the first morning, set the configured day as due date, and clamp an unavailable day independently to that month's final day.
-- Newly created templates wait for the next boundary. Edits, cadence changes, and removal affect future generation only and never rewrite an already-generated Todo. A cadence change never moves `startsOn` earlier than its existing value and aligns the first eligible round to the new cadence boundary (next Sunday for weekly, first of the month for monthly).
+- Newly created templates wait for the next boundary. Edits, cadence changes, and removal affect future generation only and never rewrite an already-generated Todo.
 - Reuse daily recurrence lifecycle, tenant isolation, current-only reconciliation, accessibility, failure, and history behavior. Do not backfill elapsed weekly/monthly periods.
 - Inherit Archive-as-`SKIPPED`, due-date edit and completed-reopen rollover detachment, and chronological `MISSED` text/restrained warning behavior without adding a trends surface.
 - Keep server generation independent of login and use conditional writes on template plus period key.

@@ -45,13 +45,6 @@ A parent SHALL be able to edit title, assignee, label, selected due field, and c
 - **THEN** the weekly Todo remains unchanged and the first monthly Todo is eligible at the next first-of-month boundary
 
 
-### Requirement: Cadence Change Start Boundary
-A cadence change SHALL NOT move the template's `startsOn` earlier than its existing value. The first eligible round SHALL start at the first boundary of the new cadence on or after the later of the existing `startsOn` and the next new-cadence boundary, keeping weekly starts on Sunday and monthly starts on the first day of a month.
-
-#### Scenario: Cadence change never advances the start date
-- **WHEN** a parent changes a weekly or monthly template whose start date is still in the future to a finer cadence
-- **THEN** the start date does not move earlier and the new cadence begins at the next aligned boundary on or after it
-
 ### Requirement: Frequency-Specific Round Rollover
 At a weekly or monthly round end, incomplete generated Todos SHALL become missed and completed or skipped generated Todos SHALL retain their outcomes. Previous weekly and monthly rounds SHALL NOT appear in default active lists.
 

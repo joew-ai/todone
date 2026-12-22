@@ -83,8 +83,8 @@ export function isValidRecurrenceRoundKey(frequency: unknown, value: unknown): v
 
 export interface RecurrenceScheduleInput {
   frequency?: RecurrenceFrequency;
-  weekday?: number | null;
-  dayOfMonth?: number | null;
+  weekday?: number;
+  dayOfMonth?: number;
 }
 
 export type RecurrenceScheduleField = 'frequency' | 'weekday' | 'dayOfMonth';

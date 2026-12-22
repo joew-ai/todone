@@ -34,7 +34,6 @@ import {
 import {
   householdLocalDate,
   nextRecurrenceBoundary,
-  recurrenceBoundaryOnOrAfter,
   recurrenceDueDate,
   recurrencePeriodEnded,
   recurrenceRoundKey,
@@ -1116,12 +1115,7 @@ export class TodoRepository {
           kind: 'conflict',
           template: await this.getTemplate(template.householdId, template.templateId),
         };
-      const nextBoundary = nextRecurrenceBoundary(
-        schedule.frequency,
-        householdLocalDate(now, timezone),
-      );
-      const candidate = template.startsOn > nextBoundary ? template.startsOn : nextBoundary;
-      nextStartsOn = recurrenceBoundaryOnOrAfter(schedule.frequency, candidate);
+      nextStartsOn = nextRecurrenceBoundary(schedule.frequency, householdLocalDate(now, timezone));
     }
     const next: RecurrenceTemplateRecord = {
       ...template,
@@ -1996,7 +1990,6 @@ async function deleteTemplateRoundMarkers(
   store: ConditionalRecordStore,
   context: ChildRemovalContext,
   templateId: string,
-  templateFrequency?: RecurrenceFrequency,
 ): Promise<void> {
   requireInvariant(store.query);
   const { householdId } = context;
@@ -2011,8 +2004,7 @@ async function deleteTemplateRoundMarkers(
         marker.templateId === templateId &&
           isTodoIdentifier(todoId) &&
           isValidRecurrenceFrequency(frequency) &&
-          isValidRecurrenceRoundKey(frequency, roundDate) &&
-          (templateFrequency === undefined || frequency === templateFrequency),
+          isValidRecurrenceRoundKey(frequency, roundDate),
       );
       writes.push({
         key: roundMarkerKey(householdId, templateId, frequency, roundDate),
@@ -2045,9 +2037,9 @@ export async function removeAssignedRecurrenceTemplates(
         row.sk === templateAssigneePrefix(memberId) + String(templateId) &&
         isTodoIdentifier(templateId),
     );
-    const template = await todos.getTemplate(householdId, templateId);
     await detachPreservedRolloverTodos(store, context, templateId);
-    await deleteTemplateRoundMarkers(store, context, templateId, template?.frequency);
+    await deleteTemplateRoundMarkers(store, context, templateId);
+    const template = await todos.getTemplate(householdId, templateId);
     const writes: ConditionalRecordWrite[] = [removalGuard(context)];
     const templateKeyObj = templateKey(householdId, templateId);
     if (template) {

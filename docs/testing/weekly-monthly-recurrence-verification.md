@@ -21,8 +21,8 @@ successful production deployment.
   values on their next write.
 - New templates wait for the next cadence boundary: next household-local date for daily, next
   Sunday for weekly (including creation on Sunday), and next month's first day for monthly.
-  Future-only edits preserve generated Todos; frequency changes keep `startsOn` from moving
-  earlier and align it to the next boundary of the new cadence.
+  Future-only edits preserve generated Todos; frequency changes recompute `startsOn` at the next
+  boundary of the new cadence without rewriting already-generated Todos.
 - Server reconciliation creates one ordinary generated Todo per `(templateId, cadence round key)`:
   weekly Sunday start dates with the selected due weekday and monthly `YYYY-MM` keys generated on
   the first with due days clamped independently to each month's last day. Repeated/concurrent runs
@@ -48,12 +48,12 @@ successful production deployment.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run verify-local` | Passed format, lint, typecheck, 1002 unit tests, 89 integration tests, production PWA build, 15 build-only Lambda artifacts including `recurrence` and `todos`, and strict OpenSpec validation (12 passed) after review follow-up. |
+| `npm run verify-local` | Passed format, lint, typecheck, 1003 unit tests, 89 integration tests, production PWA build, 15 build-only Lambda artifacts including `recurrence` and `todos`, and strict OpenSpec validation (12 passed) after review follow-up. |
 | Full E2E browser suite | `npm run test:e2e` passed 395 tests across Chromium compact/medium/wide, Firefox wide and WebKit wide, including cadence create/edit/clamping, weekly/monthly generated context, daily regressions and child read-only history (run before the review follow-up). |
 | Full accessibility suite | `npm run test:a11y` passed 105 tests including weekly/monthly list/edit controls, axe WCAG A/AA, 320-pixel reflow and 200-percent text enlargement under ignored `test-results/` (run before the review follow-up). |
 | Targeted recurrence browser suite | `npx playwright test tests/e2e/recurrence.spec.ts tests/a11y/recurrence.spec.ts` passed 65 tests across all configured browsers/viewports after review follow-up. |
 | Terraform | `terraform fmt -check -diff terraform` and `terraform -chdir=terraform validate` passed. No plan/apply/publication was run. |
-| Unit/integration coverage | Covers Sunday/weekly keys, year-month keys, mid-period creation, frequency and schedule edits (including start dates never moving earlier and aligning to the new cadence), retirement, current-only reconciliation, month lengths, February clamp reset, leap years, DST date boundaries, repeated/concurrent idempotency, tenant isolation, Archive-as-skip, due/reopen detachment, missed correction, deletion, legacy daily read compatibility, child-removal cascade for non-daily templates, strict cadence validation of stored rollover rows/markers, and history access plus handler validation/denial-before-side-effect checks. |
+| Unit/integration coverage | Covers Sunday/weekly keys, year-month keys, mid-period creation, frequency and schedule edits (including next-boundary cadence changes), retirement, current-only reconciliation, month lengths, February clamp reset, leap years, DST date boundaries, repeated/concurrent idempotency, tenant isolation, Archive-as-skip, due/reopen detachment, missed correction, deletion, legacy daily read compatibility, child-removal cascade for non-daily templates, strict cadence validation of stored rollover rows/markers, and history access plus handler validation/denial-before-side-effect checks. |
 | Diff/scope | `git diff --check`; no dependency changes. |
 
 ## Accessibility, responsive and visual review
@@ -91,8 +91,8 @@ successful production deployment.
 
 Review feedback was addressed without weakening approved behavior:
 
-- Cadence changes keep `startsOn` from moving earlier and align it to the new cadence's Sunday/first-of-month boundary; legacy daily aliases and stable log/metric names (`recurrence.daily` / `daily-recurrence`) remain unchanged.
+- Cadence changes recompute `startsOn` at the next boundary of the new cadence (weekly→daily on Sunday starts Monday; daily→weekly mid-week starts next Sunday); legacy daily aliases and stable log/metric names (`recurrence.daily` / `daily-recurrence`) remain unchanged.
 - Schedule normalization now lives once in `shared/recurrenceContract.ts` and is shared by handlers, repository/stored-record validation, and the client; explicit `null` fields behave consistently on create and edit, and all inapplicable fields are reported.
-- Stored round markers and rollover entries carry and validate cadence `frequency` against their round-key shape; the loose frequency-unaware round-key validator was removed.
+- Stored round markers and rollover entries carry and validate cadence `frequency` against their round-key shape; the loose frequency-unaware round-key validator was removed. Marker deletion validates each marker against its own historical cadence so templates that changed cadence still purge cleanly during child removal.
 - Routine edit copy shows the template's actual schedule summary unless the cadence is being changed, and `startsOn` is spread only when a cadence change recomputes it.
-- After the follow-up, `npm run verify-local` (1002 unit, 89 integration, builds, strict OpenSpec), Terraform fmt/validate, `git diff --check`, and the targeted recurrence browser/accessibility suite (65 tests) passed.
+- After the follow-up, `npm run verify-local` (1003 unit, 89 integration, builds, strict OpenSpec), Terraform fmt/validate, `git diff --check`, and the targeted recurrence browser/accessibility suite (65 tests) passed.

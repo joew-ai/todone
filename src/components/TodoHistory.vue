@@ -2,7 +2,10 @@
 import { computed } from 'vue';
 import { TodoStatus, type HistoricalTodo, type TodoLabelOption } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
-import { generatedRecurrenceText } from '../presentation/recurrencePresentation';
+import {
+  generatedRecurrenceText,
+  householdLocalDate,
+} from '../presentation/recurrencePresentation';
 import TodoActions from './TodoActions.vue';
 import TodoIdentity from './TodoIdentity.vue';
 
@@ -30,6 +33,40 @@ function labelName(todo: HistoricalTodo) {
 function recurrenceText(todo: HistoricalTodo) {
   return generatedRecurrenceText(todo);
 }
+function historySortTime(todo: HistoricalTodo) {
+  const value = todo.completedAt ?? todo.archivedAt ?? todo.missedAt ?? todo.skippedAt ?? undefined;
+  const parsed = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+const orderedTodos = computed(() =>
+  props.todos
+    .map((todo, index) => ({ todo, index }))
+    .sort((left, right) => {
+      const byTime = historySortTime(right.todo) - historySortTime(left.todo);
+      return byTime !== 0 ? byTime : left.index - right.index;
+    })
+    .map(({ todo }) => todo),
+);
+const dueDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+function formatDueDate(date: string) {
+  return dueDateFormatter.format(new Date(date + 'T00:00:00Z'));
+}
+function completedPastDue(todo: HistoricalTodo) {
+  if (!todo.dueDate || !todo.completedAt) return false;
+  return householdLocalDate(new Date(todo.completedAt), props.timezone) > todo.dueDate;
+}
+function dueDateText(todo: HistoricalTodo) {
+  if (!todo.dueDate) return '';
+  const formatted = formatDueDate(todo.dueDate);
+  return completedPastDue(todo)
+    ? copy.completedOverdue.replace('{date}', formatted)
+    : copy.due.replace('{date}', formatted);
+}
 const formatter = computed(() => {
   const options: Intl.DateTimeFormatOptions = {
     year: 'numeric',
@@ -50,19 +87,26 @@ const formatter = computed(() => {
 </script>
 <template>
   <p v-if="refreshing" role="status" class="status-region">{{ copy.refreshing }}</p>
-  <div v-if="!todos.length" class="min-h-40">
+  <div v-if="!orderedTodos.length" class="min-h-40">
     <h3 class="page-heading text-xl">
       {{ filtered ? copy.filteredHistoryEmpty : copy.historyEmpty }}
     </h3>
     <p v-if="!filtered" class="body-secondary mt-2">{{ copy.historyHelp }}</p>
   </div>
   <ol v-else class="todo-rows">
-    <li v-for="todo in todos" :key="todo.todoId" class="history-row">
+    <li v-for="todo in orderedTodos" :key="todo.todoId" class="history-row">
       <div class="min-w-0">
         <h3 class="todo-title">{{ todo.title }}</h3>
         <p v-if="labelName(todo)" class="todo-label">{{ labelName(todo) }}</p>
         <p v-if="recurrenceText(todo)" class="todo-recurrence body-secondary">
           {{ recurrenceText(todo) }}
+        </p>
+        <p
+          v-if="todo.dueDate"
+          class="todo-due history-due"
+          :class="{ 'todo-due--late': completedPastDue(todo) }"
+        >
+          {{ dueDateText(todo) }}
         </p>
         <p
           v-if="todo.status === TodoStatus.missed"

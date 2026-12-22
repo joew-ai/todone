@@ -797,6 +797,9 @@ body {
     grid-area: actions;
     align-self: center;
   }
+  .todo-more--placeholder {
+    visibility: hidden;
+  }
   .todo-action-panel {
     grid-column: 1/-1;
     margin-top: 0.65rem;
@@ -956,6 +959,9 @@ body {
   }
   .history-row .todo-label {
     margin-top: 0.15rem;
+  }
+  .history-due {
+    margin-top: 0.25rem;
   }
   .todo-filters {
     display: grid;

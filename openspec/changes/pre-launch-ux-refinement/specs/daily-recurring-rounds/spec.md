@@ -19,11 +19,11 @@ Changing a routine start date or cadence SHALL affect future generation only. An
 - **THEN** existing generated Todos are preserved and later generation follows the new future boundary
 
 ### Requirement: Child Routine Visibility
-An active child SHALL be able to open a read-only Routines tab from My Todos that lists only active routine templates assigned to that child. The server SHALL filter the routine list by the caller's member scope and return empty contextual management actions for children; retired and sibling routines SHALL NOT be returned.
+An active child SHALL be able to open a read-only Routines tab from My Todos that lists only active routine templates assigned to that child. Child header navigation SHALL NOT expose a Routines link. The server SHALL filter the routine list by the caller's member scope and return empty contextual management actions for children; retired and sibling routines SHALL NOT be returned.
 
 #### Scenario: Child views their routines
 - **WHEN** an active child opens the Routines tab from My Todos
-- **THEN** only their own active assigned routines appear without create, edit, or retire controls
+- **THEN** only their own active assigned routines appear without create, edit, or retire controls and the header has no Routines link
 
 #### Scenario: Child requests sibling routines
 - **WHEN** an active child reads the routine list for a household containing sibling or retired routines

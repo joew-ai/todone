@@ -79,8 +79,8 @@ The UI does not claim a Todo is complete before server confirmation. While submi
 - **Member identity:** Show display name plus color; show username and role only on surfaces that require them. Recovery email is private to its owning parent.
 - **Todo controls:** Accessible names include title and relevant due, assignee, completion, or recurrence status without producing excessively repetitive list speech. The visible Done pill keeps a minimum 44px touch target and explicit Done text; completion never relies on icon or color alone.
 - **Assignees and schedules:** Assign to and Repeat use labeled native select controls; profile color is supplemental and never the sole identity signal. Routine Start date uses a native date input with visible helper text describing the resolved first date.
-- **Comboboxes and suggestions:** Label selection uses a labelled combobox with an associated listbox, `aria-activedescendant`, Up/Down/Enter/Escape keys, a removable selected-label chip, no-match text, and an inline Create “name” option separated from existing labels. Timezone controls retain native select semantics.
-- **History:** Status, actor, and timestamp have visible text. Chronological order is also DOM order.
+- **Comboboxes and suggestions:** Label selection uses a labelled combobox with an associated listbox, `aria-activedescendant`, Up/Down/Enter/Escape keys, a removable selected-label chip, and an inline Create “name” option directly below the input; no separate no-match or duplicate-existing message is rendered. Timezone controls retain native select semantics.
+- **History:** Status, actor, timestamp, and original due date have visible text. History sorts by completion date descending in DOM order. Completed-past-due rows show a red `Completed overdue` text indication plus their due date, never color alone.
 - **Dialogs:** Use a labelled modal dialog, contain focus while open, allow explicit cancel, and do not close from an accidental background click during destructive confirmation.
 
 ## Verification ownership

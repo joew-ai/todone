@@ -23,3 +23,13 @@
 - [x] 4.2 Update Playwright and accessibility tests for labels, assignees, schedules, header account menu, child routines, and removed Refresh buttons.
 - [x] 4.3 Run format check, lint, typecheck, unit tests, integration tests, build, Playwright E2E, accessibility checks, and review representative screenshots.
 - [x] 4.4 Update product/UX/security/architecture/verification documentation and reconcile this OpenSpec change.
+
+## 5. Pre-Launch Follow-Up
+
+- [x] 5.1 Remove separate no-match and duplicate-existing label messages above the combobox options.
+- [x] 5.2 Preserve the trailing action area during completion so the Done control stays in place, and move completion status feedback to a visually hidden live region.
+- [x] 5.3 Hide the Routines link in the child header while keeping the My Todos Routines tab.
+- [x] 5.4 Sort active Todo lists by due date descending with undated Todos last; sort child and parent history by completion date descending.
+- [x] 5.5 Show original due dates in history and a red overdue indication for completed-past-due Todos.
+- [x] 5.6 Add unit, E2E, and accessibility coverage and rerun required verification.
+

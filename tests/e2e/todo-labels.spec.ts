@@ -31,7 +31,6 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
   await expect(page.getByRole('alert')).toContainText('Enter a label of 1 to 40 characters.');
   await expect(page.getByRole('listbox').getByRole('option', { name: /^Create “/ })).toHaveCount(0);
   await label.fill('Morning');
-  await expect(page.getByText('No labels match “Morning”.')).toBeVisible();
   await page
     .getByRole('listbox')
     .getByRole('option', { name: 'Create “Morning”', exact: true })
@@ -55,7 +54,6 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
   await title.fill('Pack a bag');
   await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   await labelInput(page).fill('bedtime');
-  await expect(page.getByText('“Bedtime” already exists. Select it to use it.')).toBeVisible();
   await expect(page.getByRole('listbox').getByRole('option', { name: /^Create “/ })).toHaveCount(0);
   await page.getByRole('listbox').getByRole('option', { name: 'Bedtime', exact: true }).click();
   await page.getByRole('button', { name: 'Create Todo', exact: true }).click();

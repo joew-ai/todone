@@ -118,13 +118,10 @@
       'labelClear': 'Clear label',
       'labelLoading': 'Loading labels…',
       'labelLoadFailed': 'We couldn’t load labels. Try again.',
-      'labelNoMatches': 'No labels match “{query}”.',
-      'labelEmpty': 'No labels yet. Type a name to create one.',
       'labelCreate': 'Create “{name}”',
       'labelCreating': 'Creating label…',
       'labelCreateFailed': 'We couldn’t create this label. Try again.',
       'labelSelect': '{name}',
-      'labelExists': '“{name}” already exists. Select it to use it.',
       'labelCreated': 'Label created.',
       'labelCleared': 'Label cleared.',
       'allLabels': 'All labels',
@@ -170,6 +167,7 @@
       'undoneDetached': 'Completion undone. This round is now ordinary active work.',
       'dueDetachHelp': 'Changing the due date detaches this round from routine rollover.',
       'corrected': 'Marked completed.',
+      'completedOverdue': 'Completed overdue · Due {date}',
     },
   'routines':
     {

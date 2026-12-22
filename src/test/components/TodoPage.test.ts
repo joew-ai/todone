@@ -287,6 +287,45 @@ describe('Todo lists', () => {
     ).toEqual([expect.stringContaining('@jamie-one'), expect.stringContaining('@jamie-two')]);
   });
 
+  it('orders active Todos by due date descending with undated Todos last', async () => {
+    const list = data();
+    list.todos = [
+      { ...todo, todoId: 'undated', title: 'Undated', dueDate: undefined },
+      { ...todo, todoId: 'early', title: 'Early', dueDate: '2026-12-01' },
+      { ...todo, todoId: 'latest', title: 'Latest', dueDate: '2026-12-20' },
+      { ...todo, todoId: 'middle', title: 'Middle', dueDate: '2026-12-10' },
+    ];
+    const { wrapper } = await fixture('/todos', false, list);
+    expect(wrapper.findAll('.todo-title').map((node) => node.text())).toEqual([
+      'Latest',
+      'Middle',
+      'Early',
+      'Undated',
+    ]);
+  });
+
+  it('keeps the action area stable during completion and announces without showing status text', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const list = data();
+    list.todos = [{ ...todo, allowedActions: [Capability.todoComplete, Capability.todoEdit] }];
+    const { wrapper } = await fixture('/todos', true, list);
+    expect(wrapper.find('.todo-more').exists()).toBe(true);
+    vi.mocked(completeTodo).mockResolvedValue({
+      kind: 'success',
+      data: { todoId: 'first', alreadyCompleted: false },
+    });
+    await wrapper.get('.todo-complete').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.todo-more--placeholder').exists()).toBe(true);
+    const status = wrapper
+      .findAll('[role=status]')
+      .find((node) => node.text().includes('Completed Read a book.'))!;
+    expect(status.classes()).toContain('sr-only');
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(wrapper.find('.todo-more--placeholder').exists()).toBe(false);
+  });
+
   it('chooses stable effects and allows immediate completion of the next Todo', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { wrapper } = await fixture();
@@ -409,6 +448,65 @@ describe('Todo corrections and history', () => {
     expect(wrapper.findAll('li')).toHaveLength(1);
     expect(wrapper.text()).toContain('Completion undone.');
     expect(document.activeElement).toBe(wrapper.get('h2').element);
+  });
+
+  it('orders history by completion date descending and marks completed-past-due Todos with original due dates', async () => {
+    const base = {
+      ...todo,
+      assignee: profile,
+      status: TodoStatus.complete,
+      completedBy: profile,
+      allowedActions: [],
+    };
+    const older = {
+      ...base,
+      todoId: 'older',
+      title: 'Older completed',
+      dueDate: '2026-12-05',
+      completedAt: '2026-12-02T18:00:00.000Z',
+    };
+    const late = {
+      ...base,
+      todoId: 'late',
+      title: 'Late completed',
+      dueDate: '2026-12-10',
+      completedAt: '2026-12-12T18:00:00.000Z',
+    };
+    const archivedEarly = {
+      ...base,
+      todoId: 'archived-early',
+      title: 'Archived completed early',
+      status: TodoStatus.archived,
+      preArchiveStatus: TodoStatus.complete,
+      dueDate: '2026-12-01',
+      completedAt: '2026-12-03T18:00:00.000Z',
+      archivedAt: '2026-12-28T18:00:00.000Z',
+      archivedBy: profile,
+    };
+    vi.mocked(listTodoHistory).mockResolvedValueOnce({
+      kind: 'success',
+      data: { todos: [older, archivedEarly, late], labels: [] },
+    });
+    const { wrapper } = await fixture('/todos/history');
+    expect(wrapper.findAll('.history-row .todo-title').map((node) => node.text())).toEqual([
+      'Late completed',
+      'Archived completed early',
+      'Older completed',
+    ]);
+    const lateRow = wrapper
+      .findAll('.history-row')
+      .find((row) => row.text().includes('Late completed'))!;
+    expect(lateRow.get('.history-due').classes()).toContain('todo-due--late');
+    expect(lateRow.get('.history-due').text()).toBe('Completed overdue · Due Dec 10, 2026');
+    const archivedRow = wrapper
+      .findAll('.history-row')
+      .find((row) => row.text().includes('Archived completed early'))!;
+    expect(archivedRow.get('.history-due').classes()).toContain('todo-due--late');
+    const olderRow = wrapper
+      .findAll('.history-row')
+      .find((row) => row.text().includes('Older completed'))!;
+    expect(olderRow.get('.history-due').classes()).not.toContain('todo-due--late');
+    expect(olderRow.get('.history-due').text()).toBe('Due Dec 5, 2026');
   });
 
   it('distinguishes read failure, retry and empty history', async () => {

@@ -156,3 +156,53 @@ test('edit clears the date, then a competing edit preserves the draft and shows 
     ),
   ).not.toContain('Collect cardboard');
 });
+
+test('history orders by completion date and flags completed-past-due Todos with their original due date', async ({
+  page,
+}) => {
+  const completedBase = {
+    ...completed,
+    allowedActions: [],
+  };
+  const late = {
+    ...completedBase,
+    todoId: 'late-done',
+    title: 'Late done',
+    dueDate: '2026-12-10',
+    completedAt: '2026-12-12T18:00:00.000Z',
+  };
+  const archivedEarly = {
+    ...completedBase,
+    todoId: 'archived-early',
+    title: 'Archived early',
+    status: TodoStatus.archived,
+    preArchiveStatus: TodoStatus.complete,
+    dueDate: '2026-12-01',
+    completedAt: '2026-12-03T18:00:00.000Z',
+    archivedAt: '2026-12-28T18:00:00.000Z',
+    archivedBy: archived.archivedBy,
+    allowedActions: [],
+  };
+  const onTime = {
+    ...completedBase,
+    todoId: 'on-time',
+    title: 'On time',
+    dueDate: '2026-12-05',
+    completedAt: '2026-12-02T18:00:00.000Z',
+  };
+  await historyFixture(page, [onTime, archivedEarly, late]);
+  await link(page, 'History').click();
+  await expect(page.locator('.history-row .todo-title')).toHaveText([
+    'Late done',
+    'Archived early',
+    'On time',
+  ]);
+  const lateRow = page.locator('.history-row').filter({ hasText: 'Late done' });
+  await expect(lateRow.locator('.history-due')).toHaveClass(/todo-due--late/);
+  await expect(lateRow.locator('.history-due')).toHaveText('Completed overdue · Due Dec 10, 2026');
+  const archivedRow = page.locator('.history-row').filter({ hasText: 'Archived early' });
+  await expect(archivedRow.locator('.history-due')).toHaveClass(/todo-due--late/);
+  const onTimeRow = page.locator('.history-row').filter({ hasText: 'On time' });
+  await expect(onTimeRow.locator('.history-due')).not.toHaveClass(/todo-due--late/);
+  await expect(onTimeRow.locator('.history-due')).toHaveText('Due Dec 5, 2026');
+});

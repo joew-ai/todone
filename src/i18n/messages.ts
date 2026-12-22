@@ -186,13 +186,10 @@ interface EnglishMessages {
     labelClear: string;
     labelLoading: string;
     labelLoadFailed: string;
-    labelNoMatches: string;
-    labelEmpty: string;
     labelCreate: string;
     labelCreating: string;
     labelCreateFailed: string;
     labelSelect: string;
-    labelExists: string;
     labelCreated: string;
     labelCleared: string;
     allLabels: string;
@@ -238,6 +235,7 @@ interface EnglishMessages {
     undoneDetached: string;
     dueDetachHelp: string;
     corrected: string;
+    completedOverdue: string;
   };
   routines: {
     nav: string;

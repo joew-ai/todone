@@ -25,7 +25,7 @@ Every data-backed surface distinguishes the state of its read and mutation. A ge
 
 Initial loading uses skeletons only when their geometry matches final content; otherwise use a labelled progress region. Skeletons are hidden from assistive technology and paired with loading text. A normal load does not shift the page's primary controls.
 
-An empty state is based on a successful response, never on a failed or pending request. Permission failures do not masquerade as empty household lists. Refresh failures retain last confirmed content with stale/retry language unless the session or authorization can no longer be trusted.
+An empty state is based on a successful response, never on a failed or pending request. Permission failures do not masquerade as empty household lists. Reload failures retain last confirmed content with stale/retry language unless the session or authorization can no longer be trusted.
 
 ## Forms
 
@@ -58,7 +58,7 @@ Routine create/edit includes a labeled Start date date picker whose helper displ
 
 ## Todo completion control
 
-The visible completion control is a labelled Done pill with a check icon, at least a 44px touch target, a clear disabled/saving state, and the existing confirmed celebration/removal/focus behavior. The accompanying shared reference document `docs/ux/references/completion-controls.html` explores Done pill, check+label, full-width bar, and swipe-row options for owner selection; the implemented default is the Done pill.
+The visible completion control is a labelled Done pill with a check icon, at least a 44px touch target, a clear disabled/saving state, and the existing confirmed celebration/removal/focus behavior. The trailing action column retains its width while the controls are replaced, so the Done button does not shift during celebration. Completion/status announcements are visually hidden live-region text, not a visible status line above the list. The accompanying shared reference document `docs/ux/references/completion-controls.html` explores Done pill, check+label, full-width bar, and swipe-row options for owner selection; the implemented default is the Done pill.
 
 ## Focus after list changes
 

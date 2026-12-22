@@ -338,6 +338,11 @@ test('a child sees their own routines read-only from the My Todos tab', async ({
   );
   await signInSynthetic(page, 'childtwo');
   await expect(page.getByRole('heading', { name: 'My Todos', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Application' })
+      .getByRole('link', { name: 'Routines', exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Todo views' })
     .getByRole('link', { name: 'Routines', exact: true })

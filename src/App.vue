@@ -68,7 +68,10 @@ const showAccountMenu = computed(() => activeMembership.value !== null);
           }}
         </RouterLink>
         <RouterLink
-          v-if="hasCapability(activeCapabilities, Capability.recurrenceTemplateRead)"
+          v-if="
+            hasCapability(activeCapabilities, Capability.recurrenceTemplateRead) &&
+            hasCapability(activeCapabilities, Capability.recurrenceTemplateCreate)
+          "
           :to="{ name: AppRouteName.routines }"
           class="app-navigation-link"
           :class="{ 'router-link-exact-active': inRoutineSection }"

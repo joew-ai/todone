@@ -106,7 +106,7 @@ describe('TodoLabelField', () => {
     await input.setValue('Morning');
     await vi.advanceTimersByTimeAsync(200);
     await flushPromises();
-    expect(wrapper.text()).toContain('No labels match “Morning”.');
+    expect(wrapper.find('[role="listbox"]').text()).toContain('Create “Morning”');
     await input.trigger('keydown', { key: 'Enter' });
     await flushPromises();
     expect(createTodoLabel).toHaveBeenCalledWith(expect.anything(), 'Morning');

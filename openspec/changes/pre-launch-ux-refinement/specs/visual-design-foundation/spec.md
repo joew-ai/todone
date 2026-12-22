@@ -25,11 +25,22 @@ All signed-in application pages SHALL share one content-surface treatment: conti
 - **THEN** the dialog surface remains opaque paper and the backdrop is neutral warm gray
 
 ### Requirement: Explicit Completion Control
-An active Todo with completion permission SHALL present a visible labelled Done pill with a check icon and sufficient touch target, alongside the overflow actions. Confirmation SHALL retain the existing server-confirmed pop, nature-inspired burst, completion status, focused next action, and reduced-motion outcome.
+An active Todo with completion permission SHALL present a visible labelled Done pill with a check icon and sufficient touch target, alongside the overflow actions. Confirmation SHALL retain the existing server-confirmed pop, nature-inspired burst, focused next action, and reduced-motion outcome.
 
 #### Scenario: Child completes a Todo on mobile
 - **WHEN** a child activates the labelled Done pill on a compact viewport
-- **THEN** the control shows a saving/disabled state, celebrates only after server confirmation, announces completion, advances focus, and removes the row
+- **THEN** the control shows a saving/disabled state, celebrates only after server confirmation, advances focus, and removes the row
+
+### Requirement: Stable Completion Layout and Announcement
+The trailing action area SHALL retain its width while completing so the Done control stays in place. Completion status SHALL be announced only through a visually hidden live region rather than visible text above the list.
+
+#### Scenario: Parent completes a Todo with row actions
+- **WHEN** a parent activates Done while the row has an overflow actions button
+- **THEN** the action area keeps its width during confirmation so the Done pill remains in place through the celebration before removal
+
+#### Scenario: Completion announcement does not shift the list
+- **WHEN** completion succeeds
+- **THEN** the completion message remains available to assistive technology without inserting visible status text above the list
 
 #### Scenario: Completion conflicts
 - **WHEN** completion fails because another change won

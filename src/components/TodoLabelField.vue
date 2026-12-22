@@ -61,7 +61,6 @@ const selected = computed(() =>
   props.modelValue ? labels.value.find((label) => label.labelId === props.modelValue) : undefined,
 );
 const selectedName = computed(() => selected.value?.displayName ?? '');
-const panelOpen = computed(() => open.value && !props.disabled);
 const optionList = computed<Option[]>(() => {
   const options: Option[] = suggestions.value.map((label, index) => ({
     kind: 'label',
@@ -78,6 +77,17 @@ const optionList = computed<Option[]>(() => {
   }
   return options;
 });
+const panelOpen = computed(
+  () =>
+    open.value &&
+    !props.disabled &&
+    (loading.value ||
+      loadError.value ||
+      overLimit.value ||
+      optionList.value.length > 0 ||
+      !!fieldError.value ||
+      !!createError.value),
+);
 const activeOptionId = computed(() =>
   panelOpen.value && activeIndex.value >= 0 ? optionList.value[activeIndex.value]?.id : undefined,
 );
@@ -382,15 +392,6 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <template v-else>
-          <p v-if="!suggestions.length && !trimmed" role="status" class="label-combobox__status">
-            {{ copy.labelEmpty }}
-          </p>
-          <p v-else-if="exactMatch" class="label-combobox__status">
-            {{ copy.labelExists.replace('{name}', () => exactMatch!.displayName) }}
-          </p>
-          <p v-else-if="!suggestions.length && trimmed && validName" class="label-combobox__status">
-            {{ copy.labelNoMatches.replace('{query}', () => trimmed) }}
-          </p>
           <ul
             v-if="optionList.length"
             :id="`${inputId}-listbox`"

@@ -209,3 +209,31 @@ for (const alreadyCompleted of [true, false]) {
     },
   );
 }
+
+test('active Todo lists sort by due date descending with undated Todos last', async ({ page }) => {
+  await openTodos(page, 'parentone', [
+    {
+      ...nextTodo,
+      todoId: 'undated',
+      title: 'No due date',
+      dueDate: undefined,
+      assigneeMemberId: assignee.memberId,
+    },
+    {
+      ...firstTodo,
+      todoId: 'early',
+      title: 'Early due',
+      dueDate: '2000-02-29',
+      assigneeMemberId: assignee.memberId,
+    },
+    {
+      ...nextTodo,
+      todoId: 'late',
+      title: 'Late due',
+      dueDate: '2030-01-15',
+      assigneeMemberId: assignee.memberId,
+    },
+  ]);
+  await page.getByRole('link', { name: 'Todos', exact: true }).click();
+  await expect(page.locator('.todo-title')).toHaveText(['Late due', 'Early due', 'No due date']);
+});

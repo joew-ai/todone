@@ -75,6 +75,22 @@ function present(todo: ActiveTodo) {
   });
   return { ...todo, due, overdue, labelName, recurrence };
 }
+function compareDueDateDescending(left: { dueDate?: string }, right: { dueDate?: string }) {
+  if (left.dueDate && right.dueDate) return right.dueDate.localeCompare(left.dueDate);
+  if (left.dueDate) return -1;
+  if (right.dueDate) return 1;
+  return 0;
+}
+function hasRowActions(todo: ActiveTodo) {
+  return [
+    Capability.todoEdit,
+    Capability.todoArchive,
+    Capability.todoDelete,
+    Capability.todoReopen,
+    Capability.todoRestore,
+    Capability.recurrenceMissedCorrect,
+  ].some((action) => hasCapability(todo.allowedActions, action));
+}
 // Keep date formatting independent of mutation feedback.
 const datedGroups = computed(() => {
   const members = props.list.members.map((member) => ({
@@ -83,6 +99,7 @@ const datedGroups = computed(() => {
   }));
   const byId = new Map(members.map((group) => [group.member.memberId, group]));
   for (const todo of props.list.todos) byId.get(todo.assigneeMemberId)?.todos.push(present(todo));
+  for (const group of members) group.todos.sort(compareDueDateDescending);
   return members;
 });
 const groups = computed(() =>
@@ -196,12 +213,7 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
 </script>
 
 <template>
-  <p
-    role="status"
-    aria-atomic="true"
-    class="status-region break-words"
-    :class="{ 'sr-only': !announcement && !refreshing }"
-  >
+  <p role="status" aria-atomic="true" class="sr-only">
     {{ refreshing ? copy.refreshing : announcement }}
   </p>
   <h3 v-if="filtered && empty" class="page-heading text-xl">{{ copy.filteredEmpty }}</h3>
@@ -279,6 +291,11 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                 @writing="setChanging"
                 @reload="emit('reload', $event)"
                 @unavailable="emit('unavailable', $event)"
+              />
+              <span
+                v-else-if="hasRowActions(todo)"
+                class="todo-more todo-more--placeholder"
+                aria-hidden="true"
               />
               <div v-if="todo.outcome === 'conflict'" class="todo-retry">
                 <p role="alert" class="text-danger">

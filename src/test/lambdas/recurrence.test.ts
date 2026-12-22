@@ -121,6 +121,79 @@ describe('daily recurrence domain and repository', () => {
     expect(await f.repository.todos.listActive('id-1')).toEqual([todo]);
   });
 
+  it('honors a later requested start date and clamps weekly and monthly starts to cadence boundaries', async () => {
+    const f = await fixture();
+    const future = await f.createTemplate({ startsOn: '2026-03-15' });
+    expect(future.startsOn).toBe('2026-03-15');
+    f.setNow('2026-03-14T18:00:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toEqual({
+      generated: 0,
+      missed: 0,
+      failures: 0,
+    });
+    f.setNow('2026-03-15T05:30:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toMatchObject({
+      generated: 1,
+      failures: 0,
+    });
+    expect((await f.repository.todos.listActive('id-1'))[0]).toMatchObject({
+      dueDate: '2026-03-15',
+      roundDate: '2026-03-15',
+    });
+    const weekly = await f.createTemplate({
+      idempotencyKey: 'weekly-future',
+      frequency: 'WEEKLY',
+      weekday: 1,
+      startsOn: '2026-03-10',
+    });
+    expect(weekly.startsOn).toBe('2026-03-22');
+    const monthly = await f.createTemplate({
+      idempotencyKey: 'monthly-future',
+      frequency: 'MONTHLY',
+      dayOfMonth: 15,
+      startsOn: '2026-04-10',
+    });
+    expect(monthly.startsOn).toBe('2026-05-01');
+  });
+
+  it('updates a template start date for future rounds without rewriting existing generated work', async () => {
+    const f = await fixture();
+    const created = await f.createTemplate();
+    f.setNow('2026-03-08T06:30:00.000Z');
+    expect(await f.repository.todos.reconcileDailyRecurrence()).toMatchObject({ generated: 1 });
+    const edited = await f.repository.todos.editTemplate({
+      callerSub: 'parent',
+      callerMemberId: 'id-2',
+      template: created,
+      input: {
+        title: created.title,
+        assigneeMemberId: created.assigneeMemberId,
+        frequency: created.frequency,
+        startsOn: '2026-03-20',
+      },
+    });
+    expect(edited.kind).toBe('updated');
+    if (edited.kind !== 'updated') throw new Error('expected update');
+    expect(edited.template.startsOn).toBe('2026-03-20');
+    expect((await f.repository.todos.listActive('id-1'))[0]).toMatchObject({
+      dueDate: '2026-03-08',
+      version: 1,
+    });
+    const unchanged = await f.repository.todos.editTemplate({
+      callerSub: 'parent',
+      callerMemberId: 'id-2',
+      template: edited.template,
+      input: {
+        title: 'Updated title',
+        assigneeMemberId: edited.template.assigneeMemberId,
+        frequency: edited.template.frequency,
+        startsOn: edited.template.startsOn,
+      },
+    });
+    expect(unchanged.kind).toBe('updated');
+    if (unchanged.kind === 'updated') expect(unchanged.template.startsOn).toBe('2026-03-20');
+  });
+
   it('converges repeated and concurrent generation to one occurrence per local date', async () => {
     const f = await fixture();
     await f.createTemplate();

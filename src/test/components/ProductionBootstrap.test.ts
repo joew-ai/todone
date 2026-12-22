@@ -843,8 +843,11 @@ describe('ProductionBootstrap', () => {
     await flushPromises();
 
     const actions = wrapper.get('.family-page__heading .family-page__actions');
-    expect(actions.get('a').text()).toBe('Create child account');
-    expect(actions.get('button').text()).toBe('Sign out');
+    expect(actions.findAll('a').map((link) => link.text())).toEqual([
+      'Create child account',
+      'Add a parent',
+    ]);
+    expect(actions.find('button').exists()).toBe(false);
     expect(
       wrapper
         .find('.family-page__heading')
@@ -863,7 +866,7 @@ describe('ProductionBootstrap', () => {
     expect(wrapper.get('option[value="Africa/Abidjan"]').exists()).toBe(true);
   });
 
-  it('clears private rendered state on sign-out', async () => {
+  it('clears private rendered state on sign-out from an error surface', async () => {
     restoreSession.mockResolvedValue({
       idToken: 'token',
       accessToken: 'access',
@@ -883,10 +886,16 @@ describe('ProductionBootstrap', () => {
         },
       },
     });
-    fetchFamilyMembers.mockResolvedValue({ kind: 'success', data: { members: [] } });
+    fetchFamilyMembers.mockResolvedValue({
+      kind: 'error',
+      recoverable: true,
+      denied: false,
+      conflict: false,
+      message: 'recoverable',
+    });
     const wrapper = mountBootstrap();
     await flushPromises();
-    expect(wrapper.text()).toContain('River House');
+    expect(wrapper.text()).toContain('We could not load your family.');
     restoreSession.mockResolvedValue(null);
     await wrapper
       .findAll('button')

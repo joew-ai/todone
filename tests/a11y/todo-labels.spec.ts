@@ -41,17 +41,19 @@ test('label suggestions, create and clear controls are accessible at compact ref
     .getByRole('link', { name: 'Create Todo' })
     .click();
   await page.getByLabel('Title', { exact: true }).fill('Read a chapter');
-  await page.getByRole('radio', { name: assignee.displayName }).check();
+  await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   const label = page.getByLabel('Label (optional)', { exact: true });
   await label.fill('be');
-  await expect(page.getByRole('button', { name: 'Select Bedtime', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('listbox').getByRole('option', { name: 'Bedtime', exact: true }),
+  ).toBeVisible();
   await checkAccessibility(page, info, 'label-suggestions');
-  await page.getByRole('button', { name: 'Select Bedtime', exact: true }).click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Bedtime', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Clear label', exact: true })).toBeVisible();
   await checkAccessibility(page, info, 'label-selected');
   await label.fill('Noon');
   await expect(
-    page.getByRole('button', { name: 'Create label “Noon”', exact: true }),
+    page.getByRole('listbox').getByRole('option', { name: 'Create “Noon”', exact: true }),
   ).toBeVisible();
   await checkAccessibility(page, info, 'label-create');
 });

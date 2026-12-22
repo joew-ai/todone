@@ -7,6 +7,7 @@ import {
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { installSessionHttpFixture, signInSynthetic } from '../helpers/browserSession';
+import { clickAccountLink } from '../helpers/accountMenu';
 test('parent creation preserves canonical history and keeps email outside URL/history with accessible fields', async ({
   page,
   context,
@@ -140,7 +141,7 @@ test('recovery email remains private and unchanged while replacement waits for v
     return route.fulfill({ status: 202, json: {} });
   });
   await signInSynthetic(page);
-  await page.getByRole('link', { name: 'Security settings', exact: true }).click();
+  await clickAccountLink(page, 'Security settings');
   await expect(page).toHaveURL(/\/security$/);
   await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible();
   await page.getByLabel('Recovery email', { exact: true }).fill('replacement@example.test');

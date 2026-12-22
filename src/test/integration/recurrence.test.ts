@@ -134,7 +134,9 @@ describe('recurrence template HTTP contracts and authorization', () => {
     expect(target).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
 
-    expect((await listRecurrenceTemplatesHandler(request('child'), d)).statusCode).toBe(403);
+    const childListBefore = await listRecurrenceTemplatesHandler(request('child'), d);
+    expect(childListBefore.statusCode).toBe(200);
+    expect(JSON.parse(childListBefore.body!)).toEqual({ templates: [], labels: [] });
     const outsiderList = await listRecurrenceTemplatesHandler(request('outsider'), d);
     expect(outsiderList.statusCode).toBe(200);
     expect(JSON.parse(outsiderList.body!)).toEqual({ templates: [], labels: [] });
@@ -202,10 +204,57 @@ describe('recurrence template HTTP contracts and authorization', () => {
     const list = await listRecurrenceTemplatesHandler(request('parent'), d);
     expect(list.statusCode).toBe(200);
     expect(JSON.parse(list.body!)).toMatchObject({ templates: [created], labels: [] });
+    const childList = await listRecurrenceTemplatesHandler(request('child'), d);
+    expect(childList.statusCode).toBe(200);
+    expect(JSON.parse(childList.body!).templates).toEqual([{ ...created, allowedActions: [] }]);
     expect(create).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toMatch(
       /Read together|id-3|Robin/,
     );
+  });
+
+  it('limits children to their own active routines and keeps management actions empty', async () => {
+    const d = await fixture();
+    const own = await createTemplate(d, 'own-routine');
+    const sibling = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Sibling routine', assigneeMemberId: 'id-4' },
+        key: 'sibling-routine',
+      }),
+      d,
+    );
+    expect(sibling.statusCode).toBe(201);
+    const retired = await retireRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'DELETE',
+        templateId: own.templateId,
+        body: { version: 1 },
+      }),
+      d,
+    );
+    expect(retired.statusCode).toBe(200);
+    const childList = await listRecurrenceTemplatesHandler(request('child'), d);
+    expect(childList.statusCode).toBe(200);
+    expect(JSON.parse(childList.body!).templates).toEqual([]);
+    const siblingCreate = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Child routine', assigneeMemberId: 'id-3' },
+        key: 'child-routine',
+      }),
+      d,
+    );
+    expect(siblingCreate.statusCode).toBe(201);
+    const visible = await listRecurrenceTemplatesHandler(request('child'), d);
+    const visibleTemplates = JSON.parse(visible.body!).templates;
+    expect(visibleTemplates).toHaveLength(1);
+    expect(visibleTemplates[0]).toMatchObject({
+      title: 'Child routine',
+      assigneeMemberId: 'id-3',
+      allowedActions: [],
+    });
+    expect(JSON.stringify(visibleTemplates)).not.toContain('Sibling routine');
   });
 
   it('validates cadence fields before side effects and returns weekly/monthly schedules', async () => {
@@ -223,6 +272,8 @@ describe('recurrence template HTTP contracts and authorization', () => {
       [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 0 }, 'dayOfMonth'],
       [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 32 }, 'dayOfMonth'],
       [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 5, weekday: 1 }, 'weekday'],
+      [{ ...draft, startsOn: '2026-02-30' }, 'startsOn'],
+      [{ ...draft, startsOn: null }, 'startsOn'],
     ] as const) {
       const response = await createRecurrenceTemplateHandler(
         request('parent', { method: 'POST', body, key: 'invalid-cadence' }),
@@ -322,6 +373,36 @@ describe('recurrence template HTTP contracts and authorization', () => {
     expect(JSON.parse(cleared.body!).template).toMatchObject({ frequency: 'DAILY', version: 2 });
     expect(JSON.parse(cleared.body!).template).not.toHaveProperty('weekday');
     expect(JSON.parse(cleared.body!).template).not.toHaveProperty('dayOfMonth');
+  });
+
+  it('accepts a future start date and rejects malformed dates before side effects', async () => {
+    const d = await fixture();
+    const target = vi.spyOn(d.repository, 'getHouseholdMemberTarget');
+    const create = vi.spyOn(d.repository.todos, 'createTemplate');
+    const invalid = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, startsOn: '2026-02-30' },
+        key: 'invalid-start',
+      }),
+      d,
+    );
+    expect(invalid.statusCode).toBe(422);
+    expect(JSON.parse(invalid.body!).error.fieldErrors).toEqual([
+      expect.objectContaining({ field: 'startsOn', code: RecurrenceError.startDate }),
+    ]);
+    expect(target).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    const future = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Future routine', startsOn: '2026-04-15' },
+        key: 'future-start',
+      }),
+      d,
+    );
+    expect(future.statusCode).toBe(201);
+    expect(JSON.parse(future.body!).template.startsOn).toBe('2026-04-15');
   });
 
   it('treats explicit null schedule fields consistently and reports every inapplicable field', async () => {

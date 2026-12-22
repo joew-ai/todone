@@ -7,6 +7,7 @@ import {
   localCredentialKey,
 } from '../../src/session/authStorageContract';
 import { installSessionHttpFixture, signInSynthetic } from '../helpers/browserSession';
+import { clickAccountLink, signOutFromHeader } from '../helpers/accountMenu';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test.beforeEach(async ({ context }) => installSessionHttpFixture(context));
@@ -19,11 +20,11 @@ test('same-browser tabs restore one account and propagate sign-out while discard
   const peer = await context.newPage();
   await peer.goto('/family');
   await expect(peer.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await peer.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(peer, 'My profile');
   await expect(peer.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
   await expect(peer.getByLabel('Display name')).toHaveValue('Parent private profile');
   await peer.getByLabel('Display name').fill('Private peer draft');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   for (const tab of [page, peer]) {
     await expect(tab.getByRole('heading', { name: 'Sign in', exact: true })).toBeFocused();
     await expect(tab.getByRole('navigation', { name: 'Application' })).toHaveCount(0);
@@ -68,7 +69,7 @@ test('storage-event fallback converges when BroadcastChannel is unavailable', as
   const peer = await context.newPage();
   await peer.goto('/family');
   await expect(peer.getByText('Parent private home')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(peer.getByRole('heading', { name: 'Sign in', exact: true })).toBeFocused();
 });
 
@@ -102,7 +103,7 @@ test('account replacement reauthorizes context and never mixes the prior account
       (await tab.getByLabel('Display name').count()) === 0 ||
         (await tab.getByLabel('Display name').inputValue()) !== 'Private old-account draft',
     ).toBe(true);
-    await tab.getByRole('link', { name: 'My profile', exact: true }).click();
+    await clickAccountLink(tab, 'My profile');
     await expect(tab.getByLabel('Display name')).toHaveValue('Child private profile');
   }
 });
@@ -271,7 +272,7 @@ test('simultaneous tab sign-ins converge on one published browser account', asyn
   await expect.poll(() => requests).toBe(2);
   for (const tab of [page, peer]) {
     await expect(tab.getByRole('navigation', { name: 'Application' })).toBeVisible();
-    await tab.getByRole('link', { name: 'My profile', exact: true }).click();
+    await clickAccountLink(tab, 'My profile');
   }
   const current = await page.getByLabel('Display name').inputValue();
   expect(['Parent private profile', 'Child private profile']).toContain(current);
@@ -365,7 +366,7 @@ test('a suspended page reconciles a missed sign-out before private presentation 
     Reflect.set(window, 'pauseAuthSignals', true);
   });
   await expect(peer.getByLabel('Display name')).toBeHidden();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   // Local UI clears before the asynchronous shared tombstone publication. Resume
   // only after logout is durable, so this checks a genuinely missed invalidation.

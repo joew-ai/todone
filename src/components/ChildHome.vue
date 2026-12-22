@@ -6,6 +6,7 @@ import { Capability, hasCapability } from '../../shared/authorizationCapabilitie
 import { messages } from '../i18n/messages';
 import { useSessionController } from '../session/injection';
 import { AppRouteName } from '../router/routes';
+import PageSurface from './PageSurface.vue';
 import TodoPage from './TodoPage.vue';
 
 const route = useRoute();
@@ -26,10 +27,6 @@ const canRead = computed(() =>
   ),
 );
 
-async function signOut(): Promise<void> {
-  session.signOut();
-  await router.replace({ name: AppRouteName.signIn });
-}
 async function showAssignment() {
   created.value = true;
   await router.replace({ name: AppRouteName.childHome });
@@ -70,18 +67,9 @@ onActivated(async () => {
     :created="created"
     :history="route.name === AppRouteName.todoHistory"
     @created="showAssignment"
-    @sign-out="signOut"
   />
-  <section
-    v-else-if="active && context"
-    class="surface-card mx-auto max-w-xl border-profile-mid bg-profile-light p-5 sm:p-8"
-  >
+  <PageSurface v-else-if="active && context" width="narrow">
     <h2 ref="heading" tabindex="-1" class="page-heading text-xl">{{ app.child.title }}</h2>
     <p class="body-secondary mt-2">{{ messages.navigation.workInProgress }}</p>
-    <div class="form-actions mt-4">
-      <button type="button" class="secondary" @click="signOut">
-        {{ messages.bootstrap.signOut }}
-      </button>
-    </div>
-  </section>
+  </PageSurface>
 </template>

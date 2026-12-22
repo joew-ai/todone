@@ -20,20 +20,23 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
     .click();
   const title = page.getByLabel('Title', { exact: true });
   await title.fill('Read a chapter');
-  await page.getByRole('radio', { name: assignee.displayName }).check();
+  await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   const label = labelInput(page);
   await label.fill('be');
-  await page.getByRole('button', { name: 'Select Bedtime', exact: true }).click();
-  await expect(page.locator('.todo-selected-label')).toContainText('Selected label: Bedtime');
+  await page.getByRole('listbox').getByRole('option', { name: 'Bedtime', exact: true }).click();
+  await expect(page.locator('.todo-selected-label')).toContainText('Bedtime');
   await page.getByRole('button', { name: 'Clear label', exact: true }).click();
   await expect(page.locator('.todo-selected-label')).toHaveCount(0);
   await label.fill('a'.repeat(41));
   await expect(page.getByRole('alert')).toContainText('Enter a label of 1 to 40 characters.');
-  await expect(page.getByRole('button', { name: /^Create label/ })).toHaveCount(0);
+  await expect(page.getByRole('listbox').getByRole('option', { name: /^Create “/ })).toHaveCount(0);
   await label.fill('Morning');
   await expect(page.getByText('No labels match “Morning”.')).toBeVisible();
-  await page.getByRole('button', { name: 'Create label “Morning”', exact: true }).click();
-  await expect(page.locator('.todo-selected-label')).toContainText('Selected label: Morning');
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: 'Create “Morning”', exact: true })
+    .click();
+  await expect(page.locator('.todo-selected-label')).toContainText('Morning');
   await page.getByRole('button', { name: 'Create Todo', exact: true }).click();
   await expect(page).toHaveURL(/\/todos$/);
   await expect(page.locator('.todo-label')).toHaveText('Morning');
@@ -50,11 +53,11 @@ test('a parent selects, creates, clears and validates a Todo label from the Todo
     .getByRole('link', { name: 'Create Todo' })
     .click();
   await title.fill('Pack a bag');
-  await page.getByRole('radio', { name: assignee.displayName }).check();
+  await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   await labelInput(page).fill('bedtime');
   await expect(page.getByText('“Bedtime” already exists. Select it to use it.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Create label/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Select Bedtime', exact: true }).click();
+  await expect(page.getByRole('listbox').getByRole('option', { name: /^Create “/ })).toHaveCount(0);
+  await page.getByRole('listbox').getByRole('option', { name: 'Bedtime', exact: true }).click();
   await page.getByRole('button', { name: 'Create Todo', exact: true }).click();
   await expect(page).toHaveURL(/\/todos$/);
   expect(
@@ -165,9 +168,9 @@ test('a parent changes and clears the label on a completed Todo from history', a
   await editLabel.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Edit label' })).toBeVisible();
-  await expect(dialog.locator('.todo-selected-label')).toContainText('Selected label: Bedtime');
+  await expect(dialog.locator('.todo-selected-label')).toContainText('Bedtime');
   await labelInput(page).fill('mor');
-  await page.getByRole('button', { name: 'Select Morning', exact: true }).click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Morning', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Label updated.', { exact: true })).toBeVisible();
   await expect(page.locator('.todo-label')).toHaveText('Morning');

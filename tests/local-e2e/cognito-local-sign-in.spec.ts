@@ -1,5 +1,6 @@
 import { app } from '../../app.config';
 import { expect, test, type Page } from '@playwright/test';
+import { signOutFromHeader } from '../helpers/accountMenu';
 
 async function createLocalChild(
   page: Page,
@@ -32,7 +33,7 @@ test('creates a usable child and refuses an unsupported local reset before chang
   await expect(page.getByRole('status')).toContainText('No password was changed.');
   await expect(page.getByLabel('New password', { exact: true })).toHaveValue('');
   await page.getByRole('link', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await page.getByLabel('Username', { exact: true }).fill(childUsername);
   await page.getByLabel('Password', { exact: true }).fill(childPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -45,7 +46,7 @@ test('creates a usable child and refuses an unsupported local reset before chang
   const peer = await context.newPage();
   await peer.goto('/profile');
   await expect(peer.getByLabel('Display name', { exact: true })).toHaveValue('Local Child');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(peer.getByRole('heading', { name: 'Sign in', exact: true })).toBeFocused();
 });
 
@@ -65,7 +66,7 @@ test('a parent assigns a Todo and an independently signed-in child completes it 
     .getByRole('link', { name: 'Create Todo' })
     .click();
   await page.getByLabel('Title', { exact: true }).fill(title);
-  await page.getByRole('radio', { name: displayName }).check();
+  await page.getByLabel('Assign to', { exact: true }).selectOption({ label: displayName });
   await page.getByLabel('Due date (optional)').fill('2000-02-29');
   await page.getByRole('button', { name: 'Create Todo', exact: true }).click();
   await expect(page).toHaveURL(/\/todos$/);
@@ -175,7 +176,7 @@ test('renews through the real emulator and shares the return visit and sign-out 
   await peer.goto('/profile');
   await expect(peer.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
   await expect(peer.getByLabel('Display name', { exact: true })).toHaveValue('Local Parent');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(peer.getByRole('heading', { name: 'Sign in', exact: true })).toBeFocused();
   await expect(peer.getByLabel('Display name')).toHaveCount(0);
 });

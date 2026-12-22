@@ -48,15 +48,15 @@ test('assigning one Todo preserves the draft and key across failure, then shows 
   await expect(page).toHaveURL(/\/todos\/new$/);
   await expect(page.getByRole('heading', { name: 'Create Todo' })).toBeFocused();
   const title = page.getByLabel('Title', { exact: true });
-  const child = page.getByRole('radio', { name: assignee.displayName });
+  const child = page.getByLabel('Assign to', { exact: true });
   const due = page.getByLabel('Due date (optional)');
   await title.fill(created.title);
-  await child.check();
+  await child.selectOption(assignee.memberId);
   await due.fill(created.dueDate!);
   await submit(page).press('Enter');
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(title).toHaveValue(created.title);
-  await expect(child).toBeChecked();
+  await expect(child).toHaveValue(assignee.memberId);
   await expect(due).toHaveValue(created.dueDate!);
   await page.getByRole('button', { name: 'Retry', exact: true }).press('Enter');
   await expect(page).toHaveURL(/\/todos$/);
@@ -69,7 +69,7 @@ test('assigning one Todo preserves the draft and key across failure, then shows 
   const member = members.find((m) => m.memberId === assignee.memberId)!;
   member.displayName = 'Amelia';
   member.color = 'DUSK';
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Amelia', exact: true })).toBeVisible();
   await expect(complete(page, created)).toHaveAccessibleName(/Amelia/);
   await complete(page, created).press('Space');
@@ -86,7 +86,7 @@ test('the creation form rejects invalid input, cancels to the caller and keeps d
   await title.fill(' '.repeat(3));
   await submit(page).click();
   await expect(title).toHaveAttribute('aria-invalid', 'true');
-  await page.getByRole('radio', { name: assignee.displayName }).check();
+  await page.getByLabel('Assign to', { exact: true }).selectOption(assignee.memberId);
   const overLimit = '𐐀'.repeat(201);
   await title.fill(overLimit);
   await submit(page).click();

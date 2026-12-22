@@ -25,6 +25,7 @@ import {
   isValidRecurrenceFrequency,
   isValidRecurrenceRoundKey,
   normalizeRecurrenceSchedule,
+  resolveRecurrenceStartDate,
   type CreateRecurrenceTemplateInput,
   type EditRecurrenceTemplateInput,
   type ExistingRecurrenceSchedule,
@@ -33,7 +34,6 @@ import {
 } from '../../shared/recurrenceContract';
 import {
   householdLocalDate,
-  nextRecurrenceBoundary,
   recurrenceDueDate,
   recurrencePeriodEnded,
   recurrenceRoundKey,
@@ -234,6 +234,7 @@ function templateCreateReceipt(input: RecurrenceTemplateCreateRequest) {
     schedule.frequency,
     schedule.weekday === undefined ? '' : String(schedule.weekday),
     schedule.dayOfMonth === undefined ? '' : String(schedule.dayOfMonth),
+    input.startsOn ?? '',
   );
   return { receiptId, digest, key: templateReceiptKey(input.householdId, receiptId) };
 }
@@ -1028,14 +1029,15 @@ export class TodoRepository {
     requireInvariant(
       isTodoIdentifier(assigneeMemberId) &&
         isValidTodoTitle(input.title) &&
-        (input.labelId === undefined || isTodoIdentifier(input.labelId)),
+        (input.labelId === undefined || isTodoIdentifier(input.labelId)) &&
+        (input.startsOn === undefined || isValidDueDate(input.startsOn)),
     );
     const schedule = resolveSchedule(input);
     const timezone = await this.householdTimezone(householdId);
     if (!timezone) return { kind: 'conflict' };
     const createdAt = this.now();
     const createdOn = householdLocalDate(createdAt, timezone);
-    const startsOn = nextRecurrenceBoundary(schedule.frequency, createdOn);
+    const startsOn = resolveRecurrenceStartDate(schedule.frequency, input.startsOn, createdOn);
     const { receiptId, key, digest } = templateCreateReceipt(input);
     const template: RecurrenceTemplateRecord = {
       householdId,
@@ -1103,19 +1105,26 @@ export class TodoRepository {
       template.status === RecurrenceTemplateStatus.active &&
         isValidTodoTitle(title) &&
         isTodoIdentifier(assigneeMemberId) &&
-        (labelId === undefined || labelId === null || isTodoIdentifier(labelId)),
+        (labelId === undefined || labelId === null || isTodoIdentifier(labelId)) &&
+        (input.startsOn === undefined || isValidDueDate(input.startsOn)),
     );
     const schedule = resolveSchedule(input, template);
     const now = this.now();
     let nextStartsOn: string | undefined;
-    if (schedule.frequency !== template.frequency) {
+    const requestedStart = input.startsOn;
+    const startChanged = requestedStart !== undefined && requestedStart !== template.startsOn;
+    if (startChanged || schedule.frequency !== template.frequency) {
       const timezone = await this.householdTimezone(template.householdId);
       if (!timezone)
         return {
           kind: 'conflict',
           template: await this.getTemplate(template.householdId, template.templateId),
         };
-      nextStartsOn = nextRecurrenceBoundary(schedule.frequency, householdLocalDate(now, timezone));
+      nextStartsOn = resolveRecurrenceStartDate(
+        schedule.frequency,
+        startChanged ? requestedStart : undefined,
+        householdLocalDate(now, timezone),
+      );
     }
     const next: RecurrenceTemplateRecord = {
       ...template,

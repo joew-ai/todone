@@ -122,6 +122,8 @@ describe('controller-owned route access', () => {
       await router.push(destination);
       expect(router.currentRoute.value.fullPath).toBe(app.child.path);
     }
+    await router.push('/routines');
+    expect(router.currentRoute.value.fullPath).toBe('/routines');
   });
   it('reuses ready context across links, Back/Forward, and deep-link initialization', async () => {
     const { router, restore, readContext } = fixture();

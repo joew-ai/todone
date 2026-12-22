@@ -27,7 +27,7 @@ test('parents can navigate a long assignment and correct form errors from the fo
     .getByRole('navigation', { name: 'Application' })
     .getByRole('link', { name: 'Create Todo' })
     .click();
-  await expect(page.getByRole('radio', { name: assignee.displayName })).toBeEnabled();
+  await expect(page.getByLabel('Assign to', { exact: true })).toBeEnabled();
   await checkAccessibility(page);
   await page.getByRole('button', { name: 'Create Todo', exact: true }).press('Enter');
   const summary = page.getByRole('alert');

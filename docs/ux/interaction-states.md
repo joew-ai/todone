@@ -48,6 +48,18 @@ in-flight operation. Password reset does not persist an idempotency value derive
 and is not automatically replayed after an uncertain response; the user makes a new explicit
 submission. A Cognito/application split result is not presented as recoverable by ordinary retry.
 
+## Header account menu
+
+The signed-in header exposes a profile avatar/account menu containing the current member identity, My profile (when available), Security settings (when available), and Sign out. The trigger is keyboard-operable with `aria-expanded` and `aria-controls`; Escape closes and returns focus to the trigger, route changes and outside pointer presses close it, and focus order follows the visible panel. Sign-out clears local credentials/private state and routes to sign-in even if SDK cleanup fails. Page-level Sign out buttons are reserved for surfaces without the signed-in header (pending activation and session recovery). Dedicated manual Refresh buttons are removed; error and conflict recoveries use Try again or Reload list.
+
+## Routine start dates and child routines
+
+Routine create/edit includes a labeled Start date date picker whose helper displays the resolved first Todo date in plain language. Weekly starts resolve to Sunday and monthly starts to the first; a requested date earlier than the next legal boundary resolves forward without generating an already-started period. Children can open a read-only Routines tab from My Todos that lists only their active assigned routines; create/edit/retire controls remain absent and server-enforced.
+
+## Todo completion control
+
+The visible completion control is a labelled Done pill with a check icon, at least a 44px touch target, a clear disabled/saving state, and the existing confirmed celebration/removal/focus behavior. The accompanying shared reference document `docs/ux/references/completion-controls.html` explores Done pill, check+label, full-width bar, and swipe-row options for owner selection; the implemented default is the Done pill.
+
 ## Focus after list changes
 
 - Completion success: focus moves to the next actionable Todo; if none remains, focus moves to the list heading or empty-state heading. A live region announces completion.
@@ -72,7 +84,7 @@ Credential errors do not identify whether username or password was correct. Setu
 - `membership: null` is shown only as first-parent household setup. Pending, inactive,
   credential-stale, and inconsistent states use activation, sign-in, or generic unavailable/error
   treatment and never imply that the user can create another household.
-- Sign-out is available to every signed-in user and clears private screen state immediately after local session termination.
+- Sign-out is available to every signed-in user from the persistent header account menu and clears private screen state immediately after local session termination.
 
 ## Motion and timing
 

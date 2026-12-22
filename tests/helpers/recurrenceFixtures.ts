@@ -52,6 +52,7 @@ export async function routineFixture(
     color: syntheticAccounts.childtwo.color,
     allowedActions: [Capability.todoAssign],
   };
+  await page.clock.setFixedTime(new Date('2026-12-18T12:00:00.000Z'));
   await installSessionHttpFixture(
     page.context(),
     async (route, caller) => {
@@ -101,11 +102,12 @@ export async function routineFixture(
           assigneeMemberId: body.assigneeMemberId as string,
           frequency: (body.frequency as RecurrenceTemplate['frequency']) ?? routine.frequency,
           startsOn:
-            body.frequency === 'WEEKLY'
+            (body.startsOn as string | undefined) ??
+            (body.frequency === 'WEEKLY'
               ? '2026-12-20'
               : body.frequency === 'MONTHLY'
                 ? '2027-01-01'
-                : routine.startsOn,
+                : routine.startsOn),
           ...(typeof body.weekday === 'number' ? { weekday: body.weekday } : {}),
           ...(typeof body.dayOfMonth === 'number' ? { dayOfMonth: body.dayOfMonth } : {}),
           ...(body.labelId ? { labelId: body.labelId as string } : {}),
@@ -124,13 +126,14 @@ export async function routineFixture(
           assigneeMemberId: body.assigneeMemberId as string,
           frequency: (body.frequency as RecurrenceTemplate['frequency']) ?? template.frequency,
           startsOn:
-            body.frequency === 'WEEKLY'
+            (body.startsOn as string | undefined) ??
+            (body.frequency === 'WEEKLY'
               ? '2026-12-20'
               : body.frequency === 'MONTHLY'
                 ? '2027-01-01'
                 : body.frequency === 'DAILY'
                   ? '2026-12-18'
-                  : template.startsOn,
+                  : template.startsOn),
           ...(typeof body.weekday === 'number' ? { weekday: body.weekday } : {}),
           ...(typeof body.dayOfMonth === 'number' ? { dayOfMonth: body.dayOfMonth } : {}),
           version: template.version + 1,

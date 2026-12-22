@@ -5,6 +5,7 @@ import {
   type CapabilityKey,
 } from '../../shared/authorizationCapabilities';
 import ChildRemovalControl from './ChildRemovalControl.vue';
+import PageSurface from './PageSurface.vue';
 import PendingParentControls from './PendingParentControls.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -107,6 +108,12 @@ const screen = computed<Screen>(() => {
   const routeName = (route.name ?? AppRouteName.signIn) as AppRouteNameType;
   return transientScreen.value ?? bootstrapScreenForRoute(routeName) ?? DEFAULT_TRANSIENT_SCREEN;
 });
+const directoryScreen = computed(
+  () =>
+    screen.value === 'family-management' ||
+    screen.value === 'family-loading' ||
+    screen.value === 'family-load-error',
+);
 const busy = ref(false);
 let initialStatus = '';
 if (initialState.kind === 'signed-out') {
@@ -873,15 +880,7 @@ async function focusRouteHeading(): Promise<void> {
 </script>
 
 <template>
-  <section
-    :class="
-      screen === 'family-management' ||
-      screen === 'family-loading' ||
-      screen === 'family-load-error'
-        ? 'bootstrap-page bootstrap-page--directory'
-        : 'bootstrap-form-surface surface-card mx-auto max-w-xl p-5 sm:p-8'
-    "
-  >
+  <PageSurface :width="directoryScreen ? 'wide' : 'narrow'">
     <div class="min-h-6" role="status" aria-live="polite">
       <p
         v-if="status"
@@ -1183,9 +1182,6 @@ async function focusRouteHeading(): Promise<void> {
         >
           {{ familyCopy.cancel }}
         </RouterLink>
-        <button v-else type="button" class="link" :disabled="busy" @click="signOut()">
-          {{ copy.signOut }}
-        </button>
       </div>
     </form>
 
@@ -1360,9 +1356,6 @@ async function focusRouteHeading(): Promise<void> {
             class="secondary"
             >{{ messages.parentAccounts.createHeading }}</RouterLink
           >
-          <button type="button" class="link family-page__sign-out" @click="signOut()">
-            {{ copy.signOut }}
-          </button>
         </div>
       </div>
       <p v-if="familyMembers.length === 0" class="body-secondary">{{ familyCopy.empty }}</p>
@@ -1443,5 +1436,5 @@ async function focusRouteHeading(): Promise<void> {
         </li>
       </ul>
     </div>
-  </section>
+  </PageSurface>
 </template>

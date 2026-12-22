@@ -1,6 +1,7 @@
 import { app } from '../../app.config';
 import { test, expect, type Page } from '@playwright/test';
 import { localFixtureAccounts } from '../../local-dev/fixtures';
+import { clickAccountLink } from '../helpers/accountMenu';
 
 /** Run db:reset:local, then dev:full. Every request uses real local-emulator authentication. */
 test('both seeded parents share a household, preserve self-only profiles and cannot manage the peer parent', async ({
@@ -69,7 +70,7 @@ test('both seeded parents share a household, preserve self-only profiles and can
       },
     });
     expect(invalidWrite.status()).toBe(422);
-    await peer.getByRole('link', { name: 'My profile', exact: true }).click();
+    await clickAccountLink(peer, 'My profile');
     await peer.getByLabel('Display name', { exact: true }).fill('Second Parent Reviewed');
     await peer.getByRole('button', { name: 'Save profile', exact: true }).click();
     await expect(peer).toHaveURL(/\/family$/);

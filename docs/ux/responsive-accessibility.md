@@ -23,6 +23,7 @@ Breakpoints are layout tools, not device detection. Features and authorization d
 - Each route has one descriptive `h1`, a logical heading hierarchy, and semantic landmarks.
 - A skip link moves focus to main content and is visible when focused.
 - Route changes set a meaningful document title and move focus to the new page heading or an intentional error summary. They do not reset focus unpredictably during background refreshes.
+- The signed-in content surface is shared across pages: continuous full-width on compact layouts and bordered/rounded paper on medium and wide layouts. Modal backdrops are neutral, not tinted with the active profile color. Child My Todos uses the same readable surface as parent pages.
 - DOM order is the reading and keyboard order. CSS visual reordering MUST NOT create a different semantic sequence.
 - Current navigation is indicated in text/semantics, not color alone.
 - Browser back/forward behavior is preserved. Modal state that blocks navigation is used only for a real confirmation or focused task.
@@ -76,8 +77,9 @@ The UI does not claim a Todo is complete before server confirmation. While submi
 
 - **Authentication:** Username/password sign-in, first-parent registration, email confirmation, recovery, and household bootstrap use persistent labels, announced outcomes, keyboard submit, focused field errors, and no credential disclosure.
 - **Member identity:** Show display name plus color; show username and role only on surfaces that require them. Recovery email is private to its owning parent.
-- **Todo controls:** Accessible names include title and relevant due, assignee, completion, or recurrence status without producing excessively repetitive list speech.
-- **Comboboxes and suggestions:** Label and timezone controls implement keyboard selection, active descendant or native semantics, no-match text, explicit create versus select wording, and escape/cancel behavior.
+- **Todo controls:** Accessible names include title and relevant due, assignee, completion, or recurrence status without producing excessively repetitive list speech. The visible Done pill keeps a minimum 44px touch target and explicit Done text; completion never relies on icon or color alone.
+- **Assignees and schedules:** Assign to and Repeat use labeled native select controls; profile color is supplemental and never the sole identity signal. Routine Start date uses a native date input with visible helper text describing the resolved first date.
+- **Comboboxes and suggestions:** Label selection uses a labelled combobox with an associated listbox, `aria-activedescendant`, Up/Down/Enter/Escape keys, a removable selected-label chip, no-match text, and an inline Create “name” option separated from existing labels. Timezone controls retain native select semantics.
 - **History:** Status, actor, and timestamp have visible text. Chronological order is also DOM order.
 - **Dialogs:** Use a labelled modal dialog, contain focus while open, allow explicit cancel, and do not close from an accidental background click during destructive confirmation.
 

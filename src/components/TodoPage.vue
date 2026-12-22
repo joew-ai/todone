@@ -2,7 +2,6 @@
 import { app } from '../../app.config';
 import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
-import { RefreshCw } from '@lucide/vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
 import type {
   TodoList,
@@ -18,6 +17,7 @@ import type { CurrentMembership } from '../services/householdClient';
 import type { Profile } from '../services/profileClient';
 import { listTodoAssignees, listTodos, listTodoHistory } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
+import PageSurface from './PageSurface.vue';
 import TodoIdentity from './TodoIdentity.vue';
 import TodoForm from './TodoForm.vue';
 import ActiveTodos from './ActiveTodos.vue';
@@ -29,7 +29,7 @@ const props = defineProps<{
   history: boolean;
   created: boolean;
 }>();
-const emit = defineEmits<{ created: []; signOut: [] }>();
+const emit = defineEmits<{ created: [] }>();
 const copy = messages.todos;
 const session = useSessionController();
 const route = useRoute();
@@ -156,26 +156,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    class="todo-page"
-    :data-profile-color="!family && !creating ? me.color : undefined"
-    :class="{ 'todo-page--form': creating, 'todo-page--personal': !family && !creating }"
-  >
+  <PageSurface :width="creating ? 'narrow' : 'wide'" class="todo-page">
     <div class="todo-heading">
       <div class="min-w-0">
         <TodoIdentity v-if="!family && me" :member="me" />
         <h2 ref="heading" tabindex="-1" class="page-heading">{{ title }}</h2>
       </div>
-      <button
-        v-if="!creating"
-        type="button"
-        class="secondary inline-flex items-center gap-2"
-        :disabled="loading || writing"
-        @click="load"
-      >
-        <RefreshCw :size="17" aria-hidden="true" />
-        {{ error ? (history ? copy.retry : messages.session.retry) : copy.refresh }}
-      </button>
     </div>
     <nav
       v-if="!creating && hasCapability(membership.capabilities, Capability.todoHistory)"
@@ -184,6 +170,11 @@ onBeforeUnmount(() => {
     >
       <RouterLink :to="{ name: AppRouteName.childHome }">{{ copy.active }}</RouterLink>
       <RouterLink :to="{ name: AppRouteName.todoHistory }">{{ copy.history }}</RouterLink>
+      <RouterLink
+        v-if="!family && hasCapability(membership.capabilities, Capability.recurrenceTemplateRead)"
+        :to="{ name: AppRouteName.routines }"
+        >{{ messages.routines.nav }}</RouterLink
+      >
     </nav>
     <p
       v-if="!creating"
@@ -195,8 +186,8 @@ onBeforeUnmount(() => {
     </p>
     <div v-if="error" ref="alert" role="alert" tabindex="-1" class="mb-4">
       <p class="text-danger">{{ error }}</p>
-      <button v-if="creating" type="button" class="secondary mt-3" @click="load">
-        {{ messages.session.retry }}
+      <button v-if="!loading && !writing" type="button" class="secondary mt-3" @click="load">
+        {{ copy.retry }}
       </button>
     </div>
     <div v-if="!creating && labelOptions.length" class="todo-filters">
@@ -282,8 +273,5 @@ onBeforeUnmount(() => {
       @reload="reload"
       @focus-heading="heading?.focus()"
     />
-    <button v-if="!creating" type="button" class="secondary mt-6" @click="emit('signOut')">
-      {{ messages.bootstrap.signOut }}
-    </button>
-  </section>
+  </PageSurface>
 </template>

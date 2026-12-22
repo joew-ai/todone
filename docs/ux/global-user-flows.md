@@ -32,7 +32,9 @@ flowchart TD
 - An authenticated account without Membership can create exactly one new household. Creation is atomic from the user's perspective and safe to retry.
 - Browser timezone is a prefill only. The parent confirms a valid IANA timezone or selects one when detection is unavailable.
 - Existing members bypass bootstrap. Removed or inactive members are denied even with an otherwise valid session.
-- After membership and profile resolution, children land on `/todos`. Parents land on `/family`, with Todos and Create Todo links in application navigation.
+- After membership and profile resolution, children land on `/todos`. Parents land on `/family`, with Family, Todos, Routines, and Create Todo links in the header. A persistent profile/account menu in the header holds My profile, Security settings, and Sign out for every signed-in member.
+- Signed-in content uses one shared full-bleed-on-compact, bordered/rounded-on-wider page surface; child My Todos matches parent pages and does not tint the reading surface with profile color. Modal backdrops use a neutral warm-gray shade rather than the profile's green tone.
+- Manual Refresh buttons are not part of the product. Initial and retry reads keep explicit Try again/Reload list actions; people can refresh the browser for a fresh view.
 - Forgot Password is available to parent accounts with verified email. Children use parent-managed reset, not email recovery.
 - Return visits, reloads, new tabs, and reopened browser profiles restore the same browser account while provider credentials remain valid. All tabs on this origin share one account; separate browser profiles remain isolated. Legacy tab credentials are cleared without promotion; a tab without valid shared state asks for sign-in once.
 - Ready navigation preserves safe drafts and destination focus without repeating session prerequisites. Routine renewal is silent. A transient background failure preserves confirmed content and offers retry; an uncertain write is never replayed automatically.
@@ -77,7 +79,7 @@ sequenceDiagram
 
 - Parent creation validates one active household assignee. Cancellation creates nothing; recoverable failure preserves entered non-secret values.
 - A child sees only their active Todos. A parent can inspect each household member's active list.
-- The assignee or any parent can complete an active Todo. The UI waits for server confirmation and handles duplicate/stale completion as one current result.
+- The assignee or any parent can complete an active Todo using an explicit, responsive Done pill button with a check icon and text (44px touch target). The UI waits for server confirmation, celebrates with the existing deterministic leaf/ray effect, then resolves and removes the row. Duplicate/stale completion is handled as one current result. A completion conflict offers Reload list.
 - An optional due date is date-only. Overdue begins only after that household-local date ends and remains an active presentation state.
 
 ## Todo lifecycle and history
@@ -90,32 +92,34 @@ Open a row’s **Actions** button to see the permitted corrections. Edits reuse 
 - The completing child can undo their own completion while the Todo remains assigned to them. Any parent can reopen a completed household Todo through the same versioned transition.
 - A parent can archive active or complete work. Restore returns to the exact pre-archive state. Archived work cannot otherwise be changed.
 - A parent can explicitly delete active, complete, or archived work after confirmation. It disappears from product views; a restricted audit snapshot is not exposed to product users.
-- Children see only their own completed/archived history. Parents see household history. Concurrent changes present current state and refresh/retry guidance rather than silently overwriting.
+- Children see only their own completed/archived history. Parents see household history. Concurrent changes present current state and reload/retry guidance rather than silently overwriting.
 
 ## Labels
 
 1. During Todo create/edit, a parent selects zero or one existing household label or explicitly creates a new valid label.
-2. Suggestions use trimmed case-insensitive prefix matching. Selection and creation are distinct actions.
-3. A capitalization-only duplicate is rejected and the existing label is offered for selection.
-4. Active and completed Todos may be relabelled or cleared; archived Todos remain immutable.
-5. Parent and child active/history views allow one label filter. A child's options may include all household labels, but filtering applies only to that child's already-authorized results. A sibling-only label produces an empty result, not sibling data.
+2. Label selection uses a GitHub-style autocomplete combobox: typing filters a listbox of existing labels with keyboard Up/Down/Enter/Escape support, an inline Create “name” option, and a removable selected-label chip. Selection and creation remain distinct actions.
+3. Suggestions use trimmed case-insensitive prefix matching. Selection and creation are distinct actions.
+4. A capitalization-only duplicate is rejected and the existing label is offered for selection.
+5. Active and completed Todos may be relabelled or cleared; archived Todos remain immutable.
+6. Parent and child active/history views allow one label filter. A child's options may include all household labels, but filtering applies only to that child's already-authorized results. A sibling-only label produces an empty result, not sibling data.
 
 ## Recurring rounds
 
-- A parent creates a template for one active household assignee. Daily generation starts at the next local day boundary. Weekly generation starts next Sunday; monthly generation starts next month.
+- A parent creates a template for one active household assignee, choosing repeat cadence from a dropdown, assignee from a dropdown, label from the autocomplete combobox, and an optional start date with a date picker. Daily, weekly, and monthly schedules resolve to the next legal cadence boundary on or after the chosen date; an already-started period is never generated. Routine help text uses short, plain-language descriptions.
+- A child reaches a read-only Routines tab from My Todos. Children see only their own active assigned routines and no create, edit, or retire controls.
 - Server-side scheduling creates one ordinary Todo per template and household-local round key without user login. Reconciliation creates only the current round and never backfills fully elapsed gaps.
 - Template edits or retirement affect future rounds only. Existing generated Todos retain their values and history.
 - An incomplete rollover-bound round becomes `MISSED`; a parent Archive action makes it irreversibly `SKIPPED`; completed work remains `COMPLETED`.
 - Editing a generated due date or reopening/undoing a completed generated round detaches it from rollover and returns it to ordinary active work until resolved.
 - A parent may correct `MISSED` to `COMPLETED`; children cannot alter missed or skipped outcomes.
 - History remains chronological and uses explicit status text. There is no trends, aggregation, chart, or missed-first surface.
-- Daily recurrence is the implemented and locally verified prerequisite baseline. Weekly rounds generate Sunday morning for the Sunday-through-Saturday week with the selected due weekday; monthly rounds generate on the first morning with the configured due day clamped independently for short months. Frequency changes wait for the next boundary of the new cadence.
+- Daily recurrence is the implemented and locally verified prerequisite baseline. Weekly rounds generate Sunday morning for the Sunday-through-Saturday week with the selected due weekday; monthly rounds generate on the first morning with the configured due day clamped independently for short months. Frequency changes wait for the next boundary of the new cadence; changing a start date applies to future generation only.
 
 ## Global interruption and recovery
 
 - **Session renewal ends:** Renew silently before expiry when possible. If credentials are terminally invalid, stop protected writes, clear private rendered data, preserve only safe navigation intent, and route to sign-in with an announced explanation. Never replay a secret-bearing request automatically.
 - **Network fails:** Keep current confirmed data visible, identify potentially stale content, and offer retry. Do not claim a mutation succeeded.
-- **Conflict occurs:** Show current authorized state, explain that another change won, and offer refresh or a new action based on that state.
+- **Conflict occurs:** Show current authorized state, explain that another change won, and offer Reload list or a new action based on that state.
 - **Access is removed:** Clear household state and route to a generic unavailable/signed-out surface without naming the removed household or resource.
 - **Deployment updates the PWA:** Do not interrupt an in-progress form. Offer a controlled refresh after the new shell is ready and ensure protected API data was not service-worker cached.
 
@@ -125,8 +129,8 @@ These journeys exercise the real local application after the visual-foundation i
 
 1. **Signed out:** Start at `/` with no session. Verify one visible Todone heading, the focused skip link reaches main content, the sign-in surface uses readable warm paper treatment, and Entry Code appears only after choosing account creation. Tab through the form: every control shows a visible focus indicator and remains at least an ordinary touch-target size.
 2. **Onboarding parent:** Use a first-parent account with no Membership, complete household setup, then profile setup. Verify validation/error copy remains associated with its fields; selecting a profile color shows the named swatch plus label; successful profile save reaches `/family` with the profile tone applied to the app shell and no changed security or onboarding behavior.
-3. **Active parent** — Open Create Todo at `/todos/new`. Enter a title, select one member, optionally set a date and submit. Check the success announcement and the new row in Family Todos at `/todos`. Cancel returns to the authorized invoking page without saving. Direct entry and reload fall back to the Todo list. Refresh loads current member names and colors.
-4. **Active child** — Open My Todos at `/todos`. If the browser cannot interpret the household timezone, show the date without an overdue warning. With a supported timezone, check the overdue warning and use Space on a completion circle. The row stays active while saving. After confirmation, focus advances, a completion is announced and the row leaves within three seconds. Repeat with reduced motion. Refresh or reload the parent list to confirm removal.
+3. **Active parent** — Open Create Todo at `/todos/new`. Enter a title, choose one member from the Assign to dropdown, optionally set a date and label via the autocomplete, and submit. Check the success announcement and the new row in Family Todos at `/todos`. Cancel returns to the authorized invoking page without saving. Direct entry and reload fall back to the Todo list. Reloading the browser loads current member names and colors.
+4. **Active child** — Open My Todos at `/todos`. The page uses the same shared paper surface as parent pages (no profile-tinted background). If the browser cannot interpret the household timezone, show the date without an overdue warning. With a supported timezone, check the overdue warning and use Space on the labelled Done button. The row stays active while saving. After confirmation, focus advances, a completion is announced and the row leaves within seconds. Repeat with reduced motion. Reload the parent list to confirm removal. The header profile menu provides Sign out; there is no page-level Sign out or Refresh button.
 
 ## Activation recovery states
 

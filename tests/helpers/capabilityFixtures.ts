@@ -8,6 +8,7 @@ export const childCapabilities = [
   Capability.todoList,
   Capability.todoHistory,
   Capability.todoLabelsRead,
+  Capability.recurrenceTemplateRead,
 ];
 export const parentCapabilities = [
   ...childCapabilities,
@@ -20,7 +21,6 @@ export const parentCapabilities = [
   Capability.todoManage,
   Capability.todoCreate,
   Capability.todoLabelCreate,
-  Capability.recurrenceTemplateRead,
   Capability.recurrenceTemplateCreate,
   Capability.recurrenceTemplateManage,
 ];

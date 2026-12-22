@@ -45,7 +45,10 @@ watch(
   session.state,
   async (state) => {
     if (state.kind === 'ready' && state.context.kind !== 'unattached')
-      applyMembershipContext(state.context.membership);
+      applyMembershipContext(
+        state.context.membership,
+        state.context.kind === 'active' ? state.context.profile : null,
+      );
     else applyMembershipContext(null);
     if (state.kind === 'ready' && state.context.kind === 'active')
       applyProfileTone(state.context.profile.color);

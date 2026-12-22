@@ -8,6 +8,12 @@ import {
   pendingAllowedActions,
 } from '../helpers/capabilityFixtures';
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
+import {
+  accountMenuButton,
+  clickAccountLink,
+  openAccountMenu,
+  signOutFromHeader,
+} from '../helpers/accountMenu';
 
 const membership = {
   memberId: 'synthetic-member',
@@ -352,7 +358,7 @@ test('registers, verifies email, signs in, creates a household, and reaches onbo
   await expect(page.getByText('River House')).toBeVisible();
   await expect(page.getByText('@parentone')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Application' })).toContainText('Family');
-  await expect(page.getByRole('navigation', { name: 'Application' })).toContainText('My profile');
+  await expect(accountMenuButton(page)).toBeVisible();
 });
 
 test('restores the shared browser account after reload and clears owned credentials on sign-out', async ({
@@ -366,8 +372,10 @@ test('restores the shared browser account after reload and clears owned credenti
   await page.getByRole('link', { name: 'Edit my profile' }).first().click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'My profile' })).toHaveClass(
-    /router-link-exact-active/,
+  await openAccountMenu(page);
+  await expect(page.getByRole('link', { name: 'My profile', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
   );
   await page.goBack();
   await expect(page).toHaveURL(/\/family$/);
@@ -404,7 +412,7 @@ test('restores the shared browser account after reload and clears owned credenti
   });
   expect(privateCacheEntries).toEqual([]);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOutFromHeader(page);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByText('River House')).toHaveCount(0);
   expect(
@@ -633,11 +641,12 @@ test('loads the child’s own empty Todos and navigates without repeating sessio
   await expect(heading).toBeFocused();
   await expect(page).toHaveTitle(`${app.child.title} · ${app.name}`);
   await expect(page.getByText('All caught up!')).toBeVisible();
+  await expect(page.locator('.todo-page')).toHaveCSS('background-color', 'rgb(255, 252, 246)');
   expect(featureRequests).toEqual(['GET']);
   await captureFoundationSurface(page, testInfo, 'child-home');
   await expect(page.getByRole('button', { name: /complete|create/i })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Application' })).toContainText(app.child.link);
-  await expect(page.getByRole('navigation', { name: 'Application' })).toContainText('My profile');
+  await expect(accountMenuButton(page)).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-profile-color', 'PINE');
   await page.evaluate(() => {
     const observed: string[] = [];
@@ -661,7 +670,7 @@ test('loads the child’s own empty Todos and navigates without repeating sessio
     )
       profileReads++;
   });
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
   expect(profileReads).toBe(0);
@@ -682,11 +691,11 @@ test('loads the child’s own empty Todos and navigates without repeating sessio
   await expect(page.getByText('All caught up!')).toBeVisible();
   expect(featureRequests).toEqual(['GET', 'GET', 'GET']);
   // Leave a protected page behind sign-in in history so Back exercises its guard.
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
   await page.getByRole('link', { name: app.child.link, exact: true }).click();
   await expect(heading).toBeFocused();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeFocused();
   await expect(page.getByRole('navigation', { name: 'Application' })).toHaveCount(0);
@@ -726,7 +735,7 @@ test('parent ready navigation preserves a safe profile draft with zero session p
     )
       prerequisites.push(request.url());
   });
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await expect(page.getByRole('heading', { name: 'Edit my profile' })).toBeFocused();
   await page.getByLabel('Display name').fill('Unsaved River');
   await page.getByRole('link', { name: 'Family', exact: true }).click();
@@ -747,7 +756,7 @@ test('a delayed family read cannot replace the profile reached through Back', as
   await mockProfileAndDirectory(page, existingProfile);
   await signIn(page, () => membership);
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await page.getByLabel('Display name').fill('Keep this safe draft');
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
@@ -881,7 +890,7 @@ test('scheduled credential renewal silently preserves profile input and focus', 
   await mockProfileAndDirectory(page, existingProfile);
   await signIn(page, () => membership);
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   const name = page.getByLabel('Display name');
   await name.fill('Unsaved during renewal');
   await name.focus();
@@ -919,7 +928,7 @@ test('background context refresh preserves a draft and its original write versio
   await mockProfileAndDirectory(page, existingProfile);
   await signIn(page, () => membership);
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   const name = page.getByLabel('Display name');
   await name.fill('Unsaved draft based on version one');
   await name.focus();
@@ -968,7 +977,7 @@ test('transient background failure retains input with retry, then authoritative 
   await mockProfileAndDirectory(page, existingProfile);
   await signIn(page, () => membership);
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   const name = page.getByLabel('Display name');
   await name.fill('Private unsaved draft');
   await name.focus();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import TodoLabelField from '../../components/TodoLabelField.vue';
-import { listTodoLabels } from '../../services/todoClient';
+import { createTodoLabel, listTodoLabels } from '../../services/todoClient';
 import { sessionControllerKey } from '../../session/injection';
 
 vi.mock('../../services/todoClient', () => ({
@@ -75,6 +75,46 @@ describe('TodoLabelField', () => {
     await flushPromises();
     expect(listTodoLabels).toHaveBeenCalledTimes(1);
     expect(wrapper.get('[role=alert]').text()).toContain('Enter a label of 1 to 40 characters.');
+    wrapper.unmount();
+  });
+
+  it('selects a suggestion and creates a new label using combobox keys', async () => {
+    vi.useFakeTimers();
+    vi.mocked(listTodoLabels).mockImplementation(async (_request, options) => ({
+      kind: 'success',
+      data: {
+        labels: (options?.prefix ?? '').toLowerCase().startsWith('b')
+          ? [{ labelId: 'bedtime', displayName: 'Bedtime' }]
+          : [],
+      },
+    }));
+    vi.mocked(createTodoLabel).mockResolvedValue({
+      kind: 'success',
+      data: { labelId: 'morning', displayName: 'Morning' },
+    });
+    const wrapper = mountField();
+    await flushPromises();
+    const input = wrapper.get('input');
+    await input.trigger('focus');
+    await input.setValue('be');
+    await vi.advanceTimersByTimeAsync(200);
+    await flushPromises();
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    await input.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['bedtime']);
+    await input.setValue('Morning');
+    await vi.advanceTimersByTimeAsync(200);
+    await flushPromises();
+    expect(wrapper.text()).toContain('No labels match “Morning”.');
+    await input.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    expect(createTodoLabel).toHaveBeenCalledWith(expect.anything(), 'Morning');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['morning']);
+    await input.trigger('focus');
+    await input.setValue('x');
+    await input.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

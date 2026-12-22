@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Capability } from '../../shared/authorizationCapabilities';
-import { TodoStatus, type ActiveTodo } from '../../shared/todoContract';
+import { TodoStatus, TodoApi, type ActiveTodo } from '../../shared/todoContract';
+import { RecurrenceApi } from '../../shared/recurrenceContract';
 import {
   routineFixture,
   routine,
@@ -9,7 +10,11 @@ import {
   activeGeneratedTodo,
 } from '../helpers/recurrenceFixtures';
 import { historyFixture, choose, link } from '../helpers/todoHistoryFixtures';
-import { syntheticAccounts } from '../helpers/browserSession';
+import {
+  installSessionHttpFixture,
+  signInSynthetic,
+  syntheticAccounts,
+} from '../helpers/browserSession';
 
 test('a parent creates, edits and retires a daily routine with keyboard-accessible feedback', async ({
   page,
@@ -23,7 +28,9 @@ test('a parent creates, edits and retires a daily routine with keyboard-accessib
   await expect(page.getByRole('heading', { name: 'Create a routine' })).toBeVisible();
   const title = page.getByLabel('Title', { exact: true });
   await title.fill('  Brush teeth  ');
-  await page.getByRole('radio', { name: syntheticAccounts.childtwo.displayName }).check();
+  await page
+    .getByLabel('Assign to', { exact: true })
+    .selectOption(syntheticAccounts.childtwo.memberId);
   await page.getByRole('button', { name: 'Create routine', exact: true }).click();
   await expect(page.getByText('Routine created.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Brush teeth', exact: true })).toBeVisible();
@@ -38,7 +45,7 @@ test('a parent creates, edits and retires a daily routine with keyboard-accessib
 
   await page.getByRole('button', { name: 'Retire Brush and floss', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Future rounds stop generating');
+  await expect(dialog).toContainText('Future Todos stop being created');
   await dialog.getByRole('button', { name: 'Retire routine', exact: true }).click();
   await expect(page.getByText('Routine retired.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Retired routines', exact: true })).toBeVisible();
@@ -200,14 +207,15 @@ test('a parent configures weekly and monthly cadence with plain-language boundar
   await page.getByRole('link', { name: 'Routines', exact: true }).click();
   await page.getByRole('button', { name: 'Create routine', exact: true }).click();
   await page.getByLabel('Title', { exact: true }).fill('Weekly reading');
-  await page.getByRole('radio', { name: syntheticAccounts.childtwo.displayName }).check();
-  await page.getByRole('radio', { name: 'Weekly', exact: true }).check();
+  await page
+    .getByLabel('Assign to', { exact: true })
+    .selectOption(syntheticAccounts.childtwo.memberId);
+  await page.getByLabel('Repeat', { exact: true }).selectOption('WEEKLY');
   const weekday = page.getByLabel('Due weekday', { exact: true });
   await expect(weekday).toBeVisible();
   await weekday.selectOption({ label: 'Wednesday' });
-  await expect(
-    page.getByText('The first round becomes eligible at the next Sunday boundary.'),
-  ).toBeVisible();
+  await expect(page.getByText(/Weekly routines start on Sundays\./)).toBeVisible();
+  await expect(page.getByText('The first Todo will appear on Dec 20, 2026.')).toBeVisible();
   await page.getByRole('button', { name: 'Create routine', exact: true }).press('Enter');
   await expect(page.getByText('Routine created.', { exact: false })).toBeVisible();
   await expect(page.getByText('Weekly · due Wednesday · starts Dec 20, 2026')).toBeVisible();
@@ -223,9 +231,9 @@ test('a parent configures weekly and monthly cadence with plain-language boundar
   await expect(
     page.getByText('Weekly · due Wednesday · starts Dec 20, 2026', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('radio', { name: 'Monthly', exact: true }).check();
+  await page.getByLabel('Repeat', { exact: true }).selectOption('MONTHLY');
   await expect(page.getByLabel('Due day of month', { exact: true })).toBeVisible();
-  await expect(page.getByText(/shorter months, this round is due on the last day/i)).toBeVisible();
+  await expect(page.getByText(/In shorter months, it’s due on the last day/i)).toBeVisible();
   await page.getByLabel('Due day of month', { exact: true }).fill('31');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Routine updated.', { exact: false })).toBeVisible();
@@ -273,4 +281,70 @@ test('weekly and monthly generated work keeps cadence context in active lists an
   await expect(page.getByText('Monthly routine · Nov 2026')).toBeVisible();
   await expect(page.locator('.history-missed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Actions for Monthly filters' })).toHaveCount(0);
+});
+
+test('a parent chooses a later routine start date and sees it in the summary', async ({ page }) => {
+  const state = await routineFixture(page, { templates: [] });
+  await page.getByRole('link', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Create routine', exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Water plants');
+  await page
+    .getByLabel('Assign to', { exact: true })
+    .selectOption(syntheticAccounts.childtwo.memberId);
+  await page.getByLabel('Start date', { exact: true }).fill('2027-01-15');
+  await expect(page.getByText('The first Todo will appear on Jan 15, 2027.')).toBeVisible();
+  await page.getByRole('button', { name: 'Create routine', exact: true }).click();
+  await expect(page.getByText('Every day · starts Jan 15, 2027')).toBeVisible();
+  expect(state.requests[0]!.body).toMatchObject({ startsOn: '2027-01-15' });
+});
+
+test('a child sees their own routines read-only from the My Todos tab', async ({
+  page,
+  context,
+}) => {
+  const own = { ...routine, allowedActions: [] };
+  const child = syntheticAccounts.childtwo;
+  await installSessionHttpFixture(
+    context,
+    async (route, caller) => {
+      expect(caller).toBe('childtwo');
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'GET' && path === TodoApi.list)
+        return route.fulfill({
+          json: {
+            members: [
+              {
+                memberId: child.memberId,
+                displayName: child.displayName,
+                color: child.color,
+                allowedActions: [],
+              },
+            ],
+            todos: [],
+            labels: [],
+          },
+        });
+      throw new Error(`Unexpected child Todo request ${request.method()} ${path}`);
+    },
+    async (route, caller) => {
+      expect(caller).toBe('childtwo');
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'GET' && path === RecurrenceApi.templates)
+        return route.fulfill({ json: { templates: [own], labels: [] } });
+      throw new Error(`Unexpected child routine request ${request.method()} ${path}`);
+    },
+  );
+  await signInSynthetic(page, 'childtwo');
+  await expect(page.getByRole('heading', { name: 'My Todos', exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Todo views' })
+    .getByRole('link', { name: 'Routines', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/routines$/);
+  await expect(page.getByRole('heading', { name: 'Routines', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Brush teeth', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /create routine|edit|retire/i })).toHaveCount(0);
+  await expect(page.locator('main').getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 });

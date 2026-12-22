@@ -15,6 +15,7 @@ import { ParentAccountError } from '../../shared/familyAccountContract';
 import { useSessionController } from '../session/injection';
 import { messages } from '../i18n/messages';
 import { AppRouteName } from '../router/routes';
+import PageSurface from './PageSurface.vue';
 import {
   createParent,
   activateParent,
@@ -230,7 +231,7 @@ async function verify(sendOnly = false) {
 }
 </script>
 <template>
-  <section class="mx-auto max-w-xl space-y-6">
+  <PageSurface width="narrow">
     <h1 ref="heading" tabindex="-1" class="page-heading text-2xl">{{ title }}</h1>
     <p v-if="creating" class="body-secondary">{{ copy.createHelp }}</p>
     <p v-else-if="pending" class="body-secondary">{{ copy.verifyHelp }}</p>
@@ -358,5 +359,5 @@ async function verify(sendOnly = false) {
         }}</RouterLink>
       </div>
     </form>
-  </section>
+  </PageSurface>
 </template>

@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Todo completion control options · Todone reference</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bark: #2e2925;
+        --muted: #6f675f;
+        --secondary: #504943;
+        --forest: #1f563f;
+        --deep: #143d2e;
+        --soft: #e5eee7;
+        --canvas: #f6f1e8;
+        --paper: #fffcf6;
+        --line: #d8cec0;
+        --danger: #a44232;
+        --focus: #216f4f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--bark);
+        font: 16px/1.45 Avenir Next, Avenir, Segoe UI, Inter, system-ui, sans-serif;
+      }
+      button, input, select { font: inherit; }
+      .note {
+        margin: 0;
+        padding: 0.7rem 1rem;
+        background: var(--bark);
+        color: var(--paper);
+        text-align: center;
+        font-size: 0.9rem;
+      }
+      .note strong { color: #dcebdc; }
+      .reference-shell { max-width: 960px; margin: 1.25rem auto 3rem; padding: 0 1rem; }
+      .picker {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+        background: var(--paper);
+      }
+      .picker fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .picker legend { font-weight: 700; }
+      .picker-options { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+      .picker label {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.35rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .picker label:has(input:checked) {
+        border-color: var(--forest);
+        background: var(--soft);
+        color: var(--deep);
+        font-weight: 700;
+      }
+      .picker input { accent-color: var(--forest); }
+      .picker-help { margin: 0; color: var(--muted); font-size: 0.88rem; }
+      .shell {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 1.15rem;
+        background: var(--paper);
+        box-shadow: 0 12px 30px rgb(46 41 37 / 0.1);
+      }
+      .topbar {
+        padding: 0.9rem 1.25rem;
+        background: linear-gradient(120deg, #143d2e, #1f563f);
+        color: var(--paper);
+        font-weight: 700;
+      }
+      .content { padding: 1.25rem; }
+      h1 { margin: 0; font-size: 1.6rem; color: var(--deep); }
+      .subtitle { margin: 0.25rem 0 1rem; color: var(--muted); font-size: 0.9rem; }
+      .todo-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid rgb(20 61 46 / 0.2); }
+      .todo-row {
+        --row-button-width: 5.6rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.35rem 0.75rem;
+        padding: 1rem 0.75rem;
+        border-bottom: 1px solid rgb(20 61 46 / 0.2);
+        transition: opacity 200ms ease, transform 200ms ease;
+      }
+      .todo-main { min-width: 0; }
+      .todo-title { display: block; font-weight: 700; }
+      .todo-meta { display: block; margin-top: 0.15rem; color: var(--secondary); font-size: 0.85rem; }
+      .todo-due { color: var(--secondary); font-size: 0.85rem; }
+      .done-pill {
+        position: relative;
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.4rem 0.9rem;
+        border: 2px solid var(--forest);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--deep);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .done-pill:active { transform: scale(0.96); }
+      .check-label {
+        display: flex;
+        min-height: 2.75rem;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0.45rem;
+        border: 0;
+        border-radius: 0.7rem;
+        background: transparent;
+        color: var(--deep);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .check-label__circle {
+        display: grid;
+        width: 2.35rem;
+        height: 2.35rem;
+        place-items: center;
+        border: 2px solid var(--forest);
+        border-radius: 50%;
+        background: var(--paper);
+        color: var(--forest);
+      }
+      .bar-button {
+        display: flex;
+        min-height: 2.75rem;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--forest);
+        border-radius: 0.7rem;
+        background: var(--paper);
+        color: var(--deep);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .bar-button:active { transform: scale(0.99); }
+      .swipe-row { position: relative; overflow: hidden; }
+      .swipe-track {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding-left: 1rem;
+        background: var(--forest);
+        color: var(--paper);
+        font-weight: 700;
+      }
+      .swipe-row .todo-row {
+        position: relative;
+        background: var(--paper);
+        border-bottom: 0;
+      }
+      .swipe-hint { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.82rem; }
+      .row-actions { display: flex; align-items: center; gap: 0.4rem; }
+      .more {
+        display: grid;
+        width: 2.75rem;
+        height: 2.75rem;
+        place-items: center;
+        border: 0;
+        border-radius: 0.6rem;
+        background: transparent;
+        color: var(--deep);
+        cursor: pointer;
+        font-size: 1.2rem;
+      }
+      button:focus-visible, input:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .today { border: 1px solid var(--line); border-radius: 0.8rem; padding: 0.75rem; background: #faf5eb; }
+      .week { display: grid; gap: 0.75rem; }
+      .week-title { margin: 0; color: var(--deep); font-size: 1.05rem; }
+      .todo-group-title { margin: 0 0 0.35rem; font-size: 1rem; }
+      .done .todo-title { color: var(--secondary); font-weight: 500; text-decoration: line-through; }
+      .done .done-pill, .done .bar-button { border-color: var(--forest); background: var(--forest); color: var(--paper); }
+      .done .check-label__circle { border-color: var(--forest); background: var(--forest); color: var(--paper); }
+      .done .swipe-row .todo-row { transform: translateX(38%); }
+      .pop { animation: pop 320ms ease-out; }
+      .leaves { position: absolute; inset: 0; pointer-events: none; display: block; }
+      .leaves i {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 10px;
+        border-radius: 90% 0;
+        background: var(--forest);
+        animation: bloom 760ms ease-out both;
+      }
+      @keyframes pop { 45% { transform: scale(1.14); } }
+      @keyframes bloom {
+        from { transform: rotate(var(--angle)) translateY(-14px); opacity: 0; }
+        30% { opacity: 1; }
+        to { transform: rotate(var(--angle)) translateY(-38px); opacity: 0; }
+      }
+      [data-style='pill'] [data-slot]:not([data-slot='pill']),
+      [data-style='check-label'] [data-slot]:not([data-slot='check-label']),
+      [data-style='bar'] [data-slot]:not([data-slot='bar']),
+      [data-style='swipe'] [data-slot]:not([data-slot='swipe']) { display: none; }
+      [data-style='check-label'] .todo-row,
+      [data-style='bar'] .todo-row { grid-template-columns: minmax(0, 1fr); }
+      [data-style='check-label'] .row-actions,
+      [data-style='bar'] .row-actions { align-items: center; }
+      [data-style='bar'] .bar-button { margin-top: 0.25rem; }
+      [data-style='swipe'] .todo-row { touch-action: pan-y; user-select: none; }
+      .variant-label { margin: 0.75rem 1.25rem 0; color: var(--muted); font-size: 0.85rem; }
+      @media (min-width: 720px) {
+        .picker { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+        .content { padding: 1.75rem 2rem; }
+        .todo-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="note">
+      <strong>Reference only</strong> — interactive options for the Todo completion control. Try
+      each style, then pick one for the real app.
+    </p>
+    <main class="reference-shell">
+      <form class="picker" id="picker">
+        <fieldset>
+          <legend>Done button style</legend>
+          <div class="picker-options">
+            <label><input type="radio" name="style" value="pill" checked /> Done pill</label>
+            <label><input type="radio" name="style" value="check-label" /> Check + label</label>
+            <label><input type="radio" name="style" value="bar" /> Full-width bar</label>
+            <label><input type="radio" name="style" value="swipe" /> Swipe row</label>
+          </div>
+        </fieldset>
+        <p class="picker-help" id="style-help">
+          A compact, explicit <strong>Done</strong> pill. Clear text plus a 44px touch target.
+        </p>
+      </form>
+      <section class="shell" id="shell" data-style="pill" aria-labelledby="preview-heading">
+        <div class="topbar">Todone · My Todos</div>
+        <div class="content">
+          <h1 id="preview-heading">My Todos</h1>
+          <p class="subtitle">Preview only · tap a completion control to see the confirmed feedback</p>
+          <div class="week">
+            <section aria-labelledby="today-heading">
+              <h2 class="todo-group-title" id="today-heading">Today</h2>
+              <ul class="todo-rows" id="todo-list">
+                <li class="todo-row" data-row>
+                  <div class="todo-main">
+                    <span class="todo-title">Brush teeth</span>
+                    <span class="todo-meta">Morning · every day</span>
+                    <span class="todo-due">No due date</span>
+                  </div>
+                  <div class="row-actions">
+                    <span data-slot="pill">
+                      <button class="done-pill" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Done
+                      </button>
+                    </span>
+                    <span data-slot="check-label">
+                      <button class="check-label" type="button" data-complete>
+                        <span class="check-label__circle" data-icon aria-hidden="true">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </span>
+                        <span data-label>Done</span>
+                      </button>
+                    </span>
+                    <span data-slot="bar">
+                      <button class="bar-button" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Mark done
+                      </button>
+                    </span>
+                    <span data-slot="swipe">
+                      <button class="done-pill" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Done
+                      </button>
+                    </span>
+                    <button class="more" type="button" aria-label="Actions for Brush teeth">⋯</button>
+                  </div>
+                </li>
+                <li class="todo-row" data-row>
+                  <div class="todo-main">
+                    <span class="todo-title">Pack the library books</span>
+                    <span class="todo-meta">Bedtime</span>
+                    <span class="todo-due">Due tomorrow</span>
+                  </div>
+                  <div class="row-actions">
+                    <span data-slot="pill">
+                      <button class="done-pill" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Done
+                      </button>
+                    </span>
+                    <span data-slot="check-label">
+                      <button class="check-label" type="button" data-complete>
+                        <span class="check-label__circle" data-icon aria-hidden="true">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </span>
+                        <span data-label>Done</span>
+                      </button>
+                    </span>
+                    <span data-slot="bar">
+                      <button class="bar-button" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Mark done
+                      </button>
+                    </span>
+                    <span data-slot="swipe">
+                      <button class="done-pill" type="button" data-complete>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        Done
+                      </button>
+                    </span>
+                    <button class="more" type="button" aria-label="Actions for Pack the library books">⋯</button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+        <p class="variant-label" id="variant-label">Previewing: Done pill</p>
+      </section>
+    </main>
+    <script>
+      const shell = document.querySelector('#shell');
+      const help = document.querySelector('#style-help');
+      const label = document.querySelector('#variant-label');
+      const descriptions = {
+        pill: 'A compact, explicit Done pill. Clear text plus a 44px touch target.',
+        'check-label':
+          'A large classic checkbox with a visible Done caption. Familiar and easy to hit.',
+        bar: 'A full-width Mark done button under the row. The most explicit and thumb-friendly option.',
+        swipe: 'Swipe the row to complete (or use the visible Done button fallback). Playful, like Clear.',
+      };
+      const names = {
+        pill: 'Done pill',
+        'check-label': 'Check + label',
+        bar: 'Full-width bar',
+        swipe: 'Swipe row',
+      };
+      document.querySelector('#picker').addEventListener('change', (event) => {
+        const style = event.target.value;
+        shell.dataset.style = style;
+        help.textContent = descriptions[style];
+        label.textContent = `Previewing: ${names[style]}`;
+      });
+      function celebrate(button) {
+        const row = button.closest('[data-row]');
+        if (!row || row.classList.contains('done')) return;
+        row.classList.add('done');
+        button.classList.add('pop');
+        const burst = document.createElement('span');
+        burst.className = 'leaves';
+        burst.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 8; i += 1) {
+          const leaf = document.createElement('i');
+          leaf.style.setProperty('--angle', `${i * 45}deg`);
+          burst.appendChild(leaf);
+        }
+        button.appendChild(burst);
+        const current = row.querySelector('[data-slot="' + shell.dataset.style + '"] [data-complete]');
+        if (current) current.setAttribute('aria-label', 'Completed Brush teeth');
+        window.setTimeout(() => {
+          window.setTimeout(() => {
+            row.classList.remove('done');
+            button.classList.remove('pop');
+            burst.remove();
+          }, 1000);
+        }, 450);
+      }
+      document.querySelectorAll('[data-complete]').forEach((button) => {
+        button.addEventListener('click', () => celebrate(button));
+      });
+      // Swipe interaction when the swipe option is active.
+      document.querySelectorAll('[data-row]').forEach((row) => {
+        let startX = 0;
+        let currentX = 0;
+        let dragging = false;
+        row.addEventListener('pointerdown', (event) => {
+          if (shell.dataset.style !== 'swipe') return;
+          if (event.target.closest('button')?.classList.contains('more')) return;
+          dragging = true;
+          startX = event.clientX;
+          currentX = 0;
+          row.setPointerCapture(event.pointerId);
+        });
+        row.addEventListener('pointermove', (event) => {
+          if (!dragging) return;
+          currentX = Math.max(0, Math.min(120, event.clientX - startX));
+          row.style.transform = `translateX(${currentX}px)`;
+          row.style.transition = 'none';
+        });
+        const finish = () => {
+          if (!dragging) return;
+          dragging = false;
+          row.style.transition = 'transform 180ms ease-out';
+          row.style.transform = '';
+          if (currentX > 70) {
+            const button = row.querySelector('[data-slot="swipe"] [data-complete]');
+            if (button) celebrate(button);
+          }
+        };
+        row.addEventListener('pointerup', finish);
+        row.addEventListener('pointercancel', finish);
+      });
+      // Swing the preview row when choosing the swipe option to show the gesture affordance.
+      document.querySelector('#picker').addEventListener('change', (event) => {
+        if (event.target.value !== 'swipe') return;
+        document.querySelectorAll('[data-row]').forEach((row) => {
+          row.animate(
+            [{ transform: 'translateX(0)' }, { transform: 'translateX(26px)' }, { transform: 'translateX(0)' }],
+            { duration: 420, easing: 'ease-out' },
+          );
+        });
+      });
+    </script>
+  </body>
+</html>

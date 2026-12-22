@@ -1,0 +1,43 @@
+## MODIFIED Requirements
+
+### Requirement: Accessible Local Sign-Out
+The signed-in application shell SHALL expose a persistent keyboard-accessible account menu with a named Sign out action for every active member. Page-level Sign out controls SHALL be omitted on surfaces where the signed-in header is available. Sign-out SHALL clear local credentials and private presentation state and replace the route with sign-in even if SDK cleanup fails.
+
+#### Scenario: Child signs out
+- **WHEN** a signed-in child opens the header account menu from `/todos` and activates Sign out
+- **THEN** sign-in is shown, local credentials and profile/membership presentation are cleared, and Back or reload cannot restore a private page without authentication
+
+#### Scenario: Account menu keyboard behavior
+- **WHEN** a member opens the header account menu with the keyboard and presses Escape or activates outside
+- **THEN** the menu closes and Escape returns focus to its trigger while accessible link and button order remains visible and logical
+
+## ADDED Requirements
+
+### Requirement: Consistent Page Surfaces
+All signed-in application pages SHALL share one content-surface treatment: continuous full-width paper on compact layouts and bordered, rounded paper on medium and wide layouts. Child pages SHALL NOT tint the reading surface with profile color. Modal backdrops SHALL use a neutral warm-gray shade rather than a profile-tinted green.
+
+#### Scenario: Child My Todos matches parent pages
+- **WHEN** a child opens `/todos` with any profile color
+- **THEN** the content surface uses the same paper, border, radius, and readable text contrast as parent pages
+
+#### Scenario: Edit Todo dialog opens
+- **WHEN** a member opens Edit Todo from a profile with a green color
+- **THEN** the dialog surface remains opaque paper and the backdrop is neutral warm gray
+
+### Requirement: Explicit Completion Control
+An active Todo with completion permission SHALL present a visible labelled Done pill with a check icon and sufficient touch target, alongside the overflow actions. Confirmation SHALL retain the existing server-confirmed pop, nature-inspired burst, completion status, focused next action, and reduced-motion outcome.
+
+#### Scenario: Child completes a Todo on mobile
+- **WHEN** a child activates the labelled Done pill on a compact viewport
+- **THEN** the control shows a saving/disabled state, celebrates only after server confirmation, announces completion, advances focus, and removes the row
+
+#### Scenario: Completion conflicts
+- **WHEN** completion fails because another change won
+- **THEN** no celebration occurs and an accessible Reload list action is provided
+
+### Requirement: No Dedicated Refresh Buttons
+Signed-in pages SHALL NOT present dedicated manual Refresh buttons. Initial read failures and conflicts SHALL retain explicit Try again or Reload list recovery actions, while retrieving fresh state by browser refresh remains available.
+
+#### Scenario: A read fails
+- **WHEN** a Todo or routine read fails
+- **THEN** the error region offers Try again without a separate header Refresh button

@@ -15,7 +15,7 @@ import {
 import { messages } from '../i18n/messages';
 import { createTodo, mutateTodo } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
-import TodoIdentity from './TodoIdentity.vue';
+import MemberSelect from './MemberSelect.vue';
 import TodoLabelField from './TodoLabelField.vue';
 
 const props = defineProps<{
@@ -48,7 +48,7 @@ const error = ref('');
 const fields = ref<Record<string, string>>({});
 const fieldIds: Record<string, string> = {
   title: 'todo-title',
-  assigneeMemberId: 'todo-member-0',
+  assigneeMemberId: 'todo-member',
   dueDate: 'todo-date',
 };
 const input = computed<CreateTodoInput>(() => ({
@@ -172,27 +172,16 @@ async function save() {
           {{ copy.titleHelp.replace('{limit}', String(MAX_TODO_TITLE_LENGTH)) }}
         </p>
       </div>
-      <fieldset :disabled="busy" class="min-w-0">
-        <legend class="font-semibold">{{ copy.assign }}</legend>
-        <div class="todo-options">
-          <label v-for="(person, index) in assignable" :key="person.memberId" class="todo-option">
-            <input
-              :id="'todo-member-' + index"
-              v-model="member"
-              type="radio"
-              name="assignee"
-              :value="person.memberId"
-              required
-              :aria-invalid="!!fields.assigneeMemberId"
-              :aria-describedby="fields.assigneeMemberId ? 'todo-assignee-error' : undefined"
-            />
-            <TodoIdentity :member="person" />
-          </label>
-        </div>
-        <p v-if="fields.assigneeMemberId" id="todo-assignee-error" class="error">
-          {{ fields.assigneeMemberId }}
-        </p>
-      </fieldset>
+      <MemberSelect
+        v-model="member"
+        :members="assignable"
+        input-id="todo-member"
+        :label="copy.assign"
+        required
+        :disabled="busy"
+        :error="fields.assigneeMemberId"
+        error-id="todo-assignee-error"
+      />
       <TodoLabelField
         v-model="labelId"
         input-id="todo-label"

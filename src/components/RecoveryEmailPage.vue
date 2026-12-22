@@ -3,6 +3,7 @@ import { nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
 import { RouterLink } from 'vue-router';
 import { messages } from '../i18n/messages';
 import { AppRouteName } from '../router/routes';
+import PageSurface from './PageSurface.vue';
 import { useSessionController } from '../session/injection';
 import { readRecoveryEmail, replaceRecoveryEmail } from '../services/parentAccountClient';
 const session = useSessionController(),
@@ -108,7 +109,7 @@ async function submit() {
 }
 </script>
 <template>
-  <section class="mx-auto max-w-xl space-y-6">
+  <PageSurface width="narrow">
     <h1 ref="heading" tabindex="-1" class="page-heading text-2xl">{{ copy.securityHeading }}</h1>
     <p class="body-secondary">{{ copy.securityHelp }}</p>
     <p class="min-h-6 break-words">{{ currentEmail }}</p>
@@ -146,5 +147,5 @@ async function submit() {
     <button v-if="error && !blocked" type="button" class="link" :disabled="busy" @click="load">
       {{ messages.familyManagement.retry }}
     </button>
-  </section>
+  </PageSurface>
 </template>

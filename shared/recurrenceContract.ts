@@ -27,6 +27,7 @@ export const RecurrenceTemplateStatus = {
 export const RecurrenceError = {
   title: 'INVALID_RECURRENCE_TITLE',
   assignee: 'INVALID_RECURRENCE_ASSIGNEE',
+  startDate: 'INVALID_RECURRENCE_START_DATE',
   frequency: 'INVALID_RECURRENCE_FREQUENCY',
   weekday: 'INVALID_RECURRENCE_WEEKDAY',
   dayOfMonth: 'INVALID_RECURRENCE_DAY_OF_MONTH',
@@ -198,6 +199,82 @@ export interface CreateRecurrenceTemplateInput extends RecurrenceScheduleInput {
   title: string;
   assigneeMemberId: string;
   labelId?: string;
+  /** Optional earliest household-local start date chosen by the parent. */
+  startsOn?: string;
+}
+
+function calendarParts(date: string): [year: number, monthIndex: number, day: number] {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return [year, month - 1, day];
+}
+
+function formatCalendarDate(date: Date): string {
+  return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+function utcCalendarDate(year: number, monthIndex: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date;
+}
+
+export function addCalendarDays(date: string, days: number): string {
+  if (!isValidDueDate(date) || !Number.isInteger(days)) throw new Error('INVALID_CALENDAR_DATE');
+  const [year, monthIndex, day] = calendarParts(date);
+  return formatCalendarDate(utcCalendarDate(year, monthIndex, day + days));
+}
+
+function calendarWeekday(date: string): number {
+  if (!isValidDueDate(date)) throw new Error('INVALID_CALENDAR_DATE');
+  const [year, monthIndex, day] = calendarParts(date);
+  return utcCalendarDate(year, monthIndex, day).getUTCDay();
+}
+
+/** Returns the next legal boundary for a newly created template of this cadence. */
+export function nextRecurrenceStartDate(frequency: RecurrenceFrequency, localDate: string): string {
+  if (!isValidDueDate(localDate)) throw new Error('INVALID_CALENDAR_DATE');
+  if (frequency === RecurrenceFrequency.daily) return addCalendarDays(localDate, 1);
+  if (frequency === RecurrenceFrequency.weekly) {
+    const weekday = calendarWeekday(localDate);
+    return addCalendarDays(localDate, weekday === 0 ? 7 : 7 - weekday);
+  }
+  const [year, monthIndex] = calendarParts(localDate);
+  return formatCalendarDate(utcCalendarDate(year, monthIndex + 1, 1));
+}
+
+/** Returns the first legal cadence boundary on or after a date-only value. */
+export function recurrenceBoundaryOnOrAfter(
+  frequency: RecurrenceFrequency,
+  localDate: string,
+): string {
+  if (!isValidDueDate(localDate)) throw new Error('INVALID_CALENDAR_DATE');
+  if (frequency === RecurrenceFrequency.daily) return localDate;
+  if (frequency === RecurrenceFrequency.weekly) {
+    const weekday = calendarWeekday(localDate);
+    return addCalendarDays(localDate, weekday === 0 ? 0 : 7 - weekday);
+  }
+  const [year, monthIndex, day] = calendarParts(localDate);
+  if (day === 1) return localDate;
+  return formatCalendarDate(utcCalendarDate(year, monthIndex + 1, 1));
+}
+
+/**
+ * Resolves a requested start date to a future-only legal cadence boundary.
+ * Creation/edits never start during an already-started period; a chosen date
+ * later than that boundary is honored on its next legal cadence boundary.
+ */
+export function resolveRecurrenceStartDate(
+  frequency: RecurrenceFrequency,
+  requestedStart: string | undefined,
+  localToday: string,
+): string {
+  const earliest = nextRecurrenceStartDate(frequency, localToday);
+  if (requestedStart !== undefined && !isValidDueDate(requestedStart))
+    throw new Error('INVALID_CALENDAR_DATE');
+  const candidate =
+    requestedStart !== undefined && requestedStart > earliest ? requestedStart : earliest;
+  return recurrenceBoundaryOnOrAfter(frequency, candidate);
 }
 
 export type EditRecurrenceTemplateInput = Omit<CreateRecurrenceTemplateInput, 'labelId'> & {

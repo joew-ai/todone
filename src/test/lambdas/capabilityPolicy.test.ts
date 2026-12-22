@@ -81,6 +81,7 @@ const childAllowed = [
   Capability.profileUpdate,
   Capability.directoryRead,
   Capability.memberRead,
+  Capability.recurrenceTemplateRead,
 ];
 const parentAllowed = [
   ...childAllowed,
@@ -103,7 +104,6 @@ const parentAllowed = [
   Capability.recoveryEmailSelfManage,
   Capability.recoveryEmailManage,
   Capability.completedReplay,
-  Capability.recurrenceTemplateRead,
   Capability.recurrenceTemplateCreate,
   Capability.recurrenceTemplateManage,
   Capability.recurrenceTemplateEdit,

@@ -4,6 +4,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { Capability } from '../../shared/authorizationCapabilities';
 import { installSessionHttpFixture, signInSynthetic } from '../helpers/browserSession';
 import {
+  accountMenuButton,
+  clickAccountLink,
+  openAccountMenu,
+  signOutFromHeader,
+} from '../helpers/accountMenu';
+import {
   childAllowedActions,
   parentCapabilities,
   profileAllowedActions,
@@ -68,7 +74,13 @@ test('navigation follows returned capabilities even when role says parent; unkno
   await expect(nav.getByRole('link', { name: 'Family', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Security', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Create Todo' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+  await expect(accountMenuButton(page)).toBeVisible();
+  await openAccountMenu(page);
+  await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(accountMenuButton(page)).toBeFocused();
+  await expect(accountMenuButton(page)).toHaveAttribute('aria-expanded', 'false');
   await page.goto('/family/children/new');
   await expect(page).toHaveURL(
     (url) => url.pathname === app.child.path && !url.search && !url.hash,
@@ -158,7 +170,7 @@ test('profile denial preserves safe draft, removes stale authority and announces
     });
   });
   await signInSynthetic(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await page.getByLabel('Display name', { exact: true }).fill('Safe unsaved name');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(page.getByLabel('Display name', { exact: true })).toHaveValue('Safe unsaved name');
@@ -224,7 +236,7 @@ test('capability resolving, unavailable, refreshed and session-loss states reflo
     document.documentElement.style.zoom = '';
   });
   await page.setViewportSize(originalViewport);
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(page.getByRole('navigation', { name: 'Application' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await capture(page, info.outputPath('capabilities-session-loss.png'));
@@ -266,7 +278,7 @@ test('a denial followed by refresh failure disables stale actions until explicit
     });
   });
   await signInSynthetic(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await page.getByLabel('Display name', { exact: true }).fill('Preserved through failed refresh');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save profile', exact: true })).toBeDisabled();

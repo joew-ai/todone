@@ -247,7 +247,7 @@ const rules = {
   [Capability.todoCompletionRead]: todoInState([TodoStatus.complete]),
   [Capability.todoHistory]: active,
   [Capability.todoHistoryHousehold]: parent,
-  [Capability.recurrenceTemplateRead]: parent,
+  [Capability.recurrenceTemplateRead]: active,
   [Capability.recurrenceTemplateCreate]: parent,
   [Capability.recurrenceTemplateManage]: parent,
   [Capability.recurrenceTemplateEdit]: templateInState(['ACTIVE']),

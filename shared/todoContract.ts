@@ -72,6 +72,7 @@ export interface TodoMessages {
   title: string;
   assignee: string;
   dueDate: string;
+  startDate: string;
   frequency: string;
   weekday: string;
   dayOfMonth: string;

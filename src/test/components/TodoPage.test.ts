@@ -151,7 +151,7 @@ describe('Todo assignment', () => {
       .mockResolvedValueOnce({ ...failure, conflict: true })
       .mockResolvedValueOnce({ kind: 'success', data: { todoId: 'created' } });
     await wrapper.get('#todo-title').setValue(' Bring in groceries ');
-    await wrapper.get('input[type=radio]').setValue(true);
+    await wrapper.get('#todo-member').setValue('child');
     await wrapper.get('#todo-date').setValue('2028-02-29');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
@@ -160,7 +160,7 @@ describe('Todo assignment', () => {
     expect((wrapper.get('#todo-title').element as HTMLInputElement).value).toBe(
       ' Bring in groceries ',
     );
-    expect((wrapper.get('input[type=radio]').element as HTMLInputElement).checked).toBe(true);
+    expect((wrapper.get('#todo-member').element as HTMLSelectElement).value).toBe('child');
     expect((wrapper.get('#todo-date').element as HTMLInputElement).value).toBe('2028-02-29');
     const retry = wrapper.get('form button[type=submit]');
     expect(retry.text()).toBe('Retry');
@@ -186,7 +186,7 @@ describe('Todo assignment', () => {
     expect(document.activeElement).toBe(form.get('[role="alert"]').element);
     const accepted = '🌳'.repeat(200);
     await title.setValue('  ' + accepted + '  ');
-    await form.get('input[type=radio]').setValue(true);
+    await form.get('#todo-member').setValue('child');
     await form.get('input[type=date]').setValue('2028-02-29');
     vi.mocked(createTodo).mockResolvedValue(failure);
     await form.trigger('submit');
@@ -242,7 +242,7 @@ describe('Todo lists', () => {
     const button = wrapper.get('button[aria-label^="Complete Read"]');
     await button.trigger('click');
     await flushPromises();
-    expect(wrapper.get('li [role=alert]').text()).toMatch(/changed.*refresh/i);
+    expect(wrapper.get('li [role=alert]').text()).toMatch(/changed.*reload/i);
     expect(wrapper.find('[data-effect]').exists()).toBe(false);
     expect(document.activeElement).toBe(button.element);
     expect(button.attributes('disabled')).toBeUndefined();
@@ -253,7 +253,7 @@ describe('Todo lists', () => {
     const current = data();
     current.todos.shift();
     vi.mocked(listTodos).mockResolvedValueOnce({ kind: 'success', data: current });
-    await wrapper.get('button').trigger('click');
+    await wrapper.get('li .todo-retry button').trigger('click');
     await flushPromises();
     expect(wrapper.find('li [role=alert]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Read a book');
@@ -279,10 +279,12 @@ describe('Todo lists', () => {
     );
     await router.push('/todos/new');
     await flushPromises();
-    expect(wrapper.findAll('fieldset label').map((label) => label.text())).toEqual([
-      expect.stringContaining('@jamie-one'),
-      expect.stringContaining('@jamie-two'),
-    ]);
+    expect(
+      wrapper
+        .findAll('#todo-member option')
+        .filter((option) => option.attributes('value'))
+        .map((option) => option.text()),
+    ).toEqual([expect.stringContaining('@jamie-one'), expect.stringContaining('@jamie-two')]);
   });
 
   it('chooses stable effects and allows immediate completion of the next Todo', async () => {
@@ -321,23 +323,15 @@ describe('Todo lists', () => {
     expect(completeTodo).not.toHaveBeenCalled();
   });
 
-  it('refreshes member identity and excludes controls without row actions', async () => {
+  it('renders current member identity and excludes controls without row actions', async () => {
     const list = data();
     list.todos[0] = { ...todo, allowedActions: [] };
+    list.members = [{ ...profile, displayName: 'River', color: 'PINE', allowedActions: [] }];
     const { wrapper } = await fixture('/todos', true, list);
-    expect(wrapper.get('h3').text()).toContain('Jamie');
-    expect(wrapper.findAll('button[aria-label^="Complete "]')).toHaveLength(1);
-    vi.mocked(listTodos).mockResolvedValue({
-      kind: 'success',
-      data: {
-        ...list,
-        members: [{ ...profile, displayName: 'River', color: 'PINE', allowedActions: [] }],
-      },
-    });
-    await wrapper.get('button').trigger('click');
-    await flushPromises();
     expect(wrapper.get('h3').text()).toContain('River');
+    expect(wrapper.findAll('button[aria-label^="Complete "]')).toHaveLength(1);
     expect(wrapper.get('h3 .profile-color-swatch').attributes('style')).toContain('47, 107, 79');
+    expect(wrapper.find('.todo-heading button').exists()).toBe(false);
   });
   it('makes no optimistic claim and discards completion after session loss', async () => {
     const { wrapper, session } = await fixture();
@@ -364,16 +358,14 @@ describe('Todo lists', () => {
     await flushPromises();
     expect(wrapper.find('[data-effect]').exists()).toBe(false);
   });
-  it('keeps confirmed rows on a transient read failure but removes them on denial', async () => {
-    const { wrapper } = await fixture();
-    const refresh = wrapper.get('button');
+  it('offers retry on a read failure and clears private rows on denial', async () => {
     vi.mocked(listTodos)
       .mockResolvedValueOnce(failure)
       .mockResolvedValueOnce({ ...failure, denied: true });
-    await refresh.trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Read a book');
-    await wrapper.get('button').trigger('click');
+    const { wrapper } = await fixture();
+    expect(wrapper.get('[role=alert]').text()).toContain(messages.todos.readFailed);
+    expect(wrapper.text()).not.toContain('Read a book');
+    await wrapper.get('[role=alert] button').trigger('click');
     await flushPromises();
     expect(wrapper.text()).not.toContain('Read a book');
     expect(wrapper.text()).not.toContain('All caught up!');
@@ -426,7 +418,7 @@ describe('Todo corrections and history', () => {
     const { wrapper } = await fixture('/todos/history', true);
     expect(wrapper.get('[role=alert]').text()).toContain(messages.todos.historyFailed);
     expect(wrapper.text()).not.toContain(messages.todos.historyEmpty);
-    await wrapper.get('button').trigger('click');
+    await wrapper.get('[role=alert] button').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain(messages.todos.historyEmpty);
     expect(wrapper.get('h2').text()).toBe('Family history');
@@ -552,11 +544,11 @@ describe('Todo corrections and history', () => {
     );
     await wrapper.get('[data-action=reopen]').trigger('click');
     expect(buttons[1].attributes('disabled')).toBeDefined();
-    expect(wrapper.get('.todo-heading button').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('.todo-heading button').exists()).toBe(false);
     finish({ ...failure, conflict: true });
     await flushPromises();
     expect(wrapper.get('li [role=alert]').text()).toContain(messages.todoApi.conflict);
-    await wrapper.get('.todo-heading button').trigger('click');
+    await wrapper.get('li .todo-action-panel button.secondary').trigger('click');
     await flushPromises();
     expect(wrapper.find('li [role=alert]').exists()).toBe(false);
     await wrapper.get('.todo-more').trigger('click');
@@ -590,7 +582,7 @@ describe('Todo corrections and history', () => {
     expect(alert).toContain('Assigned to River');
     expect(alert).toContain('Due Dec 19, 2026');
     expect((form.get('#todo-title').element as HTMLInputElement).value).toBe('My draft');
-    expect((form.get('#todo-member-0').element as HTMLInputElement).checked).toBe(true);
+    expect((form.get('#todo-member').element as HTMLSelectElement).value).toBe('child');
     expect((form.get('#todo-date').element as HTMLInputElement).value).toBe('');
   });
 
@@ -652,7 +644,7 @@ describe('Todo corrections and history', () => {
     await wrapper.get('[data-action=reopen]').trigger('click');
     await flushPromises();
     const alert = wrapper.get('li [role=alert]').text();
-    expect(alert).toContain('Refresh to see the assignee');
+    expect(alert).toContain('Reload to see the assignee');
     expect(alert).not.toContain('private-reference');
     expect(alert).not.toContain('Jamie');
   });

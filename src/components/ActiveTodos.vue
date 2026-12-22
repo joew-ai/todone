@@ -245,8 +245,9 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                 "
                 @click="complete(todo, $event)"
               >
-                <Check v-if="todo.completed" :size="25" aria-hidden="true" />
-                <Ellipsis v-if="todo.outcome === 'saving'" :size="22" aria-hidden="true" />
+                <Ellipsis v-if="todo.outcome === 'saving'" :size="18" aria-hidden="true" />
+                <Check v-else :size="19" aria-hidden="true" />
+                <span class="todo-complete__label">{{ copy.done }}</span>
                 <span
                   v-if="todo.outcome === 'confirmed'"
                   :data-effect="completionEffect(todo.todoId)"
@@ -256,7 +257,6 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                   <i v-for="i in 8" :key="i" :style="{ '--angle': i * 45 + 'deg' }"></i>
                 </span>
               </button>
-              <span v-else aria-hidden="true" />
               <div class="todo-main">
                 <span class="todo-title">{{ todo.title }}</span>
                 <span v-if="todo.labelName" class="todo-label">{{ todo.labelName }}</span>
@@ -280,9 +280,19 @@ async function complete(todo: ActiveTodo, event: globalThis.MouseEvent) {
                 @reload="emit('reload', $event)"
                 @unavailable="emit('unavailable', $event)"
               />
-              <p v-if="todo.outcome === 'conflict'" role="alert" class="todo-retry text-danger">
-                {{ copy.changed }} {{ conflicts.get(todo.todoId) }}
-              </p>
+              <div v-if="todo.outcome === 'conflict'" class="todo-retry">
+                <p role="alert" class="text-danger">
+                  {{ copy.changed }} {{ conflicts.get(todo.todoId) }}
+                </p>
+                <button
+                  type="button"
+                  class="secondary mt-2"
+                  :disabled="refreshing || changing || session.capabilitiesStale.value"
+                  @click="emit('reload')"
+                >
+                  {{ copy.refreshList }}
+                </button>
+              </div>
               <div v-else-if="todo.outcome === 'failed'" class="form-actions todo-retry">
                 <p role="alert" class="text-danger">{{ copy.completeFailed }}</p>
                 <button

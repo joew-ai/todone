@@ -176,6 +176,8 @@ interface EnglishMessages {
     title: string;
     titleHelp: string;
     assign: string;
+    chooseMember: string;
+    done: string;
     dueDate: string;
     label: string;
     labelOptional: string;
@@ -185,6 +187,7 @@ interface EnglishMessages {
     labelLoading: string;
     labelLoadFailed: string;
     labelNoMatches: string;
+    labelEmpty: string;
     labelCreate: string;
     labelCreating: string;
     labelCreateFailed: string;
@@ -245,6 +248,7 @@ interface EnglishMessages {
     readFailed: string;
     empty: string;
     emptyHelp: string;
+    emptyHelpChild: string;
     createHeading: string;
     editHeading: string;
     create: string;
@@ -269,6 +273,10 @@ interface EnglishMessages {
     startsNextBoundaryWeekly: string;
     startsNextBoundaryMonthly: string;
     editFutureOnly: string;
+    startDateLabel: string;
+    startDateHelp: string;
+    startDateWeeklyHint: string;
+    startDateMonthlyHint: string;
     frequencyLabel: string;
     frequencyDaily: string;
     frequencyWeekly: string;
@@ -311,6 +319,8 @@ interface EnglishMessages {
     resetChildPasswordTitle: string;
     newParentTitle: string;
     routinesTitle: string;
+    myProfile: string;
+    accountMenuFor: string;
   };
   bootstrap: BootstrapMessages;
   householdClient: { sessionEnded: string; requestFailed: string };

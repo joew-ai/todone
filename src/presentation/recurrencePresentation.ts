@@ -16,6 +16,28 @@ const monthFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
+/** Formats a date-only value without shifting it to the device timezone. */
+export function formatCalendarDate(date: string): string {
+  return dateFormat.format(new Date(date + 'T00:00:00Z'));
+}
+
+/** Returns the household-local calendar date for an instant, falling back to UTC. */
+export function householdLocalDate(now: Date, timezone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((candidate) => candidate.type === type)!.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
 export function weekdayName(weekday: number): string {
   return copy.weekdays[weekday] ?? copy.weekdays[0]!;
 }
@@ -39,7 +61,7 @@ export function nextBoundaryText(frequency: RecurrenceFrequency): string {
 }
 
 export function templateScheduleText(template: RecurrenceTemplate): string {
-  const starts = dateFormat.format(new Date(template.startsOn + 'T00:00:00Z'));
+  const starts = formatCalendarDate(template.startsOn);
   const frequency = template.frequency ?? RecurrenceFrequency.daily;
   if (frequency === RecurrenceFrequency.weekly) {
     return copy.scheduleWeekly

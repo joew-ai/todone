@@ -158,6 +158,6 @@ test('weekly and monthly routine controls and generated history context remain a
   await checkAccessibility(page, info, 'routine-weekly-monthly-list');
   await page.getByRole('button', { name: 'Edit Weekly reading', exact: true }).click();
   await checkAccessibility(page, info, 'routine-weekly-edit');
-  await page.getByRole('radio', { name: 'Monthly', exact: true }).check();
+  await page.getByLabel('Repeat', { exact: true }).selectOption('MONTHLY');
   await checkAccessibility(page, info, 'routine-monthly-edit');
 });

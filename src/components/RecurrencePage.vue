@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RefreshCw } from '@lucide/vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
 import { RecurrenceTemplateStatus, type RecurrenceTemplate } from '../../shared/recurrenceContract';
 import type { TodoLabelOption, TodoMember } from '../../shared/todoContract';
@@ -9,6 +8,7 @@ import { templateScheduleText } from '../presentation/recurrencePresentation';
 import { listRecurrenceTemplates, retireRecurrenceTemplate } from '../services/recurrenceClient';
 import { listTodoAssignees } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
+import PageSurface from './PageSurface.vue';
 import RecurrenceForm from './RecurrenceForm.vue';
 import TodoIdentity from './TodoIdentity.vue';
 
@@ -50,9 +50,20 @@ const retiredTemplates = computed(
 const labelNames = computed(
   () => new Map(labels.value.map((label) => [label.labelId, label.displayName])),
 );
-const memberMap = computed(
-  () => new Map((members.value ?? []).map((member) => [member.memberId, member])),
-);
+const profile = computed(() => (context.value?.kind === 'active' ? context.value.profile : null));
+const memberMap = computed(() => {
+  const entries = new Map<
+    string,
+    Pick<TodoMember, 'memberId' | 'displayName' | 'color'> & { username?: string }
+  >((members.value ?? []).map((member) => [member.memberId, member]));
+  if (profile.value)
+    entries.set(profile.value.memberId, {
+      memberId: profile.value.memberId,
+      displayName: profile.value.displayName,
+      color: profile.value.color,
+    });
+  return entries;
+});
 function templateAssignee(template: RecurrenceTemplate) {
   return (
     memberMap.value.get(template.assigneeMemberId) ?? {
@@ -94,7 +105,9 @@ async function load() {
   const request = session.requestContext();
   const [templateResult, memberResult] = await Promise.all([
     listRecurrenceTemplates(request),
-    listTodoAssignees(request),
+    canCreate.value
+      ? listTodoAssignees(request)
+      : Promise.resolve({ kind: 'success' as const, data: { members: [] } }),
   ]);
   if (!current || !request.isCurrent()) return;
   loading.value = false;
@@ -194,18 +207,9 @@ onActivated(() => {
 </script>
 
 <template>
-  <section class="todo-page">
+  <PageSurface class="todo-page">
     <div class="todo-heading">
       <h2 ref="heading" tabindex="-1" class="page-heading">{{ copy.title }}</h2>
-      <button
-        type="button"
-        class="secondary inline-flex items-center gap-2"
-        :disabled="loading || writing"
-        @click="load"
-      >
-        <RefreshCw :size="17" aria-hidden="true" />
-        {{ error ? copy.retry : copy.refresh }}
-      </button>
     </div>
     <p role="status" class="status-region font-semibold" :class="{ 'sr-only': !announcement }">
       {{ announcement }}
@@ -224,6 +228,7 @@ onActivated(() => {
         <RecurrenceForm
           :key="editing?.templateId ?? 'new'"
           :members="members"
+          :timezone="membership?.household.timezone ?? 'UTC'"
           :template="editing"
           @saved="saved($event, !!editing)"
           @cancel="cancelForm"
@@ -247,7 +252,9 @@ onActivated(() => {
         </div>
         <section v-if="!activeTemplates.length && !retiredTemplates.length" class="min-h-40">
           <h3 class="page-heading text-xl">{{ copy.empty }}</h3>
-          <p class="body-secondary mt-2">{{ copy.emptyHelp }}</p>
+          <p class="body-secondary mt-2">
+            {{ canCreate ? copy.emptyHelp : copy.emptyHelpChild }}
+          </p>
           <button
             v-if="canCreate"
             type="button"
@@ -364,5 +371,5 @@ onActivated(() => {
         </div>
       </form>
     </dialog>
-  </section>
+  </PageSurface>
 </template>

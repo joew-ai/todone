@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { authChangeChannel } from '../../src/session/authStorageContract';
 import { installSessionHttpFixture } from '../helpers/browserSession';
+import { clickAccountLink, signOutFromHeader } from '../helpers/accountMenu';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test('credentials and private context stay out of URLs, history, logs, messages and caches', async ({
@@ -26,7 +27,7 @@ test('credentials and private context stay out of URLs, history, logs, messages 
   await page.getByLabel('Password').fill('SyntheticPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Family management', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My profile', exact: true }).click();
+  await clickAccountLink(page, 'My profile');
   await page.getByLabel('Display name').fill('Private draft canary');
   const credentials = await page.evaluate(() =>
     Object.entries(localStorage)
@@ -35,7 +36,7 @@ test('credentials and private context stay out of URLs, history, logs, messages 
   );
   const historyState = await page.evaluate(() => JSON.stringify(history.state));
   await page.getByRole('link', { name: 'Family', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOutFromHeader(page);
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => Reflect.get(window, 'observedAuthHints').length as number))

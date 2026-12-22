@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { app } from '../app.config';
 import { Capability, hasCapability } from '../shared/authorizationCapabilities';
-import { ListTodo, Plus, Trees, UserRound, UsersRound } from '@lucide/vue';
+import { ListTodo, Plus, Trees, UsersRound } from '@lucide/vue';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
-import { activeCapabilities } from './presentation/appContext';
+import { activeCapabilities, activeMembership } from './presentation/appContext';
 import { messages } from './i18n/messages';
 import { AppRouteName } from './router/routes';
+import AccountMenu from './components/AccountMenu.vue';
 
 const route = useRoute();
 const inTodoSection = computed(
-  () => route?.name === AppRouteName.childHome || route?.name === AppRouteName.todoHistory,
+  () =>
+    route?.name === AppRouteName.childHome ||
+    route?.name === AppRouteName.todoHistory ||
+    route?.name === AppRouteName.newTodo,
 );
 const inRoutineSection = computed(() => route?.name === AppRouteName.routines);
 const inFamilySection = computed(() =>
@@ -24,23 +28,18 @@ const inFamilySection = computed(() =>
 const hasApplicationNavigation = computed(() =>
   hasCapability(activeCapabilities.value, Capability.householdRead),
 );
+const showAccountMenu = computed(() => activeMembership.value !== null);
 </script>
 
 <template>
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="border-b border-action-deep/15 bg-action-deep text-profile-on">
-    <div
-      class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8"
-    >
-      <h1 class="flex items-center gap-2 text-xl font-semibold tracking-tight">
+  <header class="app-header border-b border-action-deep/15 bg-action-deep text-profile-on">
+    <div class="app-header__inner">
+      <h1 class="flex shrink-0 items-center gap-2 text-xl font-semibold tracking-tight">
         <Trees :size="22" stroke-width="1.75" aria-hidden="true" />
         {{ app.name }}
       </h1>
-      <nav
-        v-if="hasApplicationNavigation"
-        class="flex flex-wrap items-center gap-1 text-sm"
-        aria-label="Application"
-      >
+      <nav v-if="hasApplicationNavigation" class="app-header__nav" aria-label="Application">
         <RouterLink
           v-if="hasCapability(activeCapabilities, Capability.childManage)"
           :to="{ name: AppRouteName.family }"
@@ -85,21 +84,8 @@ const hasApplicationNavigation = computed(() =>
           <Plus :size="18" aria-hidden="true" />
           {{ messages.todos.create }}
         </RouterLink>
-        <RouterLink
-          v-if="hasCapability(activeCapabilities, Capability.profileSelfRead)"
-          :to="{ name: AppRouteName.profile }"
-          class="app-navigation-link"
-        >
-          <UserRound :size="18" aria-hidden="true" />
-          My profile
-        </RouterLink>
-        <RouterLink
-          v-if="hasCapability(activeCapabilities, Capability.recoveryEmailSelfManage)"
-          :to="{ name: AppRouteName.security }"
-          class="app-navigation-link"
-          >{{ messages.navigation.securityTitle }}</RouterLink
-        >
       </nav>
+      <AccountMenu v-if="showAccountMenu" />
     </div>
   </header>
 

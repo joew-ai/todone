@@ -27,6 +27,7 @@ import {
 import {
   RecurrenceApi,
   RecurrenceError,
+  RecurrenceTemplateStatus,
   normalizeRecurrenceSchedule,
   type RecurrenceTemplate,
   type EditRecurrenceTemplateInput,
@@ -943,6 +944,7 @@ const templateFields = [
   'frequency',
   'weekday',
   'dayOfMonth',
+  'startsOn',
 ];
 function validateTemplateMetadata(
   body: Record<string, unknown>,
@@ -969,6 +971,14 @@ function validateTemplateMetadata(
   )
     errors.push({ field: 'labelId', code: RecurrenceError.label, message: messages.todoApi.label });
 
+  const hasStartsOn = Object.hasOwn(body, 'startsOn');
+  if (hasStartsOn && !isValidDueDate(body.startsOn))
+    errors.push({
+      field: 'startsOn',
+      code: RecurrenceError.startDate,
+      message: messages.todoApi.startDate,
+    });
+
   const schedule = normalizeRecurrenceSchedule(body, existing);
   if (!schedule.ok)
     for (const issue of schedule.errors)
@@ -983,6 +993,7 @@ function validateTemplateMetadata(
       title: (title as string).trim(),
       assigneeMemberId: assigneeMemberId as string,
       ...(hasLabelField ? { labelId: labelId as string | null | undefined } : {}),
+      ...(hasStartsOn && isValidDueDate(body.startsOn) ? { startsOn: body.startsOn } : {}),
       ...(schedule.ok ? schedule.schedule : {}),
     },
   };
@@ -1026,8 +1037,16 @@ export const listRecurrenceTemplatesHandler = todoHandler(
       repository.todos.listTemplates(principal.householdId),
       labelOptions(context),
     ]);
+    const visibleTemplates =
+      principal.kind === 'active-child'
+        ? templates.filter(
+            (template) =>
+              template.assigneeMemberId === principal.memberId &&
+              template.status === RecurrenceTemplateStatus.active,
+          )
+        : templates;
     return json(HttpStatus.ok, {
-      templates: templates.map((template) => templateView(principal, template)),
+      templates: visibleTemplates.map((template) => templateView(principal, template)),
       labels,
     });
   },
@@ -1071,6 +1090,7 @@ export const createRecurrenceTemplateHandler = todoHandler(
       ...(validated.input.dayOfMonth === undefined
         ? {}
         : { dayOfMonth: validated.input.dayOfMonth }),
+      ...(validated.input.startsOn === undefined ? {} : { startsOn: validated.input.startsOn }),
       householdId,
       callerMemberId: memberId,
       callerSub: sub,

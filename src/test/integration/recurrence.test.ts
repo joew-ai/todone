@@ -133,6 +133,7 @@ describe('recurrence template HTTP contracts and authorization', () => {
     ).toBe(403);
     expect(target).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+
     expect((await listRecurrenceTemplatesHandler(request('child'), d)).statusCode).toBe(403);
     const outsiderList = await listRecurrenceTemplatesHandler(request('outsider'), d);
     expect(outsiderList.statusCode).toBe(200);
@@ -178,6 +179,7 @@ describe('recurrence template HTTP contracts and authorization', () => {
     expect(created).toMatchObject({
       title: 'Read together',
       assigneeMemberId: 'id-3',
+      frequency: 'DAILY',
       status: 'ACTIVE',
       version: 1,
       startsOn: '2026-03-08',
@@ -204,6 +206,179 @@ describe('recurrence template HTTP contracts and authorization', () => {
     expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toMatch(
       /Read together|id-3|Robin/,
     );
+  });
+
+  it('validates cadence fields before side effects and returns weekly/monthly schedules', async () => {
+    const d = await fixture();
+    const target = vi.spyOn(d.repository, 'getHouseholdMemberTarget');
+    const create = vi.spyOn(d.repository.todos, 'createTemplate');
+    for (const [body, field] of [
+      [{ ...draft, frequency: 'YEARLY' }, 'frequency'],
+      [{ ...draft, frequency: 'DAILY', weekday: 1 }, 'weekday'],
+      [{ ...draft, frequency: 'DAILY', dayOfMonth: 1 }, 'dayOfMonth'],
+      [{ ...draft, frequency: 'WEEKLY' }, 'weekday'],
+      [{ ...draft, frequency: 'WEEKLY', weekday: 7 }, 'weekday'],
+      [{ ...draft, frequency: 'WEEKLY', weekday: 1, dayOfMonth: 5 }, 'dayOfMonth'],
+      [{ ...draft, frequency: 'MONTHLY' }, 'dayOfMonth'],
+      [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 0 }, 'dayOfMonth'],
+      [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 32 }, 'dayOfMonth'],
+      [{ ...draft, frequency: 'MONTHLY', dayOfMonth: 5, weekday: 1 }, 'weekday'],
+    ] as const) {
+      const response = await createRecurrenceTemplateHandler(
+        request('parent', { method: 'POST', body, key: 'invalid-cadence' }),
+        d,
+      );
+      expect(response.statusCode).toBe(422);
+      expect(JSON.parse(response.body!).error.fieldErrors).toEqual([
+        expect.objectContaining({ field }),
+      ]);
+    }
+    expect(target).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(
+      (
+        await createRecurrenceTemplateHandler(
+          request('parent', {
+            method: 'POST',
+            body: { ...draft, frequency: 'WEEKLY', weekday: 1, householdId: 'id-1' },
+            key: 'forged-schedule',
+          }),
+          d,
+        )
+      ).statusCode,
+    ).toBe(400);
+
+    const weeklyResponse = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Weekly reading', frequency: 'WEEKLY', weekday: 3 },
+        key: 'weekly',
+      }),
+      d,
+    );
+    expect(weeklyResponse.statusCode).toBe(201);
+    const weekly = JSON.parse(weeklyResponse.body!).template;
+    expect(weekly).toMatchObject({
+      title: 'Weekly reading',
+      frequency: 'WEEKLY',
+      weekday: 3,
+      startsOn: '2026-03-08',
+    });
+    expect(weekly).not.toHaveProperty('dayOfMonth');
+    const monthlyResponse = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Monthly clean', frequency: 'MONTHLY', dayOfMonth: 31 },
+        key: 'monthly',
+      }),
+      d,
+    );
+    expect(monthlyResponse.statusCode).toBe(201);
+    const monthly = JSON.parse(monthlyResponse.body!).template;
+    expect(monthly).toMatchObject({
+      title: 'Monthly clean',
+      frequency: 'MONTHLY',
+      dayOfMonth: 31,
+    });
+    expect(monthly).not.toHaveProperty('weekday');
+
+    const changed = await editRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'PUT',
+        templateId: weekly.templateId,
+        body: {
+          title: 'Weekly reading',
+          assigneeMemberId: 'id-3',
+          frequency: 'MONTHLY',
+          dayOfMonth: 15,
+          version: 1,
+        },
+      }),
+      d,
+    );
+    expect(changed.statusCode).toBe(200);
+    expect(JSON.parse(changed.body!).template).toMatchObject({
+      frequency: 'MONTHLY',
+      dayOfMonth: 15,
+      version: 2,
+    });
+    expect(JSON.parse(changed.body!).template).not.toHaveProperty('weekday');
+    const cleared = await editRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'PUT',
+        templateId: monthly.templateId,
+        body: {
+          title: 'Monthly clean',
+          assigneeMemberId: 'id-3',
+          frequency: 'DAILY',
+          weekday: null,
+          dayOfMonth: null,
+          version: 1,
+        },
+      }),
+      d,
+    );
+    expect(cleared.statusCode).toBe(200);
+    expect(JSON.parse(cleared.body!).template).toMatchObject({ frequency: 'DAILY', version: 2 });
+    expect(JSON.parse(cleared.body!).template).not.toHaveProperty('weekday');
+    expect(JSON.parse(cleared.body!).template).not.toHaveProperty('dayOfMonth');
+  });
+
+  it('treats explicit null schedule fields consistently and reports every inapplicable field', async () => {
+    const d = await fixture();
+    const target = vi.spyOn(d.repository, 'getHouseholdMemberTarget');
+    const create = vi.spyOn(d.repository.todos, 'createTemplate');
+    const dailyNulls = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: {
+          ...draft,
+          title: 'Daily nulls',
+          frequency: 'DAILY',
+          weekday: null,
+          dayOfMonth: null,
+        },
+        key: 'daily-nulls',
+      }),
+      d,
+    );
+    expect(dailyNulls.statusCode).toBe(201);
+    expect(JSON.parse(dailyNulls.body!).template).toMatchObject({
+      frequency: 'DAILY',
+      title: 'Daily nulls',
+    });
+    expect(JSON.parse(dailyNulls.body!).template).not.toHaveProperty('weekday');
+    expect(JSON.parse(dailyNulls.body!).template).not.toHaveProperty('dayOfMonth');
+    target.mockClear();
+    create.mockClear();
+    const weeklyNull = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Weekly null', frequency: 'WEEKLY', weekday: null },
+        key: 'weekly-null',
+      }),
+      d,
+    );
+    expect(weeklyNull.statusCode).toBe(422);
+    expect(JSON.parse(weeklyNull.body!).error.fieldErrors).toEqual([
+      expect.objectContaining({ field: 'weekday', code: RecurrenceError.weekday }),
+    ]);
+    const both = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Both fields', frequency: 'DAILY', weekday: 1, dayOfMonth: 5 },
+        key: 'both-fields',
+      }),
+      d,
+    );
+    expect(both.statusCode).toBe(422);
+    expect(
+      JSON.parse(both.body!)
+        .error.fieldErrors.map((error: { field: string }) => error.field)
+        .sort(),
+    ).toEqual(['dayOfMonth', 'weekday']);
+    expect(target).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('edits and retires templates with version, lifecycle and cross-household checks', async () => {
@@ -519,6 +694,50 @@ describe('generated Todo lifecycle and missed correction HTTP contracts', () => 
     );
     expect(history.status).toBe(TodoStatus.complete);
   });
+  it('returns cadence metadata for generated weekly and monthly Todos and read-only child history', async () => {
+    const d = await fixture();
+    const monthly = await createRecurrenceTemplateHandler(
+      request('parent', {
+        method: 'POST',
+        body: { ...draft, title: 'Monthly filters', frequency: 'MONTHLY', dayOfMonth: 31 },
+        key: 'monthly-api',
+      }),
+      d,
+    );
+    expect(monthly.statusCode).toBe(201);
+    d.setNow('2026-04-01T05:00:00.000Z');
+    await generate(d);
+    const active = JSON.parse((await listHandler(request('child'), d)).body!).todos;
+    expect(active).toEqual([
+      expect.objectContaining({
+        title: 'Monthly filters',
+        frequency: 'MONTHLY',
+        roundDate: '2026-04',
+        dueDate: '2026-04-30',
+        allowedActions: [Capability.todoComplete],
+      }),
+    ]);
+    d.setNow('2026-05-01T05:00:00.000Z');
+    await generate(d);
+    const history = JSON.parse((await historyHandler(request('child'), d)).body!).todos;
+    expect(history).toEqual([
+      expect.objectContaining({
+        title: 'Monthly filters',
+        status: TodoStatus.missed,
+        frequency: 'MONTHLY',
+        roundDate: '2026-04',
+        allowedActions: [],
+      }),
+    ]);
+    const parentHistory = JSON.parse((await historyHandler(request('parent'), d)).body!).todos;
+    expect(parentHistory).toContainEqual(
+      expect.objectContaining({
+        status: TodoStatus.missed,
+        allowedActions: [Capability.recurrenceMissedCorrect, Capability.todoDelete],
+      }),
+    );
+  });
+
   it('returns a field error when the household template ceiling is reached', async () => {
     const d = await fixture();
     for (let index = 0; index < 100; index++)
@@ -543,7 +762,7 @@ describe('generated Todo lifecycle and missed correction HTTP contracts', () => 
       {
         field: 'title',
         code: RecurrenceError.templateLimit,
-        message: 'This household already has the maximum of 100 daily routines.',
+        message: 'This household already has the maximum of 100 routines.',
       },
     ]);
   });

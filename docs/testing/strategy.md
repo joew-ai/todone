@@ -113,7 +113,7 @@ Required suites include:
 - Conditional Todo lifecycle races and no false duplicate outcomes.
 - Query projection maintenance and no active/history overlap.
 - Full child-removal cascade for every deployed child-associated entity and restricted audit record.
-- Recurrence generation idempotency, current-only reconciliation, and no elapsed backfill.
+- Recurrence generation idempotency (daily date, weekly Sunday, monthly year-month), current-only reconciliation, monthly clamping/leap years, and no elapsed backfill.
 - Error envelopes and structured logs free of forbidden values.
 
 Local dependencies use isolated tables/pools or deterministic fakes that preserve conditional-write, transaction, pagination, and JWT semantics. A mock that always returns success is insufficient security evidence.
@@ -132,7 +132,7 @@ Critical flows run through the browser against a local application and local API
   parent-only recovery-email replacement while the previous verified value remains active.
 - Canonical route guards, Back/Forward, reload/deep links, secret-free history, and the pre-Todo child `/todos` landing. The placeholder test proves that it makes no Todo API request and exposes no Todo action.
 - Parent Todo assignment, child completion, parent history, undo/reopen, archive/restore, and delete confirmation/cancellation.
-- Label selection/creation/filtering and recurrence current/history behavior as those capabilities ship.
+- Label selection/creation/filtering and daily, weekly, and monthly recurrence current/history behavior as those capabilities ship.
 - Silent renewal, expiry, access removal, network failure, stale conflict, and safe retry without mutation replay. Shared-account tests cover simultaneous sign-ins, late SDK writes, peer sign-out/replacement, suspended pages, notification fallback, persistent-profile return, and separate-profile isolation.
 - Real local-auth smoke covers parent onboarding, child creation/return visits, REFRESH_TOKEN_AUTH, and multi-tab sign-out. The emulator explicitly refuses unsupported password-reset freshness parity; no security gate is bypassed to make that flow pass.
 - Automated axe/keyboard/reduced-motion checks and screenshot review supplement actual browser zoom and named screen-reader speech testing. Record human-only evidence separately; viewport resizing or CSS text enlargement does not establish 200% browser zoom.

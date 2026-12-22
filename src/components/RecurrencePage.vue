@@ -5,6 +5,7 @@ import { Capability, hasCapability } from '../../shared/authorizationCapabilitie
 import { RecurrenceTemplateStatus, type RecurrenceTemplate } from '../../shared/recurrenceContract';
 import type { TodoLabelOption, TodoMember } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
+import { templateScheduleText } from '../presentation/recurrencePresentation';
 import { listRecurrenceTemplates, retireRecurrenceTemplate } from '../services/recurrenceClient';
 import { listTodoAssignees } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
@@ -52,12 +53,6 @@ const labelNames = computed(
 const memberMap = computed(
   () => new Map((members.value ?? []).map((member) => [member.memberId, member])),
 );
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
 function templateAssignee(template: RecurrenceTemplate) {
   return (
     memberMap.value.get(template.assigneeMemberId) ?? {
@@ -70,8 +65,7 @@ function templateLabel(template: RecurrenceTemplate) {
   return template.labelId ? (labelNames.value.get(template.labelId) ?? '') : '';
 }
 function scheduleText(template: RecurrenceTemplate) {
-  const starts = dateFormat.format(new Date(template.startsOn + 'T00:00:00Z'));
-  return copy.scheduleSummary.replace('{date}', starts);
+  return templateScheduleText(template);
 }
 let current = true;
 onBeforeUnmount(() => {

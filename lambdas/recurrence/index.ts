@@ -25,7 +25,7 @@ export async function reconcileRecurrence(
 ): Promise<{ generated: number; missed: number; failures: number }> {
   if (!enforceCapability({ kind: 'recurrence-service' }, Capability.recurrenceGenerate))
     throw new Error('Recurrence generation is not authorized.');
-  return repository.todos.reconcileDailyRecurrence(at);
+  return repository.todos.reconcileRecurrence(at);
 }
 
 export async function handler(

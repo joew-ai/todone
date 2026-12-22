@@ -6,6 +6,7 @@ import type {
 import { Capability, type CapabilityKey } from '../../shared/authorizationCapabilities';
 import { IDEMPOTENCY_HEADER } from '../../shared/familyAccountContract';
 import {
+  RecurrenceFrequency,
   TodoApi,
   TodoStatus,
   TodoError,
@@ -26,6 +27,7 @@ import {
 import {
   RecurrenceApi,
   RecurrenceError,
+  normalizeRecurrenceSchedule,
   type RecurrenceTemplate,
   type EditRecurrenceTemplateInput,
 } from '../../shared/recurrenceContract';
@@ -210,13 +212,27 @@ function templateView(
   principal: ActivePrincipal,
   record: RecurrenceTemplateRecord,
 ): RecurrenceTemplate {
-  const { templateId, title, assigneeMemberId, labelId, status, version, startsOn, retiredAt } =
-    record;
+  const {
+    templateId,
+    title,
+    assigneeMemberId,
+    labelId,
+    frequency,
+    weekday,
+    dayOfMonth,
+    status,
+    version,
+    startsOn,
+    retiredAt,
+  } = record;
   return {
     templateId,
     title,
     assigneeMemberId,
     ...(labelId ? { labelId } : {}),
+    frequency,
+    ...(weekday === undefined ? {} : { weekday }),
+    ...(dayOfMonth === undefined ? {} : { dayOfMonth }),
     status,
     version,
     startsOn,
@@ -237,6 +253,7 @@ function todoFields(principal: ActivePrincipal, record: TodoRecord) {
       ? {
           templateId,
           roundDate,
+          frequency: record.frequency ?? RecurrenceFrequency.daily,
           ...(record.detachedFromRollover === 1 ? { detachedFromRollover: true as const } : {}),
         }
       : {}),
@@ -919,11 +936,19 @@ export const createTodoLabelHandler = todoHandler(
 );
 export const labelHandler = mutationHandler(TodoApi.labelRoute, 'label', Capability.todoManage);
 
-const templateFields = ['title', 'assigneeMemberId', 'labelId'];
+const templateFields = [
+  'title',
+  'assigneeMemberId',
+  'labelId',
+  'frequency',
+  'weekday',
+  'dayOfMonth',
+];
 function validateTemplateMetadata(
   body: Record<string, unknown>,
   requestId: string,
   allowNullLabel: boolean,
+  existing?: RecurrenceTemplateRecord,
 ): { input: EditRecurrenceTemplateInput } | { error: Response } {
   const { title, assigneeMemberId, labelId } = body;
   const errors: ApiFieldError[] = [];
@@ -943,12 +968,22 @@ function validateTemplateMetadata(
     !isTodoIdentifier(labelId)
   )
     errors.push({ field: 'labelId', code: RecurrenceError.label, message: messages.todoApi.label });
+
+  const schedule = normalizeRecurrenceSchedule(body, existing);
+  if (!schedule.ok)
+    for (const issue of schedule.errors)
+      errors.push({
+        field: issue.field,
+        code: issue.code,
+        message: issue.invalid ? messages.todoApi[issue.field] : messages.todoApi.schedule,
+      });
   if (errors.length) return { error: validationFailedResponse(requestId, errors) };
   return {
     input: {
       title: (title as string).trim(),
       assigneeMemberId: assigneeMemberId as string,
       ...(hasLabelField ? { labelId: labelId as string | null | undefined } : {}),
+      ...(schedule.ok ? schedule.schedule : {}),
     },
   };
 }
@@ -1031,6 +1066,11 @@ export const createRecurrenceTemplateHandler = todoHandler(
       title: validated.input.title,
       assigneeMemberId: validated.input.assigneeMemberId,
       ...(typeof validated.input.labelId === 'string' ? { labelId: validated.input.labelId } : {}),
+      frequency: validated.input.frequency,
+      ...(validated.input.weekday === undefined ? {} : { weekday: validated.input.weekday }),
+      ...(validated.input.dayOfMonth === undefined
+        ? {}
+        : { dayOfMonth: validated.input.dayOfMonth }),
       householdId,
       callerMemberId: memberId,
       callerSub: sub,
@@ -1085,13 +1125,13 @@ export const editRecurrenceTemplateHandler = todoHandler(
       return validationFailedResponse(requestId, [
         { field: 'version', code: RecurrenceError.version, message: messages.todoApi.version },
       ]);
-    const validated = validateTemplateMetadata(parsed.body, requestId, true);
-    if ('error' in validated) return validated.error;
     const template = await repository.todos.getTemplate(principal.householdId, templateId);
     if (!template) return templateUnavailable(requestId);
     if (!enforceCapability(principal, Capability.recurrenceTemplateEdit, templateContext(template)))
       return templateConflictResponse(context, template);
     if (template.version !== version) return templateConflictResponse(context, template);
+    const validated = validateTemplateMetadata(parsed.body, requestId, true, template);
+    if ('error' in validated) return validated.error;
     const target = await repository.getHouseholdMemberTarget(
       principal.householdId,
       validated.input.assigneeMemberId,

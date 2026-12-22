@@ -3,11 +3,13 @@ import { serializeCapabilities, type CapabilityKey } from '../../shared/authoriz
 import {
   RecurrenceApi,
   RecurrenceTemplateStatus,
+  normalizeRecurrenceSchedule,
   type CreateRecurrenceTemplateInput,
   type EditRecurrenceTemplateInput,
   type RecurrenceTemplate,
   type RecurrenceTemplateList,
 } from '../../shared/recurrenceContract';
+import { RecurrenceFrequency } from '../../shared/todoContract';
 import {
   isValidDueDate,
   isValidTodoLabelName,
@@ -36,6 +38,13 @@ function failure(status?: number, body?: ApiFailure | null): ClientFailure<Recur
     isValidCurrent: validTemplate,
   });
 }
+function validSchedule(template: Partial<RecurrenceTemplate>): boolean {
+  return normalizeRecurrenceSchedule({
+    frequency: template.frequency,
+    weekday: template.weekday,
+    dayOfMonth: template.dayOfMonth,
+  }).ok;
+}
 function validTemplate(value: unknown): value is RecurrenceTemplate {
   if (!value || typeof value !== 'object') return false;
   const template = value as Partial<RecurrenceTemplate>;
@@ -44,6 +53,7 @@ function validTemplate(value: unknown): value is RecurrenceTemplate {
     isValidTodoTitle(template.title) &&
     isTodoIdentifier(template.assigneeMemberId) &&
     (template.labelId === undefined || isTodoIdentifier(template.labelId)) &&
+    validSchedule(template) &&
     (template.status === RecurrenceTemplateStatus.active ||
       template.status === RecurrenceTemplateStatus.retired) &&
     Number.isSafeInteger(template.version) &&
@@ -54,9 +64,20 @@ function validTemplate(value: unknown): value is RecurrenceTemplate {
 }
 function normalizeTemplate(template: unknown): RecurrenceTemplate | null {
   if (!validTemplate(template)) return null;
+  const frequency = template.frequency ?? RecurrenceFrequency.daily;
   return {
     ...template,
+    frequency,
     allowedActions: serializeCapabilities(template.allowedActions ?? []) as CapabilityKey[],
+  };
+}
+function scheduleFields(
+  input: Pick<CreateRecurrenceTemplateInput, 'frequency' | 'weekday' | 'dayOfMonth'>,
+) {
+  return {
+    ...(input.frequency === undefined ? {} : { frequency: input.frequency }),
+    ...(input.weekday === undefined ? {} : { weekday: input.weekday }),
+    ...(input.dayOfMonth === undefined ? {} : { dayOfMonth: input.dayOfMonth }),
   };
 }
 
@@ -114,6 +135,7 @@ export async function createRecurrenceTemplate(
           title: input.title.trim(),
           assigneeMemberId: input.assigneeMemberId,
           ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
+          ...scheduleFields(input),
         }),
       },
       send,
@@ -147,6 +169,7 @@ export async function editRecurrenceTemplate(
           title: input.title.trim(),
           assigneeMemberId: input.assigneeMemberId,
           ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
+          ...scheduleFields(input),
         }),
       },
       send,

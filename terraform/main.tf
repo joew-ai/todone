@@ -623,11 +623,11 @@ module "api" {
   ]
 }
 
-# Low-cost scheduled invocation: hourly reconciliation covers every household local day
-# boundary and DST transition without per-household timers or paid monitoring services.
+# Low-cost scheduled invocation: hourly reconciliation covers every household local day,
+# Sunday week and month boundary plus DST transitions without per-household timers.
 resource "aws_cloudwatch_event_rule" "daily_recurrence" {
   name                = "${local.app_name}-daily-recurrence-${local.environment}"
-  description         = "Reconcile current daily recurring Todo rounds"
+  description         = "Reconcile current recurring Todo rounds for all cadences"
   schedule_expression = "cron(5 * * * ? *)"
 }
 

@@ -10,6 +10,7 @@ import {
   type TodoList,
 } from '../../shared/todoContract';
 import { messages } from '../i18n/messages';
+import { generatedRecurrenceText } from '../presentation/recurrencePresentation';
 import { completionEffect } from '../presentation/todoEffects';
 import { completeTodo } from '../services/todoClient';
 import { useSessionController } from '../session/injection';
@@ -66,14 +67,12 @@ function present(todo: ActiveTodo) {
     const formatted = dateFormat.format(new Date(todo.dueDate + 'T00:00:00Z'));
     due = (overdue ? copy.overdue : copy.due).replace('{date}', formatted);
   }
-  let recurrence = '';
-  if (todo.templateId) {
-    if (todo.detachedFromRollover) recurrence = copy.recurrenceDetached;
-    else {
-      const round = dateFormat.format(new Date((todo.roundDate ?? todo.dueDate)! + 'T00:00:00Z'));
-      recurrence = copy.recurrenceDaily.replace('{date}', round);
-    }
-  }
+  const recurrence = generatedRecurrenceText({
+    templateId: todo.templateId,
+    roundDate: todo.roundDate ?? todo.dueDate,
+    frequency: todo.frequency,
+    detachedFromRollover: todo.detachedFromRollover,
+  });
   return { ...todo, due, overdue, labelName, recurrence };
 }
 // Keep date formatting independent of mutation feedback.

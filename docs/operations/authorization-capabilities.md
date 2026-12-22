@@ -46,9 +46,9 @@ labels in the browser describe represented members; they do not decide action vi
 Public authentication, JWT/session verification, registration-gate trigger, IAM and operator repair
 retain their separate boundaries. The Todo extension covers creation, assignment, scoped active and
 history lists, completion, lifecycle correction/archive/deletion, label option/creation/assignment
-and safe readback. See the authorization matrix for eligibility. Daily and weekly/monthly recurrence
-scheduling remain later changes. Future child-associated entities must also extend the existing
-removal cascade.
+and safe readback. See the authorization matrix for eligibility. Daily, weekly, and monthly recurrence
+share the same reviewed recurrence template and scheduler boundaries. Future child-associated
+entities must also extend the existing removal cascade.
 
 Label operations use `todo.labels.read` (active member, household labels and prefix suggestions),
 `todo.label.create` (active parent, case-folded household uniqueness) and `todo.label.assign`
@@ -57,11 +57,7 @@ Label operations use `todo.labels.read` (active member, household labels and pre
 by policy tables plus endpoint allow/role/cross-household/lifecycle and denial-before-side-effect
 tests.
 
-Daily recurrence adds `recurrence.template.read`, `recurrence.template.create` and
-`recurrence.template.manage` for active parents, contextual `recurrence.template.edit` /
-`recurrence.template.retire` for active templates, `recurrence.missed.correct` for parent correction
-of generated `MISSED` Todos, and the isolated service-scope `recurrence.generate` permission for
-the scheduled reconciliation Lambda. Scheduler principals never inherit user capabilities; user
+Daily, weekly, and monthly recurrence use the same capability boundaries: `recurrence.template.read`, `recurrence.template.create` and `recurrence.template.manage` for active parents, contextual `recurrence.template.edit` / `recurrence.template.retire` for active templates, `recurrence.missed.correct` for parent correction of generated `MISSED` Todos, and the isolated service-scope `recurrence.generate` permission for the scheduled reconciliation Lambda. Cadence fields are part of the validated template payload, so no new role/state grant is introduced; endpoint tests cover invalid daily/weekly/monthly combinations and denial before side effects. Scheduler principals never inherit user capabilities; user
 principals never gain generation permission. Template creation uses the existing
 `request.completed.replay` receipt boundary. Policy tables and endpoint tests cover allow, role,
 cross-household, lifecycle, stale-version, denial-before-side-effect and completed-replay cases.

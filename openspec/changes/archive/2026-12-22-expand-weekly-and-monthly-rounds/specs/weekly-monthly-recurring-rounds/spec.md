@@ -44,6 +44,7 @@ A parent SHALL be able to edit title, assignee, label, selected due field, and c
 - **WHEN** a parent changes a weekly template to monthly after the current weekly Todo exists
 - **THEN** the weekly Todo remains unchanged and the first monthly Todo is eligible at the next first-of-month boundary
 
+
 ### Requirement: Frequency-Specific Round Rollover
 At a weekly or monthly round end, incomplete generated Todos SHALL become missed and completed or skipped generated Todos SHALL retain their outcomes. Previous weekly and monthly rounds SHALL NOT appear in default active lists.
 

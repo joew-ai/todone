@@ -2,16 +2,26 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Capability, hasCapability } from '../../shared/authorizationCapabilities';
 import {
+  RecurrenceFrequency,
   isValidTodoTitle,
   MAX_TODO_TITLE_LENGTH,
   type TodoMember,
 } from '../../shared/todoContract';
-import type {
-  CreateRecurrenceTemplateInput,
-  EditRecurrenceTemplateInput,
-  RecurrenceTemplate,
+import {
+  isValidDayOfMonth,
+  isValidRecurrenceFrequency,
+  isValidWeekday,
+  type CreateRecurrenceTemplateInput,
+  type EditRecurrenceTemplateInput,
+  type RecurrenceTemplate,
 } from '../../shared/recurrenceContract';
 import { messages } from '../i18n/messages';
+import {
+  frequencyHelp,
+  frequencyLabel,
+  nextBoundaryText,
+  templateScheduleText,
+} from '../presentation/recurrencePresentation';
 import { createRecurrenceTemplate, editRecurrenceTemplate } from '../services/recurrenceClient';
 import { useSessionController } from '../session/injection';
 import TodoIdentity from './TodoIdentity.vue';
@@ -35,6 +45,9 @@ const assignable = computed(() =>
 const title = ref(props.template?.title ?? '');
 const member = ref(props.template?.assigneeMemberId ?? '');
 const labelId = ref(props.template?.labelId ?? '');
+const frequency = ref<RecurrenceFrequency>(props.template?.frequency ?? RecurrenceFrequency.daily);
+const weekday = ref(props.template?.weekday ?? 1);
+const dayOfMonth = ref(String(props.template?.dayOfMonth ?? 1));
 const busy = ref(false);
 const error = ref('');
 const fields = ref<Record<string, string>>({});
@@ -43,17 +56,39 @@ const heading = ref<globalThis.HTMLElement | null>(null);
 const fieldIds: Record<string, string> = {
   title: 'routine-title',
   assigneeMemberId: 'routine-member-0',
+  frequency: 'routine-frequency-0',
+  weekday: 'routine-weekday',
+  dayOfMonth: 'routine-day-of-month',
   labelId: 'routine-label',
 };
+const frequencyOptions = computed(() =>
+  [RecurrenceFrequency.daily, RecurrenceFrequency.weekly, RecurrenceFrequency.monthly].map(
+    (value) => ({ value, label: frequencyLabel(value) }),
+  ),
+);
+const scheduleHelp = computed(() => frequencyHelp(frequency.value));
+const boundaryHelp = computed(() => nextBoundaryText(frequency.value));
+const dayOfMonthNumber = computed(() => Number(dayOfMonth.value));
+const schedule = computed<
+  Pick<CreateRecurrenceTemplateInput, 'frequency' | 'weekday' | 'dayOfMonth'>
+>(() => ({
+  frequency: frequency.value,
+  ...(frequency.value === RecurrenceFrequency.weekly ? { weekday: weekday.value } : {}),
+  ...(frequency.value === RecurrenceFrequency.monthly
+    ? { dayOfMonth: dayOfMonthNumber.value }
+    : {}),
+}));
 const input = computed<CreateRecurrenceTemplateInput>(() => ({
   title: title.value.trim(),
   assigneeMemberId: member.value,
   ...(labelId.value ? { labelId: labelId.value } : {}),
+  ...schedule.value,
 }));
 const editInput = computed<EditRecurrenceTemplateInput>(() => {
   const draft: EditRecurrenceTemplateInput = {
     title: title.value.trim(),
     assigneeMemberId: member.value,
+    ...schedule.value,
   };
   if (props.template && labelId.value !== (props.template.labelId ?? '')) {
     draft.labelId = labelId.value || null;
@@ -68,7 +103,10 @@ function unchanged(draft: CreateRecurrenceTemplateInput) {
   return (
     previous?.input.title === draft.title &&
     previous.input.assigneeMemberId === draft.assigneeMemberId &&
-    previous.input.labelId === draft.labelId
+    previous.input.labelId === draft.labelId &&
+    previous.input.frequency === draft.frequency &&
+    previous.input.weekday === draft.weekday &&
+    previous.input.dayOfMonth === draft.dayOfMonth
   );
 }
 function creationKey(draft: CreateRecurrenceTemplateInput) {
@@ -93,6 +131,12 @@ async function save() {
   if (!isValidTodoTitle(draft.title)) fields.value.title = messages.todoApi.title;
   if (!assignable.value.some((candidate) => candidate.memberId === draft.assigneeMemberId))
     fields.value.assigneeMemberId = messages.todoApi.assignee;
+  if (!isValidRecurrenceFrequency(frequency.value))
+    fields.value.frequency = messages.todoApi.frequency;
+  if (frequency.value === RecurrenceFrequency.weekly && !isValidWeekday(weekday.value))
+    fields.value.weekday = messages.todoApi.weekday;
+  if (frequency.value === RecurrenceFrequency.monthly && !isValidDayOfMonth(dayOfMonthNumber.value))
+    fields.value.dayOfMonth = messages.todoApi.dayOfMonth;
   if (Object.keys(fields.value).length) return showError(copy.validation);
 
   busy.value = true;
@@ -123,8 +167,11 @@ async function save() {
     <h3 id="routine-form-heading" ref="heading" tabindex="-1" class="page-heading text-xl">
       {{ template ? copy.editHeading : copy.createHeading }}
     </h3>
-    <p class="body-secondary mt-2">{{ copy.scheduleHelp }}</p>
-    <p v-if="!template" class="body-secondary mt-1">{{ copy.startsNextDay }}</p>
+    <p class="body-secondary mt-2">{{ scheduleHelp }}</p>
+    <p class="body-secondary mt-1">{{ template ? copy.editFutureOnly : boundaryHelp }}</p>
+    <p v-if="template" class="body-secondary mt-1">
+      {{ frequency === template.frequency ? templateScheduleText(template) : boundaryHelp }}
+    </p>
     <form novalidate autocomplete="off" class="mt-5" @submit.prevent="save">
       <div v-if="error" ref="alert" role="alert" tabindex="-1" class="mb-5 text-danger">
         <p>{{ error }}</p>
@@ -177,6 +224,75 @@ async function save() {
             {{ fields.assigneeMemberId }}
           </p>
         </fieldset>
+        <fieldset :disabled="busy" class="min-w-0">
+          <legend class="font-semibold">{{ copy.frequencyLabel }}</legend>
+          <div class="todo-options">
+            <label
+              v-for="(option, index) in frequencyOptions"
+              :key="option.value"
+              class="todo-option"
+            >
+              <input
+                :id="'routine-frequency-' + index"
+                v-model="frequency"
+                type="radio"
+                name="routine-frequency"
+                :value="option.value"
+                :aria-invalid="!!fields.frequency"
+                :aria-describedby="fields.frequency ? 'routine-frequency-error' : undefined"
+              />
+              <span>{{ option.label }}</span>
+            </label>
+          </div>
+          <p v-if="fields.frequency" id="routine-frequency-error" class="error">
+            {{ fields.frequency }}
+          </p>
+        </fieldset>
+        <div v-if="frequency === RecurrenceFrequency.weekly">
+          <label for="routine-weekday" class="font-semibold">{{ copy.weekdayLabel }}</label>
+          <select
+            id="routine-weekday"
+            v-model.number="weekday"
+            class="field"
+            :disabled="busy"
+            :aria-invalid="!!fields.weekday"
+            :aria-describedby="fields.weekday ? 'routine-weekday-error' : 'routine-weekday-help'"
+          >
+            <option v-for="(name, index) in copy.weekdays" :key="name" :value="index">
+              {{ name }}
+            </option>
+          </select>
+          <p v-if="fields.weekday" id="routine-weekday-error" class="error">
+            {{ fields.weekday }}
+          </p>
+          <p v-else id="routine-weekday-help" class="body-secondary mt-1 text-sm">
+            {{ copy.weekdayHelp }}
+          </p>
+        </div>
+        <div v-if="frequency === RecurrenceFrequency.monthly">
+          <label for="routine-day-of-month" class="font-semibold">{{ copy.dayOfMonthLabel }}</label>
+          <input
+            id="routine-day-of-month"
+            v-model="dayOfMonth"
+            type="number"
+            min="1"
+            max="31"
+            step="1"
+            inputmode="numeric"
+            class="field"
+            :disabled="busy"
+            :aria-invalid="!!fields.dayOfMonth"
+            :aria-describedby="
+              fields.dayOfMonth ? 'routine-day-of-month-error' : 'routine-day-of-month-help'
+            "
+          />
+          <p v-if="fields.dayOfMonth" id="routine-day-of-month-error" class="error">
+            {{ fields.dayOfMonth }}
+          </p>
+          <p v-else id="routine-day-of-month-help" class="body-secondary mt-1 text-sm">
+            {{ copy.dayOfMonthHelp }}
+          </p>
+        </div>
         <TodoLabelField
           v-model="labelId"
           input-id="routine-label"

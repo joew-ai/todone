@@ -15,7 +15,7 @@ This document defines system responsibilities and trust boundaries. Product beha
 | Operator | Reviews plans, authorizes production changes, performs deployment, rollback, restore, and identity repair. |
 | Browser/PWA | Renders the application, authenticates with Cognito, and calls the API with a JWT. It is not trusted to enforce authorization. |
 | Amazon Cognito | Authenticates immutable, case-insensitive usernames, issues JWTs, retains verified parent recovery email, and sends low-volume transactional account email through its built-in sender. Cognito `sub` is the stable identity. |
-| CloudFront and S3 | Deliver versioned static PWA assets over HTTPS. |
+| CloudFront and S3 | Deliver versioned static PWA assets over HTTPS at the canonical production URL `https://todone.joewegner.com` (or the CloudFront default hostname until custom-domain activation completes). |
 | API Gateway | Terminates the public API boundary and rejects invalid JWTs before protected handlers execute. |
 | Lambda | Validates requests, resolves membership, enforces role and household authorization, and performs application operations. |
 | Dedicated DynamoDB table | Stores Todone application data and access-pattern projections with point-in-time recovery enabled. |
@@ -112,6 +112,7 @@ DynamoDB is the durable application store. Queries MUST follow the access patter
 ## Deployment context
 
 - There is one production environment. Local simulation and automated tests are the pre-production verification environments.
+- The canonical production PWA origin is `https://todone.joewegner.com`. DNS remains at the external provider; the `family-paas` `frontend-hosting` module requests the account-owned `us-east-1` ACM certificate and gates the CloudFront alias on `enable_custom_domain` after the validation CNAME is present and the certificate is `ISSUED`.
 - Production deployment is manual and reviewed. Passing CI does not authorize deployment.
 - An agent MUST NOT run a production plan that changes resources, apply infrastructure, publish application artifacts, invalidate production caches, create production users, run a production restore, or execute a live smoke test without explicit human authorization.
 - Prior frontend and Lambda artifacts are retained so an operator can roll back application code.

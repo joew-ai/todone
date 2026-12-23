@@ -35,7 +35,23 @@ output "api_jwt_authorizer_id" {
 }
 
 output "static_site_url" {
-  value = module.frontend.cloudfront_url
+  description = "Canonical production PWA URL: the custom domain once enabled, otherwise the CloudFront default URL."
+  value       = var.enable_custom_domain ? "https://${var.domain_name}" : module.frontend.cloudfront_url
+}
+
+output "static_cloudfront_url" {
+  description = "CloudFront distribution URL, retained as the default endpoint and rollback target."
+  value       = module.frontend.cloudfront_url
+}
+
+output "custom_domain_validation_records" {
+  description = "CNAME records to create manually at the external DNS provider before enabling the custom domain."
+  value       = module.frontend.custom_domain_validation_records
+}
+
+output "custom_domain_cname_target" {
+  description = "External DNS CNAME target for the application hostname after the certificate is issued."
+  value       = module.frontend.custom_domain_cname_target
 }
 
 output "static_distribution_id" {

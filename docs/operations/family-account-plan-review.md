@@ -72,7 +72,9 @@ pass raw `terraform output -json` or state into an agent workspace; outputs may 
 1. Check out the reviewed source on the operator's own computer, install dependencies, and
    reproduce or verify the reviewed artifact hashes. Preserve the previous deployed artifacts.
 2. In `family-paas`, bind the artifact references and application contract using that repository's
-   documented commands. Keep credentials, state and sensitive inputs local to the operator.
+   documented commands, including the staged `domain_name`/`enable_custom_domain` custom-domain
+   workflow in [deployment-rollback.md](deployment-rollback.md). Keep credentials, state, DNS
+   changes and sensitive inputs local to the operator.
 3. Run its format, validation, policy tests and full state-backed plan. Review IAM, cost,
    compatibility and any destructive changes. Do not substitute a targeted, refresh-disabled,
    mock-state or placeholder-input plan for this review.

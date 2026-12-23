@@ -57,6 +57,7 @@ Provide two public Todone browser clients:
 Provide HTTPS static hosting compatible with a Vue/Vite PWA:
 
 - A private origin and CloudFront delivery path suitable for versioned assets.
+- An account/workload-owned `us-east-1` ACM certificate requested by `frontend-hosting`, manual DNS validation records, a CloudFront alias gated on `enable_custom_domain`, and the external application CNAME target.
 - SPA navigation fallback without converting missing static assets or API paths into the application shell.
 - Correct manifest, service-worker, JavaScript, CSS, icon, and HTML content types.
 - A deployment mechanism that retains or can identify the prior frontend artifact for rollback.
@@ -109,8 +110,8 @@ Use existing free or low-cost platform conventions. Do not add paid analytics, t
 The `family-paas` implementation may require these non-secret inputs:
 
 - Application/environment identifier for the single production environment.
-- Production domain or hostname.
-- Explicit local development origins and production origin.
+- Production hostname: `todone.joewegner.com` (canonical origin `https://todone.joewegner.com`).
+- Explicit local development origin `http://localhost:3000` and production origin `https://todone.joewegner.com`.
 - Static and Lambda artifact identifiers supplied by the release process.
 - Requested DynamoDB secondary-index contracts when each application capability is implemented.
 

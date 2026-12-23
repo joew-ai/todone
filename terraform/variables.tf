@@ -47,14 +47,27 @@ variable "registration_gate_password_hash" {
   }
 }
 
-variable "production_domain" {
-  description = "Optional custom domain for the production PWA. Leave empty to use the default CloudFront domain."
+variable "domain_name" {
+  description = "Production custom hostname for the PWA. Leave empty to serve only at the default CloudFront hostname."
   type        = string
   default     = ""
+
+  validation {
+    condition = (
+      var.domain_name == "" ||
+      (!contains(var.domain_name, "://") && !contains(var.domain_name, "/") && !contains(var.domain_name, " "))
+    )
+    error_message = "domain_name must be an empty string or a bare hostname such as todone.joewegner.com."
+  }
 }
 
-variable "acm_certificate_arn" {
-  description = "Optional ACM certificate ARN for production_domain. Must be issued in us-east-1 for CloudFront."
-  type        = string
-  default     = ""
+variable "enable_custom_domain" {
+  description = "Enable the CloudFront custom-domain alias only after external DNS validation makes the account-owned ACM certificate ISSUED."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.enable_custom_domain || var.domain_name != ""
+    error_message = "domain_name is required when enable_custom_domain is true."
+  }
 }

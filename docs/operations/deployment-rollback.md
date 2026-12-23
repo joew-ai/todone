@@ -93,10 +93,37 @@ The exact infrastructure/app publication commands are supplied and owned by `fam
 4. Apply non-destructive/backward-compatible infrastructure required by both old and new application versions.
 5. Publish the immutable Lambda artifact and update the API to its reviewed version. `npm run deploy:lambdas` builds every Terraform-managed Lambda into a self-contained artifact and uploads it to the exact S3 key its Terraform module expects; record the printed sha256/size in the release record. It does not touch Terraform state or apply anything.
 6. Publish hashed frontend assets, then update the shell/manifest/service-worker deployment using the platform's atomic/versioned mechanism.
-7. Verify CloudFront serves expected content types and production URL, and that protected responses are `no-store` and absent from service-worker caches.
+7. Verify CloudFront serves expected content types at the canonical production URL (`static_site_url`), and that protected responses are `no-store` and absent from service-worker caches.
 8. Run the authorized smoke test.
 9. Observe API error count, latency, authorization denials, and structured logs long enough to catch immediate release failures. Inspect only privacy-safe fields.
 10. Record deployed and prior identifiers and close the release only after success evidence is complete.
+
+## Custom domain activation (`todone.joewegner.com`)
+
+The canonical production PWA origin is `https://todone.joewegner.com`. Follow the
+`family-paas` DNS and certificate convention; DNS remains at the external provider and agents do
+not create or change DNS records or AWS resources. The `frontend-hosting` module creates a
+non-exportable ACM certificate in `us-east-1` once `domain_name` is set, and does not add the
+CloudFront alias until `enable_custom_domain = true`.
+
+1. Review and apply the plan with `domain_name = "todone.joewegner.com"` and
+   `enable_custom_domain = false`. This requests the account-owned ACM certificate and leaves the
+   existing CloudFront default hostname serving traffic.
+2. Read `custom_domain_validation_records` and ask the DNS owner to create those validation CNAME
+   records at the external provider. Wait until ACM reports the certificate as `ISSUED`.
+3. Confirm no other CloudFront distribution currently owns `todone.joewegner.com`.
+4. Set `enable_custom_domain = true` in the reviewed release inputs, review a fresh plan, and apply
+   it. The alias is added only after validation succeeds.
+5. Create the external application CNAME `todone.joewegner.com -> custom_domain_cname_target`.
+   Keep the ACM validation CNAME so automatic certificate renewal continues.
+6. Confirm `static_site_url` is `https://todone.joewegner.com`, then verify HTTPS PWA loading,
+   manifest/service-worker updates, same-origin `/api` calls, and that Cognito invitation and
+   activation links use the canonical origin. Do not remove the CloudFront default distribution
+   as a rollback target.
+
+Browser API CORS and Cognito invitation links derive their HTTPS production origin from
+`allowed_origins`, which must contain only `https://todone.joewegner.com` plus approved local
+origins. Never add a wildcard or an unapproved hostname.
 
 ## Household-bootstrap smoke test
 

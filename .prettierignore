@@ -17,3 +17,4 @@ package-lock.json
 shared/pet/palette.json
 shared/pet/packs/*/pixel/manifest.json
 shared/pet/rigs.json
+shared/pet/characters/*.json

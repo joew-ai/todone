@@ -323,8 +323,12 @@ shared/pet/
       spritesheet.png                  # 6 columns x 48 rows of 72x72 cells
       manifest.json                    # variants, frame rectangles, durations, loop flags
 scripts/pets/generate_pixel_pets.py    # generator + validator + preview/GIF exporter
-scripts/pets/pet_tuner.py              # localhost-only tuner server (127.0.0.1)
+scripts/pets/pet_tuner.py              # localhost-only tuner + studio server (127.0.0.1)
 scripts/pets/pet_tuner.html            # tuner UI: proportions, coats, outfits, frame playback
+scripts/pets/pet_studio.html           # Character Studio: declarative pets, colors, emotions, AI harness
+scripts/pets/character_kit.py          # declarative schema, safe expressions, validator, renderer, exporter
+scripts/pets/tuner_studio.py           # OpenRouter harness + studio API helpers
+shared/pet/characters/_template.json   # editable starter definition for new pets
 docs/pet-authoring/
   pixel-art-pipeline.md
   image-generation-prompts.md
@@ -349,9 +353,18 @@ docs/ux/references/pixel-pets/         # contact sheets + 15 animated GIF previe
 - **Proportions:** `shared/pet/rigs.json` stores width, height, stance, and head-width profiles
   per species. Both the generator and local tuner apply these as coordinate transforms before
   rasterization, so pixels stay on the single grid; manifests record the rig values.
-- **Local tuning:** run `python3 scripts/pets/pet_tuner.py` (binds 127.0.0.1 only; default port
-  8765). The UI previews saved vs tuning rigs with frame stepping, saves profiles, and can run the
-  generator to refresh atlases/contact sheets/GIFs. No deployment or external service is involved.
+- **Local tuning & Character Studio:** run `python3 scripts/pets/pet_tuner.py` (binds 127.0.0.1
+  only; default port 8765). `/` previews saved vs tuning starter rigs; `/studio` edits declarative
+  JSON characters (`shared/pet/characters/<id>.json`) with dynamic parameter sliders, color pickers,
+  emotions, outfits, frame-stepped animations, JSON import/export, and an optional server-side
+  OpenRouter harness (`OPENROUTER_API_KEY` in `.env.local`/env; key never reaches the browser or
+  logs). Saving writes character JSON; regenerating bakes declarative packs alongside the starter
+  five. No deployment or external service is involved.
+- **Declarative pets:** `shared/pet/characters/<id>.json` defines shapes, named parameters,
+  palette/coats, outfits, emotions, and idle/greet/dance frames. `character_kit.py` validates safe
+  expressions/conditions and renders at 72×72; `generate_pixel_pets.py` exports declarative packs
+  with `kind: "declarative"` and a `characterFile` reference. The AI harness edits this JSON only
+  after schema validation and user Save; it never executes code or auto-saves.
 - **Validation:** `python3 scripts/pets/generate_pixel_pets.py` regenerates/validates the atlas and
   previews; the generator currently reports 1,120 frames across five species. Contact sheets are
   reviewed side-by-side with the golden lineup at 1×/2×/4×, plus grayscale value check.

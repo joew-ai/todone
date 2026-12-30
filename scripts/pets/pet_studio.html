@@ -1,0 +1,1642 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#143d2e" />
+    <title>Field Companion · Character Studio</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bark: #2e2925;
+        --muted: #6f675f;
+        --secondary: #504943;
+        --forest: #1f563f;
+        --deep: #143d2e;
+        --canvas: #f6f1e8;
+        --paper: #fffcf6;
+        --line: #dbd0c1;
+        --focus: #216f4f;
+        --danger: #9b3b2d;
+        --font:
+          Avenir Next, Avenir, Segoe UI, Inter, system-ui, -apple-system, BlinkMacSystemFont,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 12% 4%, rgb(255 252 246 / 0.7), transparent 32%),
+          radial-gradient(circle at 92% 96%, rgb(47 110 134 / 0.08), transparent 38%), #ebe4d8;
+        color: var(--bark);
+        font-family: var(--font);
+        line-height: 1.45;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .studio-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .header-left,
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .header-right {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .brand-mark {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        flex: none;
+        place-items: center;
+        border: 1px solid rgb(255 252 246 / 0.28);
+        border-radius: 12px;
+        background: rgb(255 252 246 / 0.08);
+      }
+      .brand-mark svg {
+        width: 24px;
+        height: 24px;
+      }
+      .studio-header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 780;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+      }
+      .studio-header p {
+        margin: 2px 0 0;
+        color: rgb(255 252 246 / 0.76);
+        font-size: 12.5px;
+      }
+      .header-link,
+      .local-badge {
+        display: inline-flex;
+        min-height: 36px;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border: 1px solid rgb(255 252 246 / 0.28);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.08);
+        color: rgb(255 252 246 / 0.9);
+        font-size: 11.5px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .local-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #8bc47a;
+      }
+      .studio-main {
+        width: min(100%, 1180px);
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+      .character-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .character-tab {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 7px;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.72);
+        color: var(--secondary);
+        font-size: 13.5px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .character-tab[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .character-tab--new {
+        border-style: dashed;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+      }
+      .preview-panel,
+      .panel-card {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--paper);
+        box-shadow: 0 10px 28px rgb(54 43 31 / 0.08);
+      }
+      .preview-panel {
+        padding: 16px;
+      }
+      .preview-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .preview-header h2 {
+        margin: 0;
+        color: var(--deep);
+        font-size: 24px;
+        font-weight: 780;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .preview-subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .scale-switch {
+        display: inline-flex;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--line) 42%, transparent);
+      }
+      .scale-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--secondary);
+        font-size: 12px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .scale-btn[aria-pressed='true'] {
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .stage {
+        display: grid;
+        min-height: 220px;
+        place-items: center;
+        padding: 10px;
+        overflow: auto;
+        border: 1px solid color-mix(in srgb, var(--stage-color, #b85c3f) 22%, var(--line));
+        border-radius: 18px;
+        background:
+          radial-gradient(
+            circle at 78% 16%,
+            color-mix(in srgb, var(--stage-color, #b85c3f) 17%, transparent),
+            transparent 48%
+          ),
+          #fbf7ef;
+      }
+      .stage img {
+        display: block;
+        background: transparent;
+        image-rendering: pixelated;
+      }
+      .stage img:not([src]) {
+        visibility: hidden;
+      }
+      .preview-card.is-loading .stage {
+        opacity: 0.72;
+      }
+      .preview-meta {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 11.5px;
+        text-align: center;
+      }
+      .playback-panel {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .anim-switch,
+      .option-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .anim-switch {
+        margin-bottom: 10px;
+      }
+      .anim-btn,
+      .chip-btn,
+      .emotion-btn {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fffdf9;
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .anim-btn[aria-pressed='true'],
+      .chip-btn[aria-pressed='true'],
+      .emotion-btn[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .playback-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .play-btn {
+        min-width: 78px;
+        min-height: 44px;
+        padding: 0 13px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fffdf9;
+        color: var(--deep);
+        font-size: 12.5px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .frame-slider {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        accent-color: var(--forest);
+        cursor: pointer;
+      }
+      .frame-label {
+        min-width: 62px;
+        color: var(--secondary);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .look-section {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        display: grid;
+        gap: 12px;
+      }
+      .look-group h3 {
+        margin: 0 0 7px;
+        color: var(--bark);
+        font-size: 13px;
+        font-weight: 750;
+      }
+      .swatch-btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 7px;
+        padding: 0 12px 0 8px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fffdf9;
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .swatch-btn[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .swatch-dot {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 2px rgb(255 255 255 / 0.7),
+          0 0 0 1px rgb(46 41 37 / 0.15);
+      }
+      .control-panel {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        min-width: 0;
+      }
+      .panel-card {
+        padding: 16px;
+      }
+      .panel-card h2 {
+        margin: 0 0 4px;
+        color: var(--deep);
+        font-size: 17px;
+        font-weight: 780;
+        letter-spacing: -0.02em;
+      }
+      .panel-hint {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .ai-card {
+        border-color: color-mix(in srgb, var(--forest) 28%, var(--line));
+        background: linear-gradient(180deg, #fbfdf9, var(--paper));
+      }
+      .ai-note {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .ai-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #a88462;
+      }
+      .ai-status-dot.is-ready {
+        background: #4d7c3f;
+      }
+      .ai-textarea,
+      .json-textarea {
+        width: 100%;
+        min-height: 88px;
+        padding: 10px 11px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffdf9;
+        color: var(--bark);
+        font-size: 15px;
+        line-height: 1.45;
+        resize: vertical;
+      }
+      .json-textarea {
+        min-height: 170px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11.5px;
+        white-space: pre;
+      }
+      .ai-actions,
+      .save-row,
+      .inline-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .btn-primary,
+      .btn-secondary,
+      .text-btn {
+        min-height: 44px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 760;
+        cursor: pointer;
+      }
+      .btn-primary,
+      .btn-secondary {
+        padding: 0 15px;
+      }
+      .btn-primary {
+        border: 1px solid var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .btn-primary:active {
+        background: var(--forest);
+      }
+      .btn-secondary {
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        color: var(--deep);
+      }
+      .btn-primary:disabled,
+      .btn-secondary:disabled,
+      .text-btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .text-btn {
+        padding: 0 8px;
+        border: 0;
+        background: transparent;
+        color: var(--deep);
+        font-size: 12.5px;
+        font-weight: 740;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .status-note {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .status-note.is-dirty {
+        color: #7d5200;
+      }
+      .status-message {
+        min-height: 20px;
+        margin: 8px 0 0;
+        color: var(--forest);
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .status-message.is-error {
+        color: var(--danger);
+      }
+      .field-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .field-block {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
+      .field-block--wide {
+        grid-column: 1 / -1;
+      }
+      .field-label,
+      .group-label {
+        color: var(--bark);
+        font-size: 12.5px;
+        font-weight: 750;
+      }
+      .text-input {
+        width: 100%;
+        min-height: 44px;
+        padding: 0 11px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffdf9;
+        color: var(--bark);
+        font-size: 15px;
+      }
+      .text-input:disabled {
+        background: #f0eae1;
+        color: var(--secondary);
+      }
+      textarea.text-input {
+        min-height: 72px;
+        padding: 9px 11px;
+        line-height: 1.4;
+        resize: vertical;
+      }
+      .param-group {
+        margin-bottom: 14px;
+      }
+      .param-group:last-child {
+        margin-bottom: 0;
+      }
+      .group-label {
+        display: block;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--line);
+      }
+      .slider-row {
+        display: grid;
+        gap: 3px;
+        margin-bottom: 10px;
+      }
+      .slider-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .slider-head label {
+        color: var(--bark);
+        font-size: 13px;
+        font-weight: 740;
+      }
+      .slider-value {
+        color: var(--deep);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 760;
+      }
+      .rig-slider {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        accent-color: var(--forest);
+        cursor: pointer;
+      }
+      .slider-hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .color-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .color-row {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffdf9;
+      }
+      .color-row input[type='color'] {
+        width: 34px;
+        height: 34px;
+        flex: none;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+      }
+      .color-row label {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--secondary);
+        font-size: 11.5px;
+        font-weight: 680;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .color-subheading {
+        margin: 12px 0 6px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+      .color-subheading:first-child {
+        margin-top: 0;
+      }
+      details.json-details {
+        margin-top: 10px;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      details.json-details summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        color: var(--deep);
+        font-size: 13px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .toast {
+        position: fixed;
+        z-index: 50;
+        right: 16px;
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        left: 16px;
+        width: fit-content;
+        max-width: calc(100vw - 32px);
+        margin-inline: auto;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: var(--deep);
+        color: var(--paper);
+        font-size: 13px;
+        font-weight: 720;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      @media (min-width: 760px) {
+        .studio-main {
+          padding: 22px 24px 48px;
+        }
+        .workspace {
+          grid-template-columns: minmax(0, 1fr) 390px;
+          align-items: start;
+        }
+        .preview-panel {
+          position: sticky;
+          top: 16px;
+          padding: 20px;
+        }
+      }
+      @media (max-width: 520px) {
+        .studio-header {
+          padding: 12px 14px;
+        }
+        .studio-main {
+          padding: 14px 12px 32px;
+        }
+        .preview-panel,
+        .panel-card {
+          border-radius: 18px;
+          padding: 14px;
+        }
+        .field-grid,
+        .color-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.001ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="studio-header">
+      <div class="header-left">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3.2 19.5 9.1 9.4l4 5.7 2.1-3 5.6 7.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M16.1 3.8v9.2M16.1 3.8l4.4 1.8-4.4 2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <div>
+          <h1>Character Studio</h1>
+          <p>Design declarative pets · shapes, colors, emotions, motion</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <a class="header-link" href="/">Proportion Tuner</a>
+        <span class="local-badge"
+          ><span class="local-dot" aria-hidden="true"></span>127.0.0.1 only</span
+        >
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <nav class="character-tabs" id="character-tabs" aria-label="Characters"></nav>
+
+      <div class="workspace">
+        <section
+          class="preview-panel preview-card"
+          id="preview-card"
+          aria-labelledby="preview-title"
+        >
+          <div class="preview-header">
+            <div>
+              <h2 id="preview-title">Loading…</h2>
+              <p class="preview-subtitle" id="preview-subtitle">
+                72×72 grid · whole-number scaling
+              </p>
+            </div>
+            <div class="scale-switch" role="group" aria-label="Preview scale">
+              <button type="button" class="scale-btn" data-scale="2" aria-pressed="false">
+                2×
+              </button>
+              <button type="button" class="scale-btn" data-scale="3" aria-pressed="false">
+                3×
+              </button>
+              <button type="button" class="scale-btn" data-scale="4" aria-pressed="false">
+                4×
+              </button>
+            </div>
+          </div>
+          <div class="stage">
+            <img id="preview-img" alt="" width="72" height="72" />
+          </div>
+          <p class="preview-meta" id="preview-meta"></p>
+
+          <div class="playback-panel">
+            <div class="anim-switch" id="anim-switch" role="group" aria-label="Animation"></div>
+            <div class="playback-row">
+              <button type="button" class="play-btn" id="play-btn">Pause</button>
+              <input
+                class="frame-slider"
+                id="frame-slider"
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value="0"
+                aria-label="Animation frame"
+              />
+              <span class="frame-label" id="frame-label">1 / 4</span>
+            </div>
+          </div>
+
+          <div class="look-section">
+            <div class="look-group">
+              <h3>Coat</h3>
+              <div class="option-row" id="coat-options"></div>
+            </div>
+            <div class="look-group">
+              <h3>Outfit</h3>
+              <div class="option-row" id="outfit-options"></div>
+            </div>
+            <div class="look-group">
+              <h3>Emotion preview</h3>
+              <div class="option-row" id="emotion-options"></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="control-panel">
+          <section class="panel-card ai-card" aria-labelledby="ai-title">
+            <h2 id="ai-title">AI Harness</h2>
+            <p class="ai-note" id="ai-note">
+              <span class="ai-status-dot" id="ai-dot"></span
+              ><span id="ai-note-text">Checking OpenRouter…</span>
+            </p>
+            <label class="sr-only" for="ai-instruction">Describe a change</label>
+            <textarea
+              class="ai-textarea"
+              id="ai-instruction"
+              maxlength="2000"
+              placeholder="Add more fluff around its collar, and make that a parameter I can tune."
+            ></textarea>
+            <div class="ai-actions">
+              <button type="button" class="btn-primary" id="ai-apply-btn">Apply with AI</button>
+              <button type="button" class="text-btn" id="ai-undo-btn" disabled>Undo AI edit</button>
+            </div>
+            <p class="panel-hint" style="margin: 8px 0 0">
+              The harness edits the character JSON on the local server. It only becomes final when
+              you Save character. New numeric parameters appear below automatically.
+            </p>
+            <p class="status-message" id="ai-status" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="panel-card" aria-labelledby="params-title">
+            <h2 id="params-title">Parameters</h2>
+            <p class="panel-hint">
+              Every numeric parameter in the character definition gets a slider. Width, height,
+              stance and head transform the whole rig; custom parameters feed shape expressions.
+            </p>
+            <div id="param-groups"></div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="colors-title">
+            <h2 id="colors-title">Colors</h2>
+            <p class="panel-hint">Edit the current coat ramp and shared palette slots (#rrggbb).</p>
+            <div id="color-controls"></div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="identity-title">
+            <h2 id="identity-title">Identity</h2>
+            <div class="field-grid">
+              <div class="field-block">
+                <label class="field-label" for="char-id">Character ID</label>
+                <input
+                  class="text-input"
+                  id="char-id"
+                  type="text"
+                  maxlength="41"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field-block">
+                <label class="field-label" for="char-label">Display label</label>
+                <input class="text-input" id="char-label" type="text" autocomplete="off" />
+              </div>
+              <div class="field-block">
+                <label class="field-label" for="char-default-name">Default pet name</label>
+                <input class="text-input" id="char-default-name" type="text" autocomplete="off" />
+              </div>
+              <div class="field-block">
+                <label class="field-label" for="char-theme">Theme</label>
+                <input class="text-input" id="char-theme" type="text" autocomplete="off" />
+              </div>
+              <div class="field-block field-block--wide">
+                <label class="field-label" for="char-greetings"
+                  >Daily greetings (one per line)</label
+                >
+                <textarea class="text-input" id="char-greetings" rows="3"></textarea>
+              </div>
+            </div>
+            <details class="json-details">
+              <summary>View / edit character JSON</summary>
+              <label class="sr-only" for="json-editor">Character JSON</label>
+              <textarea class="json-textarea" id="json-editor" spellcheck="false"></textarea>
+              <div class="inline-actions">
+                <button type="button" class="btn-secondary" id="json-apply-btn">Apply JSON</button>
+                <button type="button" class="text-btn" id="json-refresh-btn">
+                  Refresh from draft
+                </button>
+              </div>
+            </details>
+            <div class="inline-actions">
+              <label
+                class="btn-secondary"
+                for="json-import-input"
+                style="display: inline-flex; align-items: center; cursor: pointer"
+              >
+                Import JSON
+              </label>
+              <input
+                class="sr-only"
+                id="json-import-input"
+                type="file"
+                accept="application/json,.json"
+              />
+              <button type="button" class="btn-secondary" id="json-export-btn">Export JSON</button>
+            </div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="save-title">
+            <h2 id="save-title">Save &amp; bake</h2>
+            <div class="save-row">
+              <button type="button" class="btn-primary" id="save-btn" disabled>
+                Save character
+              </button>
+              <span class="status-note" id="dirty-note">All changes saved</span>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn-secondary" id="reset-btn">Reset to saved</button>
+              <button type="button" class="btn-secondary" id="regenerate-btn">
+                Regenerate pack
+              </button>
+            </div>
+            <p class="panel-hint" style="margin: 8px 0 0">
+              Saves to <code>shared/pet/characters/&lt;id&gt;.json</code>. Regenerate writes
+              <code>shared/pet/packs/&lt;id&gt;/pixel/</code> and refreshes starter previews.
+            </p>
+            <p class="status-message" id="save-status" role="status" aria-live="polite"></p>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const deepCopy = (value) => JSON.parse(JSON.stringify(value));
+
+      const app = {
+        meta: null,
+        characters: {},
+        selectedId: null,
+        original: null,
+        draft: null,
+        coat: 'ember',
+        outfit: 'bandana',
+        animation: 'idle',
+        emotion: 'auto',
+        frame: 0,
+        playing: true,
+        scale: window.innerWidth < 420 ? 2 : 3,
+        frames: null,
+        durations: [],
+        loadId: 0,
+        renderTimer: null,
+        playbackTimer: null,
+        busy: false,
+        aiBusy: false,
+        undoStack: [],
+      };
+
+      function showToast(message) {
+        const toast = $('#toast');
+        toast.textContent = message;
+        toast.classList.add('is-visible');
+        clearTimeout(app.toastTimer);
+        app.toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2400);
+      }
+      function setMessage(selector, message, isError = false) {
+        const node = $(selector);
+        node.textContent = message;
+        node.classList.toggle('is-error', isError);
+      }
+      function isDirty() {
+        if (!app.original) return true;
+        return JSON.stringify(app.draft) !== JSON.stringify(app.original);
+      }
+      function updateDirtyUi() {
+        const dirty = isDirty();
+        $('#dirty-note').textContent = dirty ? 'Unsaved changes' : 'All changes saved';
+        $('#dirty-note').classList.toggle('is-dirty', dirty);
+        $('#save-btn').disabled = !dirty || app.busy;
+        $('#reset-btn').disabled = !app.original || !dirty || app.busy;
+      }
+      function charOptions(key, fallback) {
+        const list = app.draft?.[key];
+        if (!Array.isArray(list) || !list.length) return fallback;
+        return list;
+      }
+      function ensurePreviewSelections() {
+        const coats = charOptions('coats', []);
+        if (!coats.some((c) => c.id === app.coat)) app.coat = coats[0]?.id || app.coat;
+        const outfits = charOptions('outfits', []);
+        if (!outfits.some((o) => o.id === app.outfit)) app.outfit = outfits[0]?.id || app.outfit;
+        const emotions = charOptions('emotions', []);
+        if (app.emotion !== 'auto' && !emotions.some((e) => e.id === app.emotion))
+          app.emotion = 'auto';
+      }
+
+      function renderTabs() {
+        const ids = app.meta.speciesOrder.filter((id) => app.characters[id]);
+        const tabs = ids.map(
+          (id) =>
+            `<button type="button" class="character-tab" data-character="${id}" aria-pressed="${app.selectedId === id}">${escapeHtml(app.characters[id].label)}</button>`,
+        );
+        tabs.push(
+          `<button type="button" class="character-tab character-tab--new" data-character="__new" aria-pressed="${app.selectedId === '__new'}">+ New pet</button>`,
+        );
+        $('#character-tabs').innerHTML = tabs.join('');
+        $$('#character-tabs .character-tab').forEach((button) => {
+          button.addEventListener('click', () => {
+            const target = button.dataset.character;
+            if (target === app.selectedId) return;
+            if (isDirty() && !window.confirm('Discard unsaved character changes?')) return;
+            if (target === '__new') startNewCharacter();
+            else selectCharacter(target);
+          });
+        });
+      }
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function selectCharacter(id) {
+        const stored = app.characters[id];
+        if (!stored) return;
+        app.selectedId = id;
+        app.draft = deepCopy(stored);
+        app.original = deepCopy(stored);
+        app.undoStack = [];
+        initializePreviewForDraft();
+        renderAll();
+        scheduleFrames(0);
+      }
+
+      function nextNewId() {
+        const base = 'critter';
+        let n = 1;
+        while (app.characters[`${base}-${n}`]) n += 1;
+        return `${base}-${n}`;
+      }
+      function startNewCharacter() {
+        const template = deepCopy(app.meta.template);
+        template.id = nextNewId();
+        template.label = 'New Critter';
+        app.selectedId = '__new';
+        app.draft = template;
+        app.original = null;
+        app.undoStack = [];
+        initializePreviewForDraft();
+        renderAll();
+        scheduleFrames(0);
+        setMessage('#save-status', 'New character draft loaded from the template.');
+      }
+
+      function initializePreviewForDraft() {
+        const draft = app.draft;
+        app.coat = draft.defaultCoat || draft.coats?.[0]?.id || 'ember';
+        app.outfit = draft.defaultOutfit || draft.outfits?.[0]?.id || 'bandana';
+        app.animation = 'idle';
+        app.emotion = 'auto';
+        app.frame = 0;
+        app.frames = null;
+        ensurePreviewSelections();
+        $('#preview-title').textContent = draft.label || draft.id || 'Custom pet';
+        $('#preview-subtitle').textContent =
+          `${draft.id} · ${Object.keys(draft.parameters || {}).length} parameters · 72×72 grid`;
+        $('#preview-meta').textContent = '';
+        $('#preview-img').removeAttribute('src');
+        updateScaleButtons();
+      }
+
+      function updateScaleButtons() {
+        $$('.scale-btn').forEach((button) => {
+          button.setAttribute('aria-pressed', String(Number(button.dataset.scale) === app.scale));
+        });
+        const img = $('#preview-img');
+        const size = 72 * app.scale;
+        img.style.width = `${size}px`;
+        img.style.height = `${size}px`;
+        if (app.frames && app.frames[app.frame]) img.src = app.frames[app.frame];
+      }
+
+      function renderPreviewControls() {
+        const draft = app.draft;
+        const species = draft;
+        $('#preview-title').textContent = draft.label || draft.id;
+        $('#preview-subtitle').textContent =
+          `${draft.id} · ${Object.keys(draft.parameters || {}).length} parameters · 72×72 grid`;
+        // scale already updated
+        $('#anim-switch').innerHTML = ['idle', 'greet', 'dance']
+          .map((anim) => {
+            const count = draft.animations?.[anim]?.frames?.length || 0;
+            return `<button type="button" class="anim-btn" data-anim="${anim}" aria-pressed="${anim === app.animation}">${anim[0].toUpperCase() + anim.slice(1)} · ${count}</button>`;
+          })
+          .join('');
+        $$('#anim-switch .anim-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            if (button.dataset.anim === app.animation) return;
+            app.animation = button.dataset.anim;
+            app.frame = 0;
+            app.frames = {};
+            app.durations = draft.animations[app.animation].frames.map((f) => f.durationMs);
+            stopPlayback();
+            renderPreviewControls();
+            updatePlaybackUi();
+            $('#preview-card').classList.add('is-loading');
+            scheduleFrames(0);
+          });
+        });
+        $('#coat-options').innerHTML = (draft.coats || [])
+          .map((coat) => {
+            const swatch = coat.colors?.coat2 || draft.palette?.coat2 || '#b85c3f';
+            return `<button type="button" class="swatch-btn" data-coat="${coat.id}" aria-pressed="${coat.id === app.coat}"><span class="swatch-dot" style="background:${swatch}"></span><span>${escapeHtml(coat.label)}</span></button>`;
+          })
+          .join('');
+        $$('#coat-options .swatch-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            app.coat = button.dataset.coat;
+            renderPreviewControls();
+            updateStageTone();
+            renderColorControls();
+            scheduleFrames(0);
+          });
+        });
+        $('#outfit-options').innerHTML = (draft.outfits || [])
+          .map(
+            (outfit) =>
+              `<button type="button" class="chip-btn" data-outfit="${outfit.id}" aria-pressed="${outfit.id === app.outfit}">${escapeHtml(outfit.label)}</button>`,
+          )
+          .join('');
+        $$('#outfit-options .chip-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            app.outfit = button.dataset.outfit;
+            renderPreviewControls();
+            scheduleFrames(0);
+          });
+        });
+        $('#emotion-options').innerHTML = [
+          `<button type="button" class="emotion-btn" data-emotion="auto" aria-pressed="${app.emotion === 'auto'}">Auto (frame)</button>`,
+          ...(draft.emotions || []).map(
+            (emotion) =>
+              `<button type="button" class="emotion-btn" data-emotion="${emotion.id}" aria-pressed="${emotion.id === app.emotion}">${escapeHtml(emotion.label)}</button>`,
+          ),
+        ].join('');
+        $$('#emotion-options .emotion-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            app.emotion = button.dataset.emotion;
+            renderPreviewControls();
+            scheduleFrames(0);
+          });
+        });
+        updatePlaybackUi();
+      }
+      function updateStageTone() {
+        const coat = (app.draft.coats || []).find((c) => c.id === app.coat);
+        const color = coat?.colors?.coat2 || '#b85c3f';
+        $('.stage').style.setProperty('--stage-color', color);
+      }
+      function updatePlaybackUi() {
+        const info = app.draft.animations[app.animation];
+        const count = info?.frames?.length || 0;
+        $('#frame-slider').max = String(Math.max(0, count - 1));
+        $('#frame-slider').value = String(Math.min(app.frame, Math.max(0, count - 1)));
+        $('#frame-slider').disabled = count <= 1;
+        $('#frame-label').textContent =
+          `${Math.min(app.frame, Math.max(0, count - 1)) + 1} / ${count}`;
+        $('#play-btn').textContent = app.playing ? 'Pause' : 'Play';
+        $('#play-btn').setAttribute('aria-pressed', String(app.playing));
+        $('#play-btn').setAttribute(
+          'aria-label',
+          app.playing ? 'Pause animation' : 'Play animation',
+        );
+      }
+      function stopPlayback() {
+        clearTimeout(app.playbackTimer);
+        app.playbackTimer = null;
+      }
+      function startPlayback() {
+        stopPlayback();
+        if (!app.playing || !app.durations.length || !app.frames) return;
+        const delay = app.durations[Math.min(app.frame, app.durations.length - 1)] || 220;
+        app.playbackTimer = setTimeout(() => {
+          if (!app.playing) return;
+          app.frame = (app.frame + 1) % app.durations.length;
+          applyFrame();
+          startPlayback();
+        }, delay);
+      }
+      function applyFrame() {
+        if (!app.frames || !app.frames.length) return;
+        const index = Math.min(app.frame, app.frames.length - 1);
+        $('#preview-img').src = app.frames[index];
+        $('#preview-img').alt = `${app.draft.label} ${app.animation} frame ${index + 1}`;
+        $('#frame-slider').value = String(index);
+        $('#frame-label').textContent = `${index + 1} / ${app.frames.length}`;
+        $('#preview-meta').textContent =
+          `${app.draft.label} · ${app.animation} · ${app.emotion === 'auto' ? 'auto emotion' : app.emotion} · ${app.coat} · ${app.outfit}`;
+      }
+
+      function renderParameters() {
+        const params = app.draft.parameters || {};
+        const groups = new Map();
+        for (const [name, spec] of Object.entries(params)) {
+          const group = spec.group || 'Features';
+          if (!groups.has(group)) groups.set(group, []);
+          groups.get(group).push([name, spec]);
+        }
+        $('#param-groups').innerHTML = Array.from(groups.entries())
+          .map(([group, entries]) => {
+            const rows = entries
+              .map(([name, spec]) => {
+                const id = `param-${name}`;
+                const step = spec.step || 0.01;
+                return `<div class="slider-row">
+                  <div class="slider-head"><label for="${id}">${escapeHtml(spec.label || name)}</label><output class="slider-value" for="${id}" id="${id}-value">${Number(spec.value).toFixed(2)}</output></div>
+                  <input class="rig-slider" id="${id}" data-param="${name}" type="range" min="${spec.min}" max="${spec.max}" step="${step}" value="${spec.value}" aria-describedby="${id}-hint" />
+                  <p class="slider-hint" id="${id}-hint">${escapeHtml(spec.description || '')}</p>
+                </div>`;
+              })
+              .join('');
+            return `<div class="param-group"><span class="group-label">${escapeHtml(group)}</span>${rows}</div>`;
+          })
+          .join('');
+        $$('#param-groups .rig-slider').forEach((input) => {
+          input.addEventListener('input', () => {
+            const name = input.dataset.param;
+            app.draft.parameters[name].value = Number(input.value);
+            $(`#${input.id}-value`).textContent = Number(input.value).toFixed(2);
+            updateDirtyUi();
+            syncJsonArea();
+            scheduleFrames(100);
+          });
+        });
+      }
+
+      function renderColorControls() {
+        const draft = app.draft;
+        const coatIndex = (draft.coats || []).findIndex((coat) => coat.id === app.coat);
+        const coat = coatIndex >= 0 ? draft.coats[coatIndex] : null;
+        const parts = [];
+        if (coat && coat.colors && Object.keys(coat.colors).length) {
+          parts.push('<p class="color-subheading">Current coat</p><div class="color-grid">');
+          for (const [slot, value] of Object.entries(coat.colors)) {
+            parts.push(
+              `<div class="color-row"><input type="color" id="coat-color-${slot}" data-color-scope="coat" data-slot="${slot}" value="${normalizeHex(value)}" aria-label="${escapeHtml(slot)} coat color" /><label for="coat-color-${slot}">${escapeHtml(slot)}</label></div>`,
+            );
+          }
+          parts.push('</div>');
+        }
+        if (draft.palette && Object.keys(draft.palette).length) {
+          parts.push('<p class="color-subheading">Shared palette</p><div class="color-grid">');
+          for (const [slot, value] of Object.entries(draft.palette)) {
+            parts.push(
+              `<div class="color-row"><input type="color" id="palette-color-${slot}" data-color-scope="palette" data-slot="${slot}" value="${normalizeHex(value)}" aria-label="${escapeHtml(slot)} color" /><label for="palette-color-${slot}">${escapeHtml(slot)}</label></div>`,
+            );
+          }
+          parts.push('</div>');
+        }
+        $('#color-controls').innerHTML =
+          parts.join('') || '<p class="panel-hint">No editable palette slots yet.</p>';
+        $$('#color-controls input[type="color"]').forEach((input) => {
+          input.addEventListener('input', () => {
+            const slot = input.dataset.slot;
+            const value = input.value;
+            if (input.dataset.colorScope === 'coat') {
+              const idx = app.draft.coats.findIndex((item) => item.id === app.coat);
+              if (idx >= 0) app.draft.coats[idx].colors[slot] = value;
+            } else {
+              app.draft.palette[slot] = value;
+            }
+            updateDirtyUi();
+            updateStageTone();
+            syncJsonArea();
+            scheduleFrames(100);
+          });
+        });
+      }
+      function normalizeHex(value) {
+        return /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#b85c3f';
+      }
+
+      function renderIdentity() {
+        const draft = app.draft;
+        const idInput = $('#char-id');
+        idInput.value = draft.id || '';
+        idInput.disabled = Boolean(app.original);
+        $('#char-label').value = draft.label || '';
+        $('#char-default-name').value = draft.defaultName || '';
+        $('#char-theme').value = draft.theme?.label || '';
+        $('#char-greetings').value = (draft.greetings || []).join('\n');
+        syncJsonArea();
+        updateDirtyUi();
+        $('#ai-undo-btn').disabled = !app.undoStack.length || app.aiBusy;
+      }
+      function syncJsonArea() {
+        try {
+          $('#json-editor').value = JSON.stringify(app.draft, null, 2);
+        } catch {
+          // ignore transient shared-object issues
+        }
+      }
+
+      function renderAll() {
+        renderTabs();
+        renderPreviewControls();
+        renderParameters();
+        renderColorControls();
+        renderIdentity();
+        updateScaleButtons();
+        updateStageTone();
+        updateDirtyUi();
+      }
+
+      function scheduleFrames(delay = 0) {
+        clearTimeout(app.renderTimer);
+        app.renderTimer = setTimeout(() => void refreshFrames(), delay);
+      }
+      async function postJson(url, payload) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        let body = {};
+        try {
+          body = await response.json();
+        } catch {
+          body = {};
+        }
+        if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+        return body;
+      }
+      async function refreshFrames() {
+        const loadId = ++app.loadId;
+        stopPlayback();
+        $('#preview-card').classList.add('is-loading');
+        try {
+          const data = await postJson('/api/studio/frames', {
+            character: app.draft,
+            animation: app.animation,
+            coat: app.coat,
+            outfit: app.outfit,
+            emotion: app.emotion,
+          });
+          if (loadId !== app.loadId) return;
+          app.frames = data.frames;
+          app.durations = data.durationsMs;
+          app.frame = Math.min(app.frame, data.frames.length - 1);
+          updatePlaybackUi();
+          applyFrame();
+          startPlayback();
+        } catch (error) {
+          if (loadId === app.loadId) {
+            setMessage('#save-status', error.message, true);
+            $('#preview-meta').textContent = 'Preview unavailable — check character definition.';
+          }
+        } finally {
+          if (loadId === app.loadId) $('#preview-card').classList.remove('is-loading');
+        }
+      }
+
+      function markDraftChanged({ preview = true, delay = 180 } = {}) {
+        ensurePreviewSelections();
+        updateDirtyUi();
+        syncJsonArea();
+        renderParameters();
+        renderColorControls();
+        renderPreviewControls();
+        updateScaleButtons();
+        updateStageTone();
+        if (preview) scheduleFrames(delay);
+      }
+
+      function showCharacterError(message) {
+        setMessage('#save-status', message, true);
+        setMessage('#ai-status', message, true);
+      }
+
+      function applyJsonText(text) {
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (error) {
+          showCharacterError(`Invalid JSON: ${error.message}`);
+          return false;
+        }
+        if (!parsed || typeof parsed !== 'object') {
+          showCharacterError('Character JSON must be an object.');
+          return false;
+        }
+        app.undoStack.push(deepCopy(app.draft));
+        app.draft = parsed;
+        ensurePreviewSelections();
+        renderAll();
+        scheduleFrames(0);
+        return true;
+      }
+
+      async function init() {
+        try {
+          const response = await fetch('/api/studio/state');
+          if (!response.ok) throw new Error('Could not load Character Studio state.');
+          app.meta = await response.json();
+          app.characters = app.meta.characters || {};
+          const ai = app.meta.ai || {};
+          $('#ai-note-text').textContent = ai.configured
+            ? `OpenRouter ready · ${ai.model}`
+            : 'OpenRouter not configured — add OPENROUTER_API_KEY to .env.local and restart the local server.';
+          $('#ai-dot').classList.toggle('is-ready', Boolean(ai.configured));
+          $('#ai-apply-btn').disabled = !ai.configured || app.aiBusy;
+          if (app.meta.speciesOrder.length) selectCharacter(app.meta.speciesOrder[0]);
+          else startNewCharacter();
+        } catch (error) {
+          $('#preview-title').textContent = 'Studio unavailable';
+          showCharacterError(error.message);
+        }
+      }
+
+      // Static bindings
+      $$('.scale-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+          app.scale = Number(button.dataset.scale);
+          updateScaleButtons();
+        });
+      });
+      $('#play-btn').addEventListener('click', () => {
+        app.playing = !app.playing;
+        updatePlaybackUi();
+        if (app.playing) startPlayback();
+        else stopPlayback();
+      });
+      $('#frame-slider').addEventListener('input', (event) => {
+        app.frame = Number(event.target.value);
+        applyFrame();
+        if (app.playing) startPlayback();
+      });
+      for (const [id, key] of [
+        ['#char-id', 'id'],
+        ['#char-label', 'label'],
+        ['#char-default-name', 'defaultName'],
+      ]) {
+        $(id).addEventListener('input', (event) => {
+          app.draft[key] = event.target.value;
+          updateDirtyUi();
+          updatePlaybackUi();
+          $('#preview-subtitle').textContent =
+            `${app.draft.id} · ${Object.keys(app.draft.parameters || {}).length} parameters · 72×72 grid`;
+          $('#preview-title').textContent = app.draft.label || app.draft.id;
+          syncJsonArea();
+          scheduleFrames(250);
+        });
+      }
+      $('#char-theme').addEventListener('input', (event) => {
+        app.draft.theme = app.draft.theme || {};
+        app.draft.theme.label = event.target.value;
+        updateDirtyUi();
+        syncJsonArea();
+      });
+      $('#char-theme').addEventListener('blur', (event) => {
+        if (!app.draft.theme?.id) {
+          app.draft.theme = { id: 'custom', label: event.target.value || 'Custom' };
+        }
+        updateDirtyUi();
+        syncJsonArea();
+      });
+      $('#char-greetings').addEventListener('input', (event) => {
+        app.draft.greetings = event.target.value
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean);
+        updateDirtyUi();
+        syncJsonArea();
+        scheduleFrames(300);
+      });
+
+      $('#reset-btn').addEventListener('click', () => {
+        if (!app.original) return;
+        app.draft = deepCopy(app.original);
+        app.undoStack = [];
+        app.frames = null;
+        initializePreviewForDraft();
+        renderAll();
+        scheduleFrames(0);
+        setMessage('#save-status', 'Reset to saved character.');
+      });
+      $('#save-btn').addEventListener('click', async () => {
+        if (app.busy || !isDirty()) return;
+        app.busy = true;
+        updateDirtyUi();
+        try {
+          const data = await postJson('/api/studio/save', { character: app.draft });
+          app.original = deepCopy(data.character);
+          app.characters[data.character.id] = deepCopy(data.character);
+          app.selectedId = data.character.id;
+          app.meta.speciesOrder = Object.keys(app.characters).sort();
+          app.busy = false;
+          renderTabs();
+          renderIdentity();
+          updateDirtyUi();
+          setMessage('#save-status', `Saved as ${data.file}. Regenerate pack to bake the atlas.`);
+          showToast(`${data.character.label} saved.`);
+          await refreshFrames();
+        } catch (error) {
+          app.busy = false;
+          updateDirtyUi();
+          showCharacterError(error.message);
+        }
+      });
+      $('#regenerate-btn').addEventListener('click', async () => {
+        if (app.busy) return;
+        if (isDirty()) {
+          setMessage('#save-status', 'Save the character first, then regenerate.', true);
+          return;
+        }
+        app.busy = true;
+        updateDirtyUi();
+        $('#regenerate-btn').disabled = true;
+        setMessage('#save-status', 'Regenerating atlases and previews…');
+        try {
+          await postJson('/api/regenerate', {});
+          setMessage(
+            '#save-status',
+            `Pack regenerated at shared/pet/packs/${app.draft.id}/pixel/. Reload the mockup if needed.`,
+          );
+          showToast('Character pack regenerated.');
+        } catch (error) {
+          showCharacterError(error.message);
+        } finally {
+          app.busy = false;
+          $('#regenerate-btn').disabled = false;
+          updateDirtyUi();
+        }
+      });
+
+      // AI harness
+      $('#ai-apply-btn').addEventListener('click', async () => {
+        const instruction = $('#ai-instruction').value.trim();
+        if (!instruction) {
+          setMessage('#ai-status', 'Describe the change you want.', true);
+          $('#ai-instruction').focus();
+          return;
+        }
+        if (app.aiBusy) return;
+        app.aiBusy = true;
+        $('#ai-apply-btn').disabled = true;
+        $('#ai-undo-btn').disabled = true;
+        setMessage('#ai-status', 'Asking OpenRouter to edit the character definition…');
+        const before = deepCopy(app.draft);
+        try {
+          const data = await postJson('/api/studio/ai-edit', {
+            character: app.draft,
+            instruction,
+          });
+          app.undoStack.push(before);
+          if (app.undoStack.length > 12) app.undoStack.shift();
+          app.draft = data.character;
+          app.frames = null;
+          ensurePreviewSelections();
+          renderAll();
+          scheduleFrames(0);
+          const added = (data.addedParameters || []).map((p) => p.label || p.id);
+          const extra = added.length
+            ? ` New parameter${added.length > 1 ? 's' : ''}: ${added.join(', ')}.`
+            : '';
+          setMessage('#ai-status', `${data.summary}${extra}`);
+          showToast('AI edit applied to draft. Save to keep it.');
+        } catch (error) {
+          setMessage('#ai-status', error.message, true);
+        } finally {
+          app.aiBusy = false;
+          $('#ai-apply-btn').disabled = false;
+          $('#ai-undo-btn').disabled = !app.undoStack.length;
+        }
+      });
+      $('#ai-undo-btn').addEventListener('click', () => {
+        const previous = app.undoStack.pop();
+        if (!previous) return;
+        app.draft = previous;
+        app.frames = null;
+        ensurePreviewSelections();
+        renderAll();
+        scheduleFrames(0);
+        setMessage('#ai-status', 'Restored the previous character definition.');
+        $('#ai-undo-btn').disabled = !app.undoStack.length;
+      });
+
+      // JSON editor / import / export
+      $('#json-apply-btn').addEventListener('click', () => {
+        if (applyJsonText($('#json-editor').value)) {
+          setMessage('#save-status', 'JSON applied to draft.');
+        }
+      });
+      $('#json-refresh-btn').addEventListener('click', () => {
+        syncJsonArea();
+        setMessage('#save-status', 'JSON refreshed from draft.');
+      });
+      $('#json-export-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(app.draft, null, 2) + '\n'], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${app.draft.id || 'character'}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      });
+      $('#json-import-input').addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        const text = await file.text();
+        if (applyJsonText(text))
+          setMessage('#save-status', `Imported ${file.name} into the draft.`);
+      });
+
+      init();
+    </script>
+  </body>
+</html>

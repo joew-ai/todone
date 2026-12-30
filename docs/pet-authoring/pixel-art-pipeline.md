@@ -33,8 +33,13 @@ shared/pet/
     manifest.json                      # exact atlas coordinates, durations, variants, rig, loop flags
 scripts/pets/
   generate_pixel_pets.py               # deterministic generator + validator + preview exporter
-  pet_tuner.py                         # localhost-only tuning server
-  pet_tuner.html                       # live tuning UI (no external assets)
+  pet_tuner.py                         # localhost-only tuning + studio server
+  pet_tuner.html                       # proportion tuner UI (no external assets)
+  pet_studio.html                      # declarative Character Studio + AI harness UI
+  character_kit.py                     # declarative character schema/validator/renderer/exporter
+  tuner_studio.py                      # OpenRouter harness + studio API helpers
+shared/pet/characters/
+  _template.json                       # editable starter template for new pets
 docs/ux/references/pixel-pets/
   lineup.png                           # five default characters at 4×
   colors.png                           # per-species coat variants at 2×
@@ -142,7 +147,16 @@ python3 scripts/pets/pet_tuner.py
 # open http://127.0.0.1:8765/ — Ctrl+C to stop
 ```
 
-The tuner binds only to `127.0.0.1`, opens a local browser UI, and provides:
+The server binds only to `127.0.0.1` and provides two workspaces:
+- `/` — proportion tuner for the five starter pets.
+- `/studio` — **Character Studio** for data-driven custom pets (see
+  [`character-studio.md`](character-studio.md)): create an animal from the template or with the
+  OpenRouter harness, tune every parameter/color/emotion/outfit, preview animation frames, save
+  `shared/pet/characters/<id>.json`, and regenerate its pack. The harness is server-side only and
+  reads `OPENROUTER_API_KEY` from `.env.local`/environment; a valid key is optional for manual
+  editing.
+
+The starter proportion tuner provides:
 
 - **Width:** narrows/widens the entire character around its center.
 - **Height:** scales height around the feet baseline.
@@ -215,18 +229,18 @@ service is required to run the current pipeline.
 
 ## Adding a new pet or theme
 
-1. Write a theme brief (species/concept, personality, silhouette, 4 coat ramps from the palette or
-   proposed additions, outfit theme, stamp motif, greeting voice, dance personality).
-2. Run the image-generation workflow above or sketch the character; approve the concept against the
-   golden five.
-3. Add a `draw_<species>` rig function and register it in `SPECIES_INFO`, `COATS`, `DEFAULT_RIGS`,
-   and `ANIMATION_SETS` in `scripts/pets/generate_pixel_pets.py`. New animations use the existing
-   pose vocabulary; genuinely new motion archetypes require a runtime recipe. Tune proportions in
-   the local Pet Tuner and save `shared/pet/rigs.json`.
-4. Run the generator. Add any new palette colors deliberately and update the 48-color cap/contrast
-   review if the pack needs a new ramp.
-5. Review `lineup`, `colors`, `outfits`, `animations-*`, and GIF previews. Run the existing test
-   suite and visual-reference checks.
+1. Open `/studio` and click **+ New pet** (or Import JSON). Edit identity/parameters/colors/
+   emotions/outfits/animations manually, or use the OpenRouter harness for shape-level changes in
+   natural language.
+2. Ask for new tunable features explicitly, e.g. “add a `collar_fluff` parameter controlling the
+   collar tufts”; the validator/renderer support safe arithmetic expressions and auto-generated
+   sliders for any new parameter.
+3. Preview idle/greet/dance frames and emotions; save the character JSON, then Regenerate pack.
+4. For a fully code-defined special case (like the starter five), the legacy `draw_<species>` rig
+   path still exists in `generate_pixel_pets.py`; new pets should normally use Character Studio
+   JSON instead.
+5. Review the pack at 1×/2×/4× and side-by-side with the starter lineup; check palettes/edge bounds
+   and palette validity. Run the existing test/format checks.
 6. Ship packs statically with the app; there is no runtime upload or external fetch.
 
 A kid's drawing enters the same process: an adult/developer turns the approved sketch into a

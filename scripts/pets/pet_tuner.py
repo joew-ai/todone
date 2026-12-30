@@ -27,8 +27,11 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import generate_pixel_pets as gen  # noqa: E402
+import character_kit as kit  # noqa: E402
+import tuner_studio as studio  # noqa: E402
 
 TUNER_HTML = SCRIPT_DIR / 'pet_tuner.html'
+STUDIO_HTML = SCRIPT_DIR / 'pet_studio.html'
 GENERATOR = SCRIPT_DIR / 'generate_pixel_pets.py'
 RIG_LABELS = {
     'width': 'Width',
@@ -212,6 +215,20 @@ class TunerHandler(BaseHTTPRequestHandler):
             except Exception as error:  # pragma: no cover - defensive local tool
                 self.send_json(500, {'error': f'Could not load state: {error}'})
             return
+        if path in ('/studio', '/studio/'):
+            try:
+                html = STUDIO_HTML.read_text()
+            except OSError:
+                self.send_json(500, {'error': 'Character Studio UI file is missing.'})
+                return
+            self.send_bytes(200, html.encode('utf-8'), 'text/html; charset=utf-8')
+            return
+        if path == '/api/studio/state':
+            try:
+                self.send_json(200, studio.studio_state_payload())
+            except Exception as error:  # pragma: no cover - defensive local tool
+                self.send_json(500, {'error': f'Could not load studio state: {error}'})
+            return
         self.send_json(404, {'error': 'Not found'})
 
     def do_POST(self):
@@ -231,6 +248,78 @@ class TunerHandler(BaseHTTPRequestHandler):
                 self.send_json(200, render_frames(params))
             except Exception as error:  # pragma: no cover - defensive local tool
                 self.send_json(500, {'error': f'Could not draw frame: {error}'})
+            return
+
+        if path == '/api/studio/validate':
+            character = body.get('character')
+            errors = kit.validate_character_definition(
+                character, allow_reserved_id=body.get('preview') is True
+            )
+            self.send_json(200, {'valid': not errors, 'errors': errors})
+            return
+
+        if path == '/api/studio/frames':
+            character = body.get('character')
+            if not isinstance(character, dict):
+                self.send_json(400, {'error': 'Missing character definition.'})
+                return
+            try:
+                self.send_json(
+                    200,
+                    studio.studio_frames({
+                        'character': character,
+                        'animation': body.get('animation', 'idle'),
+                        'coat': body.get('coat'),
+                        'outfit': body.get('outfit'),
+                        'emotion': body.get('emotion'),
+                    }),
+                )
+            except kit.CharacterError as error:
+                self.send_json(400, {'error': str(error)})
+            except Exception as error:  # pragma: no cover
+                self.send_json(500, {'error': f'Could not render studio frame: {error}'})
+            return
+
+        if path == '/api/studio/save':
+            character = body.get('character')
+            if not isinstance(character, dict):
+                self.send_json(400, {'error': 'Missing character definition.'})
+                return
+            try:
+                saved_path = kit.save_character(character)
+            except kit.CharacterError as error:
+                self.send_json(422, {'error': str(error)})
+            except OSError as error:
+                self.send_json(500, {'error': f'Could not save character: {error}'})
+            else:
+                self.send_json(200, {'character': character, 'file': saved_path.name})
+            return
+
+        if path == '/api/studio/ai-edit':
+            character = body.get('character')
+            instruction = body.get('instruction')
+            if not isinstance(character, dict):
+                self.send_json(400, {'error': 'Missing character definition.'})
+                return
+            if not isinstance(instruction, str) or not 1 <= len(instruction.strip()) <= 2000:
+                self.send_json(400, {'error': 'Describe the change in 1–2000 characters.'})
+                return
+            errors = kit.validate_character_definition(character, allow_reserved_id=True)
+            if errors:
+                self.send_json(
+                    422,
+                    {'error': 'Fix the character definition first: ' + '; '.join(errors[:6])},
+                )
+                return
+            try:
+                result = studio.ai_edit(character, instruction.strip())
+            except RuntimeError as error:
+                status = 503 if 'not configured' in str(error) else 502
+                self.send_json(status, {'error': str(error)})
+            except Exception as error:  # pragma: no cover
+                self.send_json(500, {'error': f'Could not apply AI edit: {type(error).__name__}'})
+            else:
+                self.send_json(200, result)
             return
 
         if path == '/api/save':

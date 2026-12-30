@@ -29,6 +29,8 @@ Put a valid key in the repo's gitignored `.env.local` (or your shell environment
 ```sh
 OPENROUTER_API_KEY=sk-or-...
 OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1214
+# optional: raise if a model runs out of output tokens (default 16000)
+# OPENROUTER_MAX_TOKENS=16000
 # optional, defaults to https://openrouter.ai/api/v1
 # OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 ```

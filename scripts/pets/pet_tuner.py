@@ -317,7 +317,11 @@ class TunerHandler(BaseHTTPRequestHandler):
                 status = 503 if 'not configured' in str(error) else 502
                 self.send_json(status, {'error': str(error)})
             except Exception as error:  # pragma: no cover
-                self.send_json(500, {'error': f'Could not apply AI edit: {type(error).__name__}'})
+                detail = str(error).replace('\n', ' ')[:240]
+                self.send_json(
+                    500,
+                    {'error': f'Could not apply AI edit ({type(error).__name__}: {detail}).'},
+                )
             else:
                 self.send_json(200, result)
             return

@@ -142,19 +142,76 @@ def studio_frames(params: dict) -> dict:
     return result
 
 
-def _extract_json_text(content: str) -> str:
-    text = content.strip()
-    text = re.sub(r'^```(?:json)?\s*', '', text, flags=re.IGNORECASE)
-    text = re.sub(r'\s*```$', '', text)
+def _extract_json_text(text: str) -> str:
+    value = text.strip()
+    value = re.sub(r'^```(?:json)?\s*', '', value, flags=re.IGNORECASE)
+    value = re.sub(r'\s*```$', '', value)
     try:
-        json.loads(text)
-        return text
+        json.loads(value)
+        return value
     except ValueError:
-        start = text.find('{')
-        end = text.rfind('}')
+        start = value.find('{')
+        end = value.rfind('}')
         if start >= 0 and end > start:
-            return text[start : end + 1]
-    return text
+            return value[start : end + 1]
+    return value
+
+
+def _message_text(message) -> str:
+    if isinstance(message, str):
+        return message
+    if isinstance(message, list):
+        chunks = []
+        for part in message:
+            if isinstance(part, str):
+                chunks.append(part)
+            elif isinstance(part, dict):
+                text = part.get('text')
+                if isinstance(text, str):
+                    chunks.append(text)
+                elif isinstance(text, (dict, list)):
+                    chunks.append(_message_text(text))
+                elif isinstance(part.get('content'), (str, list, dict)):
+                    chunks.append(_message_text(part['content']))
+        return ''.join(chunks)
+    if isinstance(message, dict):
+        text = message.get('text')
+        if isinstance(text, str):
+            return text
+        content = message.get('content')
+        if isinstance(content, (str, list, dict)):
+            return _message_text(content)
+        raise RuntimeError(
+            'OpenRouter returned a message without text content. Try again or choose another model.'
+        )
+    raise RuntimeError(
+        'OpenRouter returned no text content. The model may have produced only reasoning or hit a provider limit; try again.'
+    )
+
+
+def _openrouter_post(base_url: str, api_key: str, payload: dict) -> dict:
+    request = urllib.request.Request(
+        base_url.rstrip('/') + '/chat/completions',
+        data=json.dumps(payload).encode('utf-8'),
+        headers={
+            'Authorization': f'Bearer {api_key}',
+            'Content-Type': 'application/json',
+            'HTTP-Referer': 'http://127.0.0.1',
+            'X-Title': 'Todone Pet Studio',
+        },
+        method='POST',
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return json.loads(response.read().decode('utf-8'))
+
+
+def _http_error_detail(error: urllib.error.HTTPError) -> str:
+    try:
+        raw = error.read().decode('utf-8', errors='replace')
+        parsed = json.loads(raw)
+        return str(parsed.get('error', {}).get('message', ''))[:400]
+    except Exception:
+        return ''
 
 
 def ai_edit(character: dict, instruction: str) -> dict:
@@ -163,6 +220,11 @@ def ai_edit(character: dict, instruction: str) -> dict:
         raise RuntimeError(
             'OpenRouter is not configured. Add OPENROUTER_API_KEY to .env.local or the environment and restart the tuner.'
         )
+    try:
+        max_tokens = int(os.environ.get('OPENROUTER_MAX_TOKENS', '16000'))
+    except ValueError:
+        max_tokens = 16000
+    max_tokens = max(2000, min(64000, max_tokens))
     user_prompt = (
         f'User instruction:\n{instruction.strip()}\n\n'
         'Current character JSON:\n' + json.dumps(character, separators=(',', ':'))
@@ -174,63 +236,110 @@ def ai_edit(character: dict, instruction: str) -> dict:
             {'role': 'user', 'content': user_prompt},
         ],
         'temperature': 0.2,
-        'max_tokens': 6000,
+        'max_tokens': max_tokens,
+        'response_format': {'type': 'json_object'},
     }
-    request = urllib.request.Request(
-        config['base_url'].rstrip('/') + '/chat/completions',
-        data=json.dumps(payload).encode('utf-8'),
-        headers={
-            'Authorization': f"Bearer {config['api_key']}",
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'http://127.0.0.1',
-            'X-Title': 'Todone Pet Studio',
-        },
-        method='POST',
-    )
     try:
-        with urllib.request.urlopen(request, timeout=100) as response:
-            data = json.loads(response.read().decode('utf-8'))
+        data = _openrouter_post(config['base_url'], config['api_key'], payload)
     except urllib.error.HTTPError as error:
-        detail = ''
-        try:
-            raw = error.read().decode('utf-8', errors='replace')
-            parsed = json.loads(raw)
-            detail = str(parsed.get('error', {}).get('message', ''))[:300]
-        except Exception:
-            detail = ''
-        message = f'OpenRouter request failed (HTTP {error.code}).'
-        if detail:
-            message += ' ' + detail
-        raise RuntimeError(message) from error
+        detail = _http_error_detail(error)
+        retry_without_format = (
+            error.code in (400, 404, 422)
+            and 'response_format' in detail.lower()
+            or 'json' in detail.lower() and error.code in (400, 404, 422)
+        )
+        if retry_without_format:
+            payload.pop('response_format', None)
+            try:
+                data = _openrouter_post(config['base_url'], config['api_key'], payload)
+            except urllib.error.HTTPError as retry_error:
+                retry_detail = _http_error_detail(retry_error)
+                message = f'OpenRouter request failed (HTTP {retry_error.code}).'
+                if retry_detail:
+                    message += ' ' + retry_detail
+                raise RuntimeError(message) from retry_error
+            except (urllib.error.URLError, TimeoutError, ValueError, OSError) as retry_error:
+                raise RuntimeError(f'Could not reach OpenRouter: {type(retry_error).__name__}') from retry_error
+        else:
+            message = f'OpenRouter request failed (HTTP {error.code}).'
+            if detail:
+                message += ' ' + detail
+            raise RuntimeError(message) from error
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:
         raise RuntimeError(f'Could not reach OpenRouter: {type(error).__name__}') from error
+
     try:
-        message = data['choices'][0]['message']['content']
-        if isinstance(message, list):
-            message = ''.join(part.get('text', '') for part in message if isinstance(part, dict))
-        parsed = json.loads(_extract_json_text(message))
-    except (KeyError, IndexError, TypeError, ValueError) as error:
+        if not isinstance(data, dict):
+            raise RuntimeError('OpenRouter returned an unexpected response.')
+        if isinstance(data.get('error'), dict):
+            detail = str(data['error'].get('message', ''))[:400]
+            raise RuntimeError('OpenRouter returned an error.' + (f' {detail}' if detail else ''))
+        choices = data.get('choices')
+        if not isinstance(choices, list) or not choices:
+            raise RuntimeError('OpenRouter returned no choices. Try again.')
+        choice = choices[0] if isinstance(choices[0], dict) else {}
+        message_obj = choice.get('message')
+        if not isinstance(message_obj, dict):
+            raise RuntimeError('OpenRouter returned a malformed message. Try again.')
+        content = message_obj.get('content')
+        if content is None:
+            finish = choice.get('finish_reason')
+            if finish == 'length':
+                raise RuntimeError(
+                    'The model ran out of tokens before returning the character. Try a shorter instruction or raise OPENROUTER_MAX_TOKENS.'
+                )
+            raise RuntimeError(
+                'OpenRouter returned no text content (the model may have produced only reasoning). Try again or choose another model.'
+            )
+        text = _message_text(content)
+        if not text.strip():
+            raise RuntimeError('OpenRouter returned empty content. Try again.')
+        try:
+            parsed = json.loads(_extract_json_text(text))
+        except ValueError as error:
+            finish = choice.get('finish_reason')
+            suffix = ' (finish_reason=length)' if finish == 'length' else ''
+            raise RuntimeError(
+                f'OpenRouter did not return valid JSON{suffix}. Try rephrasing the instruction or choose another model.'
+            ) from error
+    except RuntimeError:
+        raise
+    except Exception as error:
         raise RuntimeError(
-            'OpenRouter did not return a valid JSON edit. Try rephrasing the instruction.'
+            f'Could not read the OpenRouter response ({type(error).__name__}). Try again.'
         ) from error
-    result_character = parsed.get('character') if isinstance(parsed, dict) and 'character' in parsed else parsed
-    if not isinstance(result_character, dict):
-        raise RuntimeError('OpenRouter response did not contain a character object.')
-    original_id = character.get('id')
-    if isinstance(original_id, str):
-        result_character['id'] = original_id
-    errors = kit.validate_character_definition(result_character)
-    if errors:
-        raise RuntimeError('The harness returned an invalid character: ' + '; '.join(errors[:8]))
-    summary = parsed.get('summary') if isinstance(parsed, dict) else ''
-    if not isinstance(summary, str) or not summary.strip():
-        summary = 'Character updated.'
-    old_params = set(character.get('parameters', {}).keys())
-    added = []
-    for name, spec in result_character.get('parameters', {}).items():
-        if name not in old_params:
-            label = spec.get('label', name) if isinstance(spec, dict) else name
-            added.append({'id': name, 'label': label})
+
+    try:
+        result_character = (
+            parsed.get('character')
+            if isinstance(parsed, dict) and 'character' in parsed
+            else parsed
+        )
+        if not isinstance(result_character, dict):
+            raise RuntimeError('OpenRouter response did not contain a character object.')
+        original_id = character.get('id')
+        if isinstance(original_id, str):
+            result_character['id'] = original_id
+        errors = kit.validate_character_definition(result_character)
+        if errors:
+            raise RuntimeError('The harness returned an invalid character: ' + '; '.join(errors[:8]))
+        summary = parsed.get('summary') if isinstance(parsed, dict) else ''
+        if not isinstance(summary, str) or not summary.strip():
+            summary = 'Character updated.'
+        old_params = set(character.get('parameters', {}).keys())
+        added = []
+        params = result_character.get('parameters', {})
+        if isinstance(params, dict):
+            for name, spec in params.items():
+                if name not in old_params:
+                    label = spec.get('label', name) if isinstance(spec, dict) else name
+                    added.append({'id': name, 'label': label})
+    except RuntimeError:
+        raise
+    except Exception as error:
+        raise RuntimeError(
+            f'The harness returned a malformed character definition ({type(error).__name__}). Try again.'
+        ) from error
     return {
         'character': result_character,
         'summary': summary.strip()[:300],

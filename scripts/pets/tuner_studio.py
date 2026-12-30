@@ -21,7 +21,7 @@ STUDIO_FRAME_CACHE: dict[str, dict] = {}
 MAX_CACHE_ENTRIES = 240
 
 SYSTEM_PROMPT = """You edit declarative pixel-pet character definitions for Field Companion's Character Studio.
-Return ONLY one JSON object of the form:
+If an `update_character` tool is available, call it with exactly two arguments: `character` (the full updated character definition) and `summary` (one short sentence describing the change). Otherwise return ONLY one JSON object of the form:
 {"character": <full updated character definition>, "summary": "<one short sentence describing the change>"}
 No markdown fences, no extra commentary, and never omit the full character object. Output the JSON compactly on one line with no indentation or unnecessary whitespace. Do not include reasoning or analysis in the content.
 
@@ -201,7 +201,7 @@ def _openrouter_post(base_url: str, api_key: str, payload: dict) -> dict:
         },
         method='POST',
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
+    with urllib.request.urlopen(request, timeout=180) as response:
         return json.loads(response.read().decode('utf-8'))
 
 
@@ -214,21 +214,24 @@ def _http_error_detail(error: urllib.error.HTTPError) -> str:
         return ''
 
 
-def _post_with_fallback(base_url: str, api_key: str, payload: dict) -> tuple[dict, dict | None, str | None]:
-    """Post to OpenRouter, retrying once without unsupported optional parameters."""
+def _post_with_fallback(base_url: str, api_key: str, payload: dict) -> dict:
+    """Post to OpenRouter, retrying without optional fields the provider rejects."""
     current = json.loads(json.dumps(payload))
     last_error = None
-    for attempt in range(4):
+    for _attempt in range(6):
         try:
-            data = _openrouter_post(base_url, api_key, current)
-            break
+            return _openrouter_post(base_url, api_key, current)
         except urllib.error.HTTPError as error:
             detail = _http_error_detail(error)
             last_error = (error, detail)
-            lower = detail.lower()
             if error.code not in (400, 404, 422):
                 break
+            lower = detail.lower()
             changed = False
+            if any(word in lower for word in ('tool', 'function')) and ('tools' in current or 'tool_choice' in current):
+                current.pop('tools', None)
+                current.pop('tool_choice', None)
+                changed = True
             if 'response_format' in lower and 'response_format' in current:
                 current.pop('response_format', None)
                 changed = True
@@ -241,58 +244,144 @@ def _post_with_fallback(base_url: str, api_key: str, payload: dict) -> tuple[dic
                     current['max_tokens'] = lowered
                     changed = True
             if not changed:
-                # Optional parameters may be rejected without naming them.
-                stripped = False
-                for key in ('reasoning', 'response_format'):
-                    if key in current:
-                        current.pop(key, None)
-                        stripped = True
+                for group in (('tools', 'tool_choice'), ('response_format',), ('reasoning',)):
+                    if any(key in current for key in group):
+                        for key in group:
+                            current.pop(key, None)
                         changed = True
                         break
-                if not stripped:
-                    break
-            continue
+            if not changed:
+                break
         except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:
             raise RuntimeError(f'Could not reach OpenRouter: {type(error).__name__}') from error
-    else:
-        data = None
-    if 'data' not in locals() or data is None:
-        error, detail = last_error if last_error else (None, '')
-        code = error.code if error is not None else 'unknown'
-        message = f'OpenRouter request failed (HTTP {code}).'
-        if detail:
-            message += ' ' + detail
-        raise RuntimeError(message)
-    return data, current.get('reasoning'), current.get('response_format', {}).get('type') if isinstance(current.get('response_format'), dict) else None
+    error, detail = last_error if last_error else (None, '')
+    code = error.code if error is not None else 'unknown'
+    message = f'OpenRouter request failed (HTTP {code}).'
+    if detail:
+        message += ' ' + detail
+    raise RuntimeError(message)
 
 
-def _extract_choice(data: dict) -> tuple[dict, str | None, str]:
+class _HarnessResponseError(RuntimeError):
+    def __init__(self, message: str, *, kind: str, finish_reason=None, message_keys=()):
+        super().__init__(message)
+        self.kind = kind
+        self.finish_reason = finish_reason
+        self.message_keys = tuple(message_keys or ())
+
+
+def _json_from_text(text: str):
+    return json.loads(_extract_json_text(text))
+
+
+def _parse_result_object(value, *, finish, keys):
+    if isinstance(value, dict) and isinstance(value.get('character'), str):
+        try:
+            value = {**value, 'character': json.loads(value['character'])}
+        except ValueError:
+            pass
+    if not isinstance(value, dict):
+        raise _HarnessResponseError(
+            'OpenRouter returned JSON without a character object.',
+            kind='invalid',
+            finish_reason=finish,
+            message_keys=keys,
+        )
+    if 'character' in value:
+        return value
+    if 'schemaVersion' in value and 'shapes' in value:
+        return {'character': value, 'summary': 'Character updated.'}
+    raise _HarnessResponseError(
+        'OpenRouter returned JSON that did not contain a character definition.',
+        kind='invalid',
+        finish_reason=finish,
+        message_keys=keys,
+    )
+
+
+def _extract_result(data: dict):
     if not isinstance(data, dict):
-        raise RuntimeError('OpenRouter returned an unexpected response.')
+        raise _HarnessResponseError('OpenRouter returned an unexpected response.', kind='invalid')
     if isinstance(data.get('error'), dict):
         detail = str(data['error'].get('message', ''))[:400]
-        raise RuntimeError('OpenRouter returned an error.' + (f' {detail}' if detail else ''))
+        raise _HarnessResponseError(
+            'OpenRouter returned an error.' + (f' {detail}' if detail else ''), kind='invalid'
+        )
     choices = data.get('choices')
     if not isinstance(choices, list) or not choices:
-        raise RuntimeError('OpenRouter returned no choices. Try again.')
+        raise _HarnessResponseError('OpenRouter returned no choices.', kind='empty')
     choice = choices[0] if isinstance(choices[0], dict) else {}
     finish = choice.get('finish_reason')
     message_obj = choice.get('message')
     if not isinstance(message_obj, dict):
-        raise RuntimeError('OpenRouter returned a malformed message. Try again.')
+        raise _HarnessResponseError('OpenRouter returned a malformed message.', kind='invalid')
+    keys = tuple(sorted(message_obj.keys()))
+
+    # Preferred path: forced update_character tool call.
+    tool_calls = message_obj.get('tool_calls')
+    if isinstance(tool_calls, list):
+        for call in tool_calls:
+            if not isinstance(call, dict):
+                continue
+            function = call.get('function')
+            if not isinstance(function, dict):
+                continue
+            arguments = function.get('arguments')
+            try:
+                parsed_args = json.loads(arguments) if isinstance(arguments, str) else arguments
+            except ValueError:
+                continue
+            if isinstance(parsed_args, dict) and 'character' in parsed_args:
+                return _parse_result_object(parsed_args, finish=finish, keys=keys), finish
+
+    # Fallback path: plain JSON text in message.content.
     content = message_obj.get('content')
-    if content is None:
-        if finish == 'length':
-            raise RuntimeError(
-                'The model ran out of tokens before returning the character. Try a shorter instruction or raise OPENROUTER_MAX_TOKENS.'
-            )
-        raise RuntimeError(
-            'OpenRouter returned no text content (the model may have produced only reasoning). Try again or choose another model.'
+    if content is not None:
+        try:
+            text = _message_text(content)
+        except RuntimeError as error:
+            raise _HarnessResponseError(str(error), kind='empty', finish_reason=finish, message_keys=keys) from error
+        if text.strip():
+            try:
+                parsed = _json_from_text(text)
+            except ValueError as error:
+                raise _HarnessResponseError(
+                    'OpenRouter did not return valid JSON.', kind='length' if finish == 'length' else 'invalid',
+                    finish_reason=finish, message_keys=keys,
+                ) from error
+            return _parse_result_object(parsed, finish=finish, keys=keys), finish
+
+    # Some providers put the final answer in a reasoning field while leaving content null.
+    for field in ('reasoning', 'reasoning_content', 'reasoning_details'):
+        reasoning = message_obj.get(field)
+        if reasoning is None:
+            continue
+        try:
+            text = _message_text(reasoning)
+        except RuntimeError:
+            continue
+        if not text.strip():
+            continue
+        try:
+            parsed = _json_from_text(text)
+            return _parse_result_object(parsed, finish=finish, keys=keys), finish
+        except (ValueError, _HarnessResponseError):
+            continue
+
+    if finish == 'length':
+        raise _HarnessResponseError(
+            'The model ran out of tokens before returning the character.',
+            kind='length',
+            finish_reason=finish,
+            message_keys=keys,
         )
-    text = _message_text(content)
-    if not text.strip():
-        raise RuntimeError('OpenRouter returned empty content. Try again.')
-    return choice, finish, text
+    detail = f'finish_reason={finish}, message_fields={",".join(keys) or "none"}'
+    raise _HarnessResponseError(
+        f'OpenRouter returned no usable character output ({detail}). The model may have produced only reasoning; try again or choose another model.',
+        kind='empty',
+        finish_reason=finish,
+        message_keys=keys,
+    )
 
 
 def ai_edit(character: dict, instruction: str) -> dict:
@@ -312,74 +401,75 @@ def ai_edit(character: dict, instruction: str) -> dict:
         'Current character JSON:\n' + json.dumps(character, separators=(',', ':'))
     )
 
-    def payload_for(token_budget: int, strict_note: str = '') -> dict:
-        system = SYSTEM_PROMPT + strict_note
+    def make_payload(token_budget: int, mode: str, strict_note: str = '') -> dict:
         payload = {
             'model': config['model'],
             'messages': [
-                {'role': 'system', 'content': system},
+                {'role': 'system', 'content': SYSTEM_PROMPT + strict_note},
                 {'role': 'user', 'content': user_prompt},
             ],
             'temperature': 0.2,
             'max_tokens': token_budget,
-            'response_format': {'type': 'json_object'},
         }
-        if reasoning_effort and reasoning_effort != 'none':
-            payload['reasoning'] = {'effort': reasoning_effort, 'exclude': True}
+        if mode == 'tools':
+            payload['tools'] = [
+                {
+                    'type': 'function',
+                    'function': {
+                        'name': 'update_character',
+                        'description': 'Return the complete updated declarative pixel-pet character definition and a short summary.',
+                        'parameters': {
+                            'type': 'object',
+                            'properties': {
+                                'summary': {'type': 'string', 'description': 'One short sentence describing the change.'},
+                                'character': {
+                                    'type': 'object',
+                                    'description': 'The complete updated character JSON, preserving schemaVersion, id, parameters, palette, coats, outfits, emotions, shapes, and animations.',
+                                },
+                            },
+                            'required': ['summary', 'character'],
+                        },
+                    },
+                }
+            ]
+            payload['tool_choice'] = {'type': 'function', 'function': {'name': 'update_character'}}
+            if reasoning_effort and reasoning_effort != 'none':
+                payload['reasoning'] = {'effort': reasoning_effort}
+        elif mode == 'json':
+            payload['response_format'] = {'type': 'json_object'}
         return payload
 
-    data, _reasoning_mode, _json_mode = _post_with_fallback(
-        config['base_url'], config['api_key'], payload_for(max_tokens)
-    )
-    try:
-        choice, finish, text = _extract_choice(data)
-    except RuntimeError as error:
-        if 'ran out of tokens' in str(error) and max_tokens < 96000:
-            retry_budget = min(96000, max_tokens * 2)
-            data, _reasoning_mode, _json_mode = _post_with_fallback(
-                config['base_url'],
-                config['api_key'],
-                payload_for(
-                    retry_budget,
-                    '\nIMPORTANT: The previous response was truncated before the JSON closed. Return only the complete compact JSON object with no reasoning and no extra text.',
-                ),
-            )
-            choice, finish, text = _extract_choice(data)
-            max_tokens = retry_budget
-        else:
-            raise
-
-    if finish == 'length':
-        if max_tokens < 96000:
-            retry_budget = min(96000, max_tokens * 2)
-            data, _reasoning_mode, _json_mode = _post_with_fallback(
-                config['base_url'],
-                config['api_key'],
-                payload_for(
-                    retry_budget,
-                    '\nIMPORTANT: The previous response was truncated before the JSON closed. Return only the complete compact JSON object with no reasoning and no extra text.',
-                ),
-            )
-            choice, finish, text = _extract_choice(data)
-            max_tokens = retry_budget
-        if finish == 'length':
-            raise RuntimeError(
-                'The model ran out of tokens before finishing the character JSON. Try a shorter instruction, raise OPENROUTER_MAX_TOKENS, or choose a less verbose model.'
-            )
-    try:
-        parsed = json.loads(_extract_json_text(text))
-    except ValueError as error:
-        suffix = ' (finish_reason=length)' if finish == 'length' else ''
-        raise RuntimeError(
-            f'OpenRouter did not return valid JSON{suffix}. Try rephrasing the instruction or choose another model.'
-        ) from error
-
-    try:
-        result_character = (
-            parsed.get('character')
-            if isinstance(parsed, dict) and 'character' in parsed
-            else parsed
+    def attempt(mode: str, token_budget: int, strict_note: str = ''):
+        data = _post_with_fallback(
+            config['base_url'], config['api_key'], make_payload(token_budget, mode, strict_note)
         )
+        result, finish = _extract_result(data)
+        return result, finish, token_budget
+
+    # Primary: forced tool call (model is tool-capable). Fall back to plain JSON, then bare chat.
+    parsed_result = None
+    last_error: _HarnessResponseError | None = None
+    for mode in ('tools', 'json', 'bare'):
+        token_budget = max_tokens
+        for retry in range(2):
+            try:
+                parsed_result, _finish, token_budget = attempt(mode, token_budget)
+                break
+            except _HarnessResponseError as error:
+                last_error = error
+                if error.kind == 'length' and retry == 0 and token_budget < 96000:
+                    token_budget = min(96000, token_budget * 2)
+                    continue
+                break
+        if parsed_result is not None:
+            break
+    if parsed_result is None:
+        if last_error is None:
+            raise RuntimeError('OpenRouter did not return a usable response. Try again.')
+        raise RuntimeError(str(last_error))
+
+    try:
+        result_character = parsed_result.get('character')
         if not isinstance(result_character, dict):
             raise RuntimeError('OpenRouter response did not contain a character object.')
         original_id = character.get('id')
@@ -388,7 +478,7 @@ def ai_edit(character: dict, instruction: str) -> dict:
         errors = kit.validate_character_definition(result_character)
         if errors:
             raise RuntimeError('The harness returned an invalid character: ' + '; '.join(errors[:8]))
-        summary = parsed.get('summary') if isinstance(parsed, dict) else ''
+        summary = parsed_result.get('summary', '')
         if not isinstance(summary, str) or not summary.strip():
             summary = 'Character updated.'
         old_params = set(character.get('parameters', {}).keys())

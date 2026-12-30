@@ -587,6 +587,64 @@ def render_frame(
     return sprite.to_image_palette(colors)
 
 
+def character_crops(character: dict) -> dict:
+    """Compute square head crops for avatars/cards from the idle head-part shapes."""
+    params = parameter_values(character)
+    rig = sanitize_rig({key: params.get(key, 1.0) for key in REQUIRED_RIG_PARAMS})
+    sprite = Sprite(rig=rig)
+    frame = character['animations']['idle']['frames'][0]
+    outfit = character.get('defaultOutfit', DEFAULT_OUTFIT)
+    emotion = frame.get('emotion', DEFAULT_EMOTION)
+    blink = bool(frame.get('blink', False))
+    global_dx, global_dy = frame.get('offset', [0, 0])
+    part_offsets = frame.get('parts', {})
+    points = []
+    for shape in character.get('shapes', []):
+        if shape.get('part') != 'head':
+            continue
+        if not _condition_matches(shape, outfit, emotion, blink):
+            continue
+        part_dx, part_dy = part_offsets.get('head', [0, 0])
+        dx = global_dx + part_dx
+        dy = global_dy + part_dy
+
+        def add_point(x, y):
+            px, py = sprite.transform(x + dx, y + dy)
+            points.append((px, py))
+
+        shape_type = shape.get('type')
+        if shape_type == 'ellipse':
+            x0, y0, x1, y1 = [evaluate_expression(v, params) for v in shape['bbox']]
+            for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                add_point(px, py)
+        elif shape_type in ('poly', 'line'):
+            for point in shape['points']:
+                add_point(evaluate_expression(point[0], params), evaluate_expression(point[1], params))
+        elif shape_type == 'rect':
+            x0 = evaluate_expression(shape['x0'], params)
+            y0 = evaluate_expression(shape['y0'], params)
+            x1 = evaluate_expression(shape['x1'], params)
+            y1 = evaluate_expression(shape['y1'], params)
+            for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                add_point(px, py)
+    if points:
+        min_x = min(p[0] for p in points)
+        max_x = max(p[0] for p in points)
+        min_y = min(p[1] for p in points)
+        max_y = max(p[1] for p in points)
+        center_x = (min_x + max_x) / 2
+        center_y = (min_y + max_y) / 2
+    else:
+        center_x, center_y = W / 2, H / 3
+
+    def square(size: int):
+        x = max(0, min(W - size, int(round(center_x - size / 2))))
+        y = max(0, min(H - size, int(round(center_y - size / 2))))
+        return {'x': x, 'y': y, 'size': size}
+
+    return {'portraitCrop': square(36), 'thumbCrop': square(40)}
+
+
 def animation_durations(character: dict, animation: str) -> list[int]:
     return [int(frame['durationMs']) for frame in character['animations'][animation]['frames']]
 

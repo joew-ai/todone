@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "species": {
+    "fox": {
+      "defaultName": "Ember",
+      "dance": "hop",
+      "stamp": "leaf",
+      "greetings": [
+        "I saved you the sunny spot.",
+        "One thing at a time. I'll wait.",
+        "Let's take the scenic route today.",
+        "I've got my listening ears on.",
+        "A small start still counts.",
+        "You bring the plan; I'll bring the tail.",
+        "I found a nice patch of calm for us.",
+        "We can take this one step at a time.",
+        "I'm glad it's you and me today.",
+        "Let's see what today brings.",
+        "A little progress looks good on you.",
+        "I'll be right here when you're ready."
+      ]
+    },
+    "kaiju": {
+      "defaultName": "Mossback",
+      "dance": "stomp",
+      "stamp": "footprint",
+      "greetings": [
+        "Small steps still make big stomps.",
+        "I brought my bravest face.",
+        "We can do the next thing together.",
+        "A gentle stomp is still a stomp.",
+        "I'm saving you a seat in the sun.",
+        "Let's grow one good thing today.",
+        "Big feelings, tiny arms, steady heart.",
+        "I'm cheering in my loudest inside voice.",
+        "One thing at a time, and then a snack.",
+        "You make the day feel bigger.",
+        "I've got a pocketful of courage for you.",
+        "Let's make a little room for wonder."
+      ]
+    },
+    "cat": {
+      "defaultName": "Mochi",
+      "dance": "sway",
+      "stamp": "paw",
+      "greetings": [
+        "I'll supervise from here.",
+        "A slow start is still a start.",
+        "One small thing, then a stretch.",
+        "I found the warmest spot for us.",
+        "No rush. I've got nine lives' worth of patience.",
+        "You do the doing; I'll do the lounging.",
+        "Let's keep it simple today.",
+        "I'm curled up nearby if you need me.",
+        "A quiet win is still a win.",
+        "You're doing better than you think.",
+        "Let's take this one purr at a time.",
+        "I approve of this plan. Mostly."
+      ]
+    },
+    "dog": {
+      "defaultName": "Biscuit",
+      "dance": "hop",
+      "stamp": "bone",
+      "greetings": [
+        "Tail's already wagging.",
+        "I'm right here. Let's go.",
+        "One task, then a little trot.",
+        "I believe in you—and in snacks.",
+        "Let's fetch the next thing together.",
+        "You've got this. I've got the enthusiasm.",
+        "A good day starts with a hello.",
+        "I'll carry the good mood.",
+        "Step by step, side by side.",
+        "Something good is about to happen.",
+        "I'm ready when you are.",
+        "Let's make today a good one."
+      ]
+    },
+    "bison": {
+      "defaultName": "Bramble",
+      "dance": "stomp",
+      "stamp": "hoof",
+      "greetings": [
+        "Steady and sturdy today.",
+        "No rush. We'll get there.",
+        "A calm start makes a good day.",
+        "Big things are built one small step at a time.",
+        "I'll stand right here beside you.",
+        "Quiet strength counts too.",
+        "Let's take the long way if it's nicer.",
+        "You don't have to carry it all at once.",
+        "A warm heart and a slow breath.",
+        "We've got plenty of room to grow.",
+        "One steady step is enough for now.",
+        "I'm glad to share the trail with you."
+      ]
+    }
+  }
+}

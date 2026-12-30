@@ -68,6 +68,14 @@ and restart `pet_tuner.py`.
 | Interactive Field Companion mockup | `docs/ux/references/field-companion.html` |
 | Starter pixel previews | `docs/ux/references/pixel-pets/` |
 
+## Updating the Field Companion mockup
+
+Running `python3 scripts/pets/generate_pixel_pets.py` (or clicking **Regenerate pack** in Character
+Studio) also writes `shared/pet/web-catalog.js`. The Field Companion mockup
+(`docs/ux/references/field-companion.html`) reads that catalog, so saved custom characters — like
+Capybara — appear automatically in its Companion editor with their own coats, outfits, greetings,
+crop regions, and animation timings. Reload the mockup after regenerating.
+
 ## Included custom character
 
 **Capybara** (`critter-1`) is saved at `shared/pet/characters/critter-1.json` and baked to

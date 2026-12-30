@@ -139,7 +139,9 @@ Every AI edit is applied to the draft only; preview it, tune the new sliders/col
 - **Save character** writes `shared/pet/characters/<id>.json`.
 - **Regenerate pack** runs `scripts/pets/generate_pixel_pets.py`, which now exports declarative
   characters to `shared/pet/packs/<id>/pixel/spritesheet.png` and `manifest.json` in addition to
-  the five starter packs.
+  the five starter packs, and writes `shared/pet/web-catalog.js`. The Field Companion mockup reads
+  that catalog, so new/edited characters automatically appear in its Companion editor (reload the
+  mockup after regenerating).
 - Declarative packs record `kind: "declarative"`, `characterFile`, `paletteOverrides`, the rig
   snapshot, coats with colors, outfits, emotions, animations, and every frame coordinate/duration.
 - Export/Import JSON buttons allow moving a character definition between machines; the JSON editor

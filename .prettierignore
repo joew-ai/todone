@@ -16,5 +16,6 @@ package-lock.json
 # Generated pixel-pet assets use deterministic Python JSON/atlas output.
 shared/pet/palette.json
 shared/pet/packs/*/pixel/manifest.json
+shared/pet/web-catalog.js
 shared/pet/rigs.json
 shared/pet/characters/*.json

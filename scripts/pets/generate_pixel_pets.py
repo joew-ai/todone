@@ -20,12 +20,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from pixel_core import PALETTE, W, H, Sprite, off, RIG_BOUNDS, sanitize_rig
-from character_kit import load_characters, export_character_pack, CharacterError
+from character_kit import load_characters, export_character_pack, character_crops, CharacterError
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKS_DIR = ROOT / 'shared' / 'pet' / 'packs'
 PALETTE_PATH = ROOT / 'shared' / 'pet' / 'palette.json'
 RIGS_PATH = ROOT / 'shared' / 'pet' / 'rigs.json'
+CATALOG_PATH = ROOT / 'shared' / 'pet' / 'web-catalog.js'
+STARTER_METADATA_PATH = ROOT / 'shared' / 'pet' / 'starterMetadata.json'
+UI_TONES_PATH = ROOT / 'shared' / 'pet' / 'uiColorTones.json'
 PREVIEW_DIR = ROOT / 'docs' / 'ux' / 'references' / 'pixel-pets'
 PREVIEW_BG = '#f6f1e8'
 
@@ -1251,6 +1254,158 @@ def make_gif(species: str, coat: str, outfit: str, anim: str, filename: str) -> 
     )
 
 
+def _hex_rgb(value: str) -> tuple[int, int, int]:
+    return tuple(int(value[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def _blend_hex(foreground: str, background: str, foreground_weight: float) -> str:
+    fg = _hex_rgb(foreground)
+    bg = _hex_rgb(background)
+    mixed = [
+        round(bg[index] + (fg[index] - bg[index]) * foreground_weight)
+        for index in range(3)
+    ]
+    return '#' + ''.join(f'{channel:02x}' for channel in mixed)
+
+
+def _tone_from_coat_colors(colors: dict) -> dict:
+    coat = colors.get('coat2') or colors.get('coat1') or '#b85c3f'
+    deep = colors.get('coat0') or '#5a2e1f'
+    soft = colors.get('coat3') or coat
+    cap = colors.get('coat1') or deep
+    return {
+        'cap': cap,
+        'coat': coat,
+        'soft': soft,
+        'wash': _blend_hex(soft, '#fffcf6', 0.24),
+        'deep': deep,
+        'line': _blend_hex(deep, '#fffcf6', 0.36),
+    }
+
+
+def _starter_metadata() -> dict:
+    try:
+        return json.loads(STARTER_METADATA_PATH.read_text()).get('species', {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _ui_color_tones() -> dict:
+    try:
+        return json.loads(UI_TONES_PATH.read_text()).get('colors', {})
+    except (OSError, ValueError):
+        return {}
+
+
+def write_web_catalog(custom_characters: dict) -> int:
+    """Emit the data consumed by the interactive Field Companion mockup."""
+    color_tones = _ui_color_tones()
+    starter_meta = _starter_metadata()
+    catalog_species: dict[str, dict] = {}
+    order: list[str] = []
+
+    def manifest_for(identifier: str) -> dict:
+        return json.loads((PACKS_DIR / identifier / 'pixel' / 'manifest.json').read_text())
+
+    for species_id, info in SPECIES_INFO.items():
+        manifest = manifest_for(species_id)
+        meta = starter_meta.get(species_id, {})
+        coats = []
+        for coat_id in COATS[species_id]:
+            tone = color_tones.get(coat_id) or _tone_from_coat_colors({
+                'coat0': PALETTE[f'{coat_id}0'],
+                'coat1': PALETTE[f'{coat_id}1'],
+                'coat2': PALETTE[f'{coat_id}2'],
+                'coat3': PALETTE[f'{coat_id}3'],
+            })
+            coats.append({'id': coat_id, 'label': COAT_LABELS[coat_id], 'tone': tone})
+        catalog_species[species_id] = {
+            'id': species_id,
+            'label': info['label'],
+            'kind': 'starter',
+            'defaultName': meta.get('defaultName', info['label']),
+            'defaultCoat': info['defaultCoat'],
+            'defaultOutfit': info['defaultOutfit'],
+            'stamp': meta.get('stamp', 'paw'),
+            'dance': meta.get('dance', info['dance']),
+            'greetings': meta.get('greetings', []),
+            'emotions': [],
+            'atlas': f'shared/pet/packs/{species_id}/pixel/spritesheet.png',
+            'cell': W,
+            'columns': manifest['atlas']['columns'],
+            'rows': manifest['atlas']['rows'],
+            'rowsPerVariant': 3,
+            'animationRows': {'idle': 0, 'greet': 1, 'dance': 2},
+            'durations': {
+                anim: manifest['animations'][anim]['durationsMs'] for anim in ANIM_ORDER
+            },
+            'coats': coats,
+            'outfits': [{'id': oid, 'label': OUTFIT_LABELS[oid]} for oid in OUTFIT_ORDER],
+            'portraitCrop': {'x': 18, 'y': 4, 'size': 36},
+            'thumbCrop': {'x': 16, 'y': 4, 'size': 40},
+        }
+        order.append(species_id)
+
+    for character_id in sorted(custom_characters):
+        character = custom_characters[character_id]
+        manifest = manifest_for(character_id)
+        palette_slots = dict(character.get('palette', {}))
+        coats = []
+        for coat in character.get('coats', []):
+            colors = {
+                key: palette_slots.get(key, PALETTE.get(key, ''))
+                for key in ('coat0', 'coat1', 'coat2', 'coat3')
+            }
+            colors.update(coat.get('colors', {}))
+            coats.append({
+                'id': coat['id'],
+                'label': coat['label'],
+                'tone': _tone_from_coat_colors(colors),
+            })
+        catalog_species[character_id] = {
+            'id': character_id,
+            'label': character['label'],
+            'kind': 'declarative',
+            'defaultName': character.get('defaultName', character['label']),
+            'defaultCoat': character.get('defaultCoat', coats[0]['id'] if coats else ''),
+            'defaultOutfit': character.get(
+                'defaultOutfit',
+                character.get('outfits', [{}])[0].get('id', 'bandana'),
+            ),
+            'stamp': character.get('stamp', 'paw'),
+            'dance': character.get('dance', 'hop'),
+            'greetings': character.get('greetings', []),
+            'emotions': character.get('emotions', []),
+            'atlas': f'shared/pet/packs/{character_id}/pixel/spritesheet.png',
+            'cell': W,
+            'columns': manifest['atlas']['columns'],
+            'rows': manifest['atlas']['rows'],
+            'rowsPerVariant': 3,
+            'animationRows': {'idle': 0, 'greet': 1, 'dance': 2},
+            'durations': {
+                anim: manifest['animations'][anim]['durationsMs'] for anim in ANIM_ORDER
+            },
+            'coats': coats,
+            'outfits': [
+                {'id': outfit['id'], 'label': outfit['label']}
+                for outfit in character.get('outfits', [])
+            ],
+            **character_crops(character),
+        }
+        order.append(character_id)
+
+    payload = {
+        'schemaVersion': 1,
+        'speciesOrder': order,
+        'colorTones': color_tones,
+        'species': catalog_species,
+    }
+    CATALOG_PATH.write_text(
+        'window.TODONE_PET_CATALOG = ' + json.dumps(payload, indent=2) + ';\n'
+    )
+    return len(order)
+
+
 def main() -> None:
     if len(PALETTE) != 48:
         raise ValueError(f'Expected 48 palette colors, found {len(PALETTE)}')
@@ -1273,6 +1428,8 @@ def main() -> None:
             custom_summary.append(export_character_pack(character, PACKS_DIR))
         except (CharacterError, OSError, ValueError) as error:
             print(f'WARN character {character_id}: {error}')
+
+    catalog_species = write_web_catalog(custom_characters)
 
     make_lineup()
     make_colors_sheet()
@@ -1306,6 +1463,7 @@ def main() -> None:
         'paletteColors': len(PALETTE),
         'species': summary,
         'customCharacters': custom_summary,
+        'catalogSpecies': catalog_species,
         'totalFrames': total_frames,
     }, indent=2))
 

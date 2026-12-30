@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "colors": {
+    "ember": {
+      "name": "Ember",
+      "cap": "#b85c3f",
+      "coat": "#d9793b",
+      "soft": "#f2bc8e",
+      "wash": "#f8e5d6",
+      "deep": "#7a3b23",
+      "line": "#e5c5b0"
+    },
+    "marigold": {
+      "name": "Marigold",
+      "cap": "#966300",
+      "coat": "#d6a039",
+      "soft": "#f0d08a",
+      "wash": "#f8edd2",
+      "deep": "#654300",
+      "line": "#e5d3a8"
+    },
+    "harbor": {
+      "name": "Harbor",
+      "cap": "#337b8c",
+      "coat": "#4c9bb4",
+      "soft": "#acd7e3",
+      "wash": "#e2f0f4",
+      "deep": "#1e4b5b",
+      "line": "#bfd8df"
+    },
+    "fern": {
+      "name": "Fern",
+      "cap": "#4d7c3f",
+      "coat": "#6f9c51",
+      "soft": "#b9d39f",
+      "wash": "#eaf1dd",
+      "deep": "#315026",
+      "line": "#c8d8b7"
+    },
+    "dusk": {
+      "name": "Dusk",
+      "cap": "#76507a",
+      "coat": "#9a74a0",
+      "soft": "#d2bad7",
+      "wash": "#eee3f0",
+      "deep": "#4c334f",
+      "line": "#d3c2d5"
+    },
+    "berry": {
+      "name": "Berry",
+      "cap": "#983b5d",
+      "coat": "#b85d7f",
+      "soft": "#e3b4c4",
+      "wash": "#f4e1e9",
+      "deep": "#64263d",
+      "line": "#d9bcc8"
+    },
+    "lake": {
+      "name": "Lake",
+      "cap": "#2f6e86",
+      "coat": "#4e9bb0",
+      "soft": "#afd8e1",
+      "wash": "#e2eff3",
+      "deep": "#1d4758",
+      "line": "#bcd5dd"
+    },
+    "pine": {
+      "name": "Pine",
+      "cap": "#2f6b4f",
+      "coat": "#4f8b6b",
+      "soft": "#b3d1bf",
+      "wash": "#e5efe8",
+      "deep": "#1d4634",
+      "line": "#bfd2c5"
+    },
+    "cedar": {
+      "name": "Cedar",
+      "cap": "#8a5a44",
+      "coat": "#a56a4c",
+      "soft": "#d6ad96",
+      "wash": "#f2e4db",
+      "deep": "#59392b",
+      "line": "#d6c0b4"
+    },
+    "stone": {
+      "name": "Stone",
+      "cap": "#5d5c6d",
+      "coat": "#838394",
+      "soft": "#b0afbd",
+      "wash": "#ecebf0",
+      "deep": "#3b3a48",
+      "line": "#cdccd5"
+    }
+  }
+}

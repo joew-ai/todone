@@ -28,6 +28,9 @@ The rules below translate that guide into concrete numbers for Todone.
 shared/pet/
   palette.json                         # 48 named colors and coat ramps
   rigs.json                            # saved proportion profile per species
+  starterMetadata.json                 # starter pet names/greetings/stamps/dance
+  uiColorTones.json                    # UI tonal ramps used by the mockup
+  web-catalog.js                       # generated catalog of all starter + custom packs for the mockup
   packs/<species>/pixel/
     spritesheet.png                    # all 16 variants × 3 animation rows
     manifest.json                      # exact atlas coordinates, durations, variants, rig, loop flags

@@ -772,7 +772,7 @@
       }
       .species-grid {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
       }
       .species-option {
@@ -1247,100 +1247,20 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+    <script src="../../../shared/pet/web-catalog.js"></script>
     <script>
-      const COLORS = {
-        ember: {
-          name: 'Ember',
-          cap: '#b85c3f',
-          coat: '#d9793b',
-          soft: '#f2bc8e',
-          wash: '#f8e5d6',
-          deep: '#7a3b23',
-          line: '#e5c5b0',
-        },
-        marigold: {
-          name: 'Marigold',
-          cap: '#966300',
-          coat: '#d6a039',
-          soft: '#f0d08a',
-          wash: '#f8edd2',
-          deep: '#654300',
-          line: '#e5d3a8',
-        },
-        harbor: {
-          name: 'Harbor',
-          cap: '#337b8c',
-          coat: '#4c9bb4',
-          soft: '#acd7e3',
-          wash: '#e2f0f4',
-          deep: '#1e4b5b',
-          line: '#bfd8df',
-        },
-        fern: {
-          name: 'Fern',
-          cap: '#4d7c3f',
-          coat: '#6f9c51',
-          soft: '#b9d39f',
-          wash: '#eaf1dd',
-          deep: '#315026',
-          line: '#c8d8b7',
-        },
-        dusk: {
-          name: 'Dusk',
-          cap: '#76507a',
-          coat: '#9a74a0',
-          soft: '#d2bad7',
-          wash: '#eee3f0',
-          deep: '#4c334f',
-          line: '#d3c2d5',
-        },
-        berry: {
-          name: 'Berry',
-          cap: '#983b5d',
-          coat: '#b85d7f',
-          soft: '#e3b4c4',
-          wash: '#f4e1e9',
-          deep: '#64263d',
-          line: '#d9bcc8',
-        },
-        lake: {
-          name: 'Lake',
-          cap: '#2f6e86',
-          coat: '#4e9bb0',
-          soft: '#afd8e1',
-          wash: '#e2eff3',
-          deep: '#1d4758',
-          line: '#bcd5dd',
-        },
-        pine: {
-          name: 'Pine',
-          cap: '#2f6b4f',
-          coat: '#4f8b6b',
-          soft: '#b3d1bf',
-          wash: '#e5efe8',
-          deep: '#1d4634',
-          line: '#bfd2c5',
-        },
-        cedar: {
-          name: 'Cedar',
-          cap: '#8a5a44',
-          coat: '#a56a4c',
-          soft: '#d6ad96',
-          wash: '#f2e4db',
-          deep: '#59392b',
-          line: '#d6c0b4',
-        },
-        stone: {
-          name: 'Stone',
-          cap: '#5d5c6d',
-          coat: '#838394',
-          soft: '#b0afbd',
-          wash: '#ecebf0',
-          deep: '#3b3a48',
-          line: '#cdccd5',
-        },
-      };
-
+      const CATALOG = window.TODONE_PET_CATALOG;
+      if (!CATALOG || !CATALOG.species) {
+        throw new Error(
+          'Missing shared/pet/web-catalog.js — run python3 scripts/pets/generate_pixel_pets.py.',
+        );
+      }
+      const COLORS = CATALOG.colorTones;
+      const PETS = CATALOG.species;
+      const FIRST_SPECIES = CATALOG.speciesOrder.includes('fox')
+        ? 'fox'
+        : CATALOG.speciesOrder[0];
+      const FIRST_PET = PETS[FIRST_SPECIES];
       const LABEL_COLOR_IDS = [
         'harbor',
         'marigold',
@@ -1350,121 +1270,6 @@
         'ember',
         'lake',
         'pine',
-      ];
-
-      const PETS = {
-        fox: {
-          label: 'Fox',
-          defaultName: 'Ember',
-          dance: 'hop',
-          stamp: 'leaf',
-          coats: ['ember', 'fern', 'harbor', 'dusk'],
-          greetings: [
-            'I saved you the sunny spot.',
-            "One thing at a time. I'll wait.",
-            "Let's take the scenic route today.",
-            "I've got my listening ears on.",
-            'A small start still counts.',
-            "You bring the plan; I'll bring the tail.",
-            'I found a nice patch of calm for us.',
-            'We can take this one step at a time.',
-            "I'm glad it's you and me today.",
-            "Let's see what today brings.",
-            'A little progress looks good on you.',
-            "I'll be right here when you're ready.",
-          ],
-        },
-        kaiju: {
-          label: 'Kaiju',
-          defaultName: 'Mossback',
-          dance: 'stomp',
-          stamp: 'footprint',
-          coats: ['fern', 'harbor', 'dusk', 'marigold'],
-          greetings: [
-            'Small steps still make big stomps.',
-            'I brought my bravest face.',
-            'We can do the next thing together.',
-            'A gentle stomp is still a stomp.',
-            "I'm saving you a seat in the sun.",
-            "Let's grow one good thing today.",
-            'Big feelings, tiny arms, steady heart.',
-            "I'm cheering in my loudest inside voice.",
-            'One thing at a time, and then a snack.',
-            'You make the day feel bigger.',
-            "I've got a pocketful of courage for you.",
-            "Let's make a little room for wonder.",
-          ],
-        },
-        cat: {
-          label: 'Cat',
-          defaultName: 'Mochi',
-          dance: 'sway',
-          stamp: 'paw',
-          coats: ['stone', 'dusk', 'harbor', 'marigold'],
-          greetings: [
-            "I'll supervise from here.",
-            'A slow start is still a start.',
-            'One small thing, then a stretch.',
-            'I found the warmest spot for us.',
-            "No rush. I've got nine lives' worth of patience.",
-            "You do the doing; I'll do the lounging.",
-            "Let's keep it simple today.",
-            "I'm curled up nearby if you need me.",
-            'A quiet win is still a win.',
-            "You're doing better than you think.",
-            "Let's take this one purr at a time.",
-            'I approve of this plan. Mostly.',
-          ],
-        },
-        dog: {
-          label: 'Dog',
-          defaultName: 'Biscuit',
-          dance: 'hop',
-          stamp: 'bone',
-          coats: ['marigold', 'ember', 'harbor', 'fern'],
-          greetings: [
-            "Tail's already wagging.",
-            "I'm right here. Let's go.",
-            'One task, then a little trot.',
-            'I believe in you—and in snacks.',
-            "Let's fetch the next thing together.",
-            "You've got this. I've got the enthusiasm.",
-            'A good day starts with a hello.',
-            "I'll carry the good mood.",
-            'Step by step, side by side.',
-            'Something good is about to happen.',
-            "I'm ready when you are.",
-            "Let's make today a good one.",
-          ],
-        },
-        bison: {
-          label: 'Bison',
-          defaultName: 'Bramble',
-          dance: 'stomp',
-          stamp: 'hoof',
-          coats: ['cedar', 'dusk', 'fern', 'harbor'],
-          greetings: [
-            'Steady and sturdy today.',
-            "No rush. We'll get there.",
-            'A calm start makes a good day.',
-            'Big things are built one small step at a time.',
-            "I'll stand right here beside you.",
-            'Quiet strength counts too.',
-            "Let's take the long way if it's nicer.",
-            "You don't have to carry it all at once.",
-            'A warm heart and a slow breath.',
-            "We've got plenty of room to grow.",
-            'One steady step is enough for now.',
-            "I'm glad to share the trail with you.",
-          ],
-        },
-      };
-
-      const OUTFIT_OPTIONS = [
-        { id: 'bandana', label: 'Trail bandana' },
-        { id: 'beanie', label: 'Camp beanie' },
-        { id: 'scarf', label: 'Pine scarf' },
-        { id: 'none', label: 'No outfit' },
       ];
 
       const INITIAL_LABELS = [
@@ -1491,7 +1296,12 @@
       ];
 
       const state = {
-        pet: { species: 'fox', name: 'Ember', coat: 'ember', outfit: 'bandana' },
+        pet: {
+          species: FIRST_SPECIES,
+          name: FIRST_PET.defaultName,
+          coat: FIRST_PET.defaultCoat,
+          outfit: FIRST_PET.defaultOutfit,
+        },
         memberName: 'Maya',
         labels: INITIAL_LABELS.map((label) => ({ ...label })),
         todos: INITIAL_TODOS.map((todo) => ({ ...todo })),
@@ -1523,74 +1333,49 @@
         return hash;
       }
 
-      const PIXEL_OUTFITS = OUTFIT_OPTIONS.map((option) => option.id);
-      const PIXEL_ANIM_ROW = { idle: 0, greet: 1, dance: 2 };
-      const PIXEL_ATLAS = { width: 432, height: 3456, cell: 72, rowsPerVariant: 3 };
-      const PORTRAIT_CROP = { x: 18, y: 4, size: 36 };
-      const THUMB_CROP = { x: 16, y: 4, size: 40 };
-      const SPRITE_DURATIONS = {
-        fox: {
-          idle: [520, 220, 460, 160],
-          greet: [180, 180, 180, 220],
-          dance: [110, 100, 140, 110, 120, 220],
-        },
-        kaiju: {
-          idle: [520, 220, 460, 160],
-          greet: [180, 180, 180, 220],
-          dance: [140, 110, 150, 130, 120, 230],
-        },
-        cat: {
-          idle: [520, 220, 460, 160],
-          greet: [180, 180, 180, 220],
-          dance: [130, 120, 140, 120, 120, 220],
-        },
-        dog: {
-          idle: [520, 220, 460, 160],
-          greet: [180, 180, 180, 220],
-          dance: [110, 100, 140, 110, 120, 220],
-        },
-        bison: {
-          idle: [520, 220, 460, 160],
-          greet: [180, 180, 180, 220],
-          dance: [140, 110, 150, 130, 120, 230],
-        },
-      };
       let headerAnimator = null;
       let studioAnimator = null;
       const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-      function atlasUrl(species) {
-        return `../../../shared/pet/packs/${species}/pixel/spritesheet.png`;
+      function atlasUrl(pet) {
+        return `../../../${pet.atlas}`;
       }
 
       function spriteStyle(spec) {
-        const pet = PETS[spec.species] || PETS.fox;
-        let coatIndex = pet.coats.indexOf(spec.coat);
-        if (coatIndex < 0) coatIndex = 0;
-        let outfitIndex = PIXEL_OUTFITS.indexOf(spec.outfit);
-        if (outfitIndex < 0) outfitIndex = PIXEL_OUTFITS.length - 1;
+        const pet = PETS[spec.species] || FIRST_PET;
+        let coatIndex = pet.coats.findIndex((coat) => coat.id === spec.coat);
+        if (coatIndex < 0)
+          coatIndex = Math.max(0, pet.coats.findIndex((coat) => coat.id === pet.defaultCoat));
+        let outfitIndex = pet.outfits.findIndex((outfit) => outfit.id === spec.outfit);
+        if (outfitIndex < 0)
+          outfitIndex = Math.max(
+            0,
+            pet.outfits.findIndex((outfit) => outfit.id === pet.defaultOutfit),
+          );
         const anim = spec.anim || 'idle';
         const frame = spec.frame || 0;
-        const variant = coatIndex * PIXEL_OUTFITS.length + outfitIndex;
-        const row = variant * PIXEL_ATLAS.rowsPerVariant + PIXEL_ANIM_ROW[anim];
-        const sourceX = frame * PIXEL_ATLAS.cell;
-        const sourceY = row * PIXEL_ATLAS.cell;
+        const variant = coatIndex * pet.outfits.length + outfitIndex;
+        const row = variant * pet.rowsPerVariant + (pet.animationRows[anim] ?? 0);
+        const sourceX = frame * pet.cell;
+        const sourceY = row * pet.cell;
+        const atlasWidth = pet.columns * pet.cell;
+        const atlasHeight = pet.rows * pet.cell;
         const crop = spec.crop || null;
         if (crop) {
           return {
             width: crop.size,
             height: crop.size,
-            backgroundImage: `url('${atlasUrl(spec.species)}')`,
-            backgroundSize: `${PIXEL_ATLAS.width}px ${PIXEL_ATLAS.height}px`,
+            backgroundImage: `url('${atlasUrl(pet)}')`,
+            backgroundSize: `${atlasWidth}px ${atlasHeight}px`,
             backgroundPosition: `-${sourceX + crop.x}px -${sourceY + crop.y}px`,
           };
         }
         const scale = spec.scale || 1;
         return {
-          width: PIXEL_ATLAS.cell * scale,
-          height: PIXEL_ATLAS.cell * scale,
-          backgroundImage: `url('${atlasUrl(spec.species)}')`,
-          backgroundSize: `${PIXEL_ATLAS.width * scale}px ${PIXEL_ATLAS.height * scale}px`,
+          width: pet.cell * scale,
+          height: pet.cell * scale,
+          backgroundImage: `url('${atlasUrl(pet)}')`,
+          backgroundSize: `${atlasWidth * scale}px ${atlasHeight * scale}px`,
           backgroundPosition: `-${sourceX * scale}px -${sourceY * scale}px`,
         };
       }
@@ -1623,7 +1408,7 @@
         function play(anim, options = {}) {
           stop();
           const myToken = token;
-          const frames = SPRITE_DURATIONS[spec.species][anim];
+          const frames = (PETS[spec.species] || FIRST_PET).durations[anim];
           const loop = options.loop === true;
           const frameAt = (index) => {
             if (myToken !== token) return;
@@ -1676,6 +1461,7 @@
 
       function dailyGreeting() {
         const deck = PETS[state.pet.species].greetings;
+        if (!deck.length) return '';
         const date = currentDate();
         const dayNumber = Math.floor(
           Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000,
@@ -1685,8 +1471,17 @@
         return deck[index];
       }
 
+      function petTone(speciesId, coatId) {
+        const pet = PETS[speciesId] || FIRST_PET;
+        const coat =
+          pet.coats.find((item) => item.id === coatId) ||
+          pet.coats.find((item) => item.id === pet.defaultCoat) ||
+          pet.coats[0];
+        return coat?.tone || COLORS[coatId] || COLORS.ember;
+      }
+
       function applyProfileTone() {
-        const c = COLORS[state.pet.coat];
+        const c = petTone(state.pet.species, state.pet.coat);
         const shell = $('#app-shell');
         shell.style.setProperty('--profile-cap', c.cap);
         shell.style.setProperty('--profile-coat', c.coat);
@@ -1700,7 +1495,7 @@
           species: state.pet.species,
           coat: state.pet.coat,
           outfit: state.pet.outfit,
-          crop: PORTRAIT_CROP,
+          crop: PETS[state.pet.species]?.portraitCrop || { x: 18, y: 4, size: 36 },
         });
         $('#account-btn').setAttribute('aria-label', `Edit ${state.memberName}'s companion`);
         $('#account-name').textContent = state.memberName;
@@ -1745,7 +1540,7 @@
           const label = state.labels.find((item) => item.id === todo.labelId);
           if (label && COLORS[label.color]) return COLORS[label.color];
         }
-        return COLORS[state.pet.coat];
+        return petTone(state.pet.species, state.pet.coat);
       }
 
       function stampRotation(todoId) {
@@ -1794,7 +1589,7 @@
           <li class="todo-card${history ? ' is-history' : ''}" data-card-id="${escapeHtml(todo.id)}" style="${style}">
             <div class="todo-card__cap">
               <div class="cap-left">${capLeft.join('')}</div>
-              ${spriteMarkup({species, coat: state.pet.coat, outfit: state.pet.outfit, crop: PORTRAIT_CROP}, "card-pet-mark")}
+              ${spriteMarkup({species, coat: state.pet.coat, outfit: state.pet.outfit, crop: PETS[species]?.portraitCrop || { x: 18, y: 4, size: 36 }}, "card-pet-mark")}
             </div>
             <div class="todo-card__body">
               <h2 class="todo-card__title">${escapeHtml(todo.title)}</h2>
@@ -2000,9 +1795,12 @@
 
       function renderStudio(focusSelector) {
         if (!studioDraft) return;
-        const def = PETS[studioDraft.species];
-        if (!def.coats.includes(studioDraft.coat)) studioDraft.coat = def.coats[0];
-        const color = COLORS[studioDraft.coat];
+        const def = PETS[studioDraft.species] || FIRST_PET;
+        if (!def.coats.some((coat) => coat.id === studioDraft.coat))
+          studioDraft.coat = def.defaultCoat;
+        if (!def.outfits.some((outfit) => outfit.id === studioDraft.outfit))
+          studioDraft.outfit = def.defaultOutfit;
+        const color = petTone(studioDraft.species, studioDraft.coat);
         const preview = $('#studio-preview');
         preview.style.setProperty('--studio-cap', color.cap);
         preview.style.setProperty('--studio-soft', color.soft);
@@ -2022,33 +1820,39 @@
 
         $('#species-grid').innerHTML = Object.entries(PETS)
           .map(([id, pet]) => {
-            const coat = pet.coats.includes(studioDraft.coat) ? studioDraft.coat : pet.coats[0];
+            const coat = pet.coats.some((item) => item.id === studioDraft.coat)
+              ? studioDraft.coat
+              : pet.defaultCoat;
+            const outfit = pet.outfits.some((item) => item.id === studioDraft.outfit)
+              ? studioDraft.outfit
+              : pet.defaultOutfit;
             return `
-              <button type="button" class="species-option" data-species="${id}" aria-pressed="${id === studioDraft.species}" aria-label="${pet.label}">
-                ${spriteMarkup({ species: id, coat, outfit: studioDraft.outfit, crop: THUMB_CROP }, 'pixel-portrait')}
-                <span>${pet.label}</span>
+              <button type="button" class="species-option" data-species="${id}" aria-pressed="${id === studioDraft.species}" aria-label="${escapeHtml(pet.label)}">
+                ${spriteMarkup({ species: id, coat, outfit, crop: pet.thumbCrop || { x: 16, y: 4, size: 40 } }, 'pixel-portrait')}
+                <span>${escapeHtml(pet.label)}</span>
               </button>`;
           })
           .join('');
 
         $('#coat-row').innerHTML = def.coats
-          .map((coatId) => {
-            const c = COLORS[coatId];
+          .map((coat) => {
             return `
               <label class="swatch-option">
-                <input type="radio" name="coat-color" value="${coatId}" ${coatId === studioDraft.coat ? 'checked' : ''} />
-                <span class="swatch-dot" style="background:${c.cap}"></span>
-                <span>${c.name}</span>
+                <input type="radio" name="coat-color" value="${escapeHtml(coat.id)}" ${coat.id === studioDraft.coat ? 'checked' : ''} />
+                <span class="swatch-dot" style="background:${coat.tone.cap}"></span>
+                <span>${escapeHtml(coat.label)}</span>
               </label>`;
           })
           .join('');
 
-        $('#outfit-row').innerHTML = OUTFIT_OPTIONS.map(
-          (option) => `
-            <button type="button" class="outfit-option" data-outfit="${option.id}" aria-pressed="${option.id === studioDraft.outfit}">
-              ${option.label}
+        $('#outfit-row').innerHTML = def.outfits
+          .map(
+            (option) => `
+            <button type="button" class="outfit-option" data-outfit="${escapeHtml(option.id)}" aria-pressed="${option.id === studioDraft.outfit}">
+              ${escapeHtml(option.label)}
             </button>`,
-        ).join('');
+          )
+          .join('');
 
         if (focusSelector) {
           requestAnimationFrame(() => {
@@ -2068,7 +1872,12 @@
       }
 
       function resetMockup() {
-        state.pet = { species: 'fox', name: 'Ember', coat: 'ember', outfit: 'bandana' };
+        state.pet = {
+          species: FIRST_SPECIES,
+          name: FIRST_PET.defaultName,
+          coat: FIRST_PET.defaultCoat,
+          outfit: FIRST_PET.defaultOutfit,
+        };
         state.labels = INITIAL_LABELS.map((label) => ({ ...label }));
         state.todos = INITIAL_TODOS.map((todo) => ({ ...todo }));
         state.view = 'today';
@@ -2157,9 +1966,15 @@
       $('#species-grid').addEventListener('click', (event) => {
         const target = event.target instanceof Element ? event.target.closest('[data-species]') : null;
         if (!target || !studioDraft) return;
-        studioDraft.species = target.dataset.species;
-        const def = PETS[studioDraft.species];
-        if (!def.coats.includes(studioDraft.coat)) studioDraft.coat = def.coats[0];
+        const previous = PETS[studioDraft.species] || FIRST_PET;
+        const def = PETS[target.dataset.species] || FIRST_PET;
+        studioDraft.species = def.id || target.dataset.species;
+        if (!def.coats.some((coat) => coat.id === studioDraft.coat))
+          studioDraft.coat = def.defaultCoat;
+        if (!def.outfits.some((outfit) => outfit.id === studioDraft.outfit))
+          studioDraft.outfit = def.defaultOutfit;
+        if (!studioDraft.name || studioDraft.name === previous.defaultName)
+          studioDraft.name = def.defaultName;
         renderStudio(`[data-species="${studioDraft.species}"]`);
       });
       $('#coat-row').addEventListener('change', (event) => {

@@ -8,6 +8,8 @@ language instructions.
 
 ## Run it locally
 
+For the day-to-day quickstart, see [`README.md`](README.md). The full setup is:
+
 ```sh
 cd /path/to/todone
 python3 -m venv .venv-pets
@@ -145,3 +147,15 @@ Every AI edit is applied to the draft only; preview it, tune the new sliders/col
 - Validation rejects invalid IDs, missing rig parameters, unknown palette slots, unsafe
   expressions, unknown outfits/emotions, out-of-range frame counts, and malformed shape conditions
   before anything is saved or generated.
+
+## Included example: Capybara
+
+The first saved custom character is **Capybara** (`critter-1`):
+
+- Definition: `shared/pet/characters/critter-1.json`
+- Baked pack: `shared/pet/packs/critter-1/pixel/spritesheet.png` + `manifest.json`
+
+It demonstrates parameters beyond the starter rig (`body_girth`, `snout_length`,
+`snout_thickness`, `ear_size`, `leg_length`, `leg_thickness`, `tail_size`) and all four coats,
+four outfits, five emotions, and three animations. Select it in Character Studio to tune it or
+ask the AI Harness for further changes.

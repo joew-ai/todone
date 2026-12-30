@@ -1,0 +1,1367 @@
+{
+  "schemaVersion": 1,
+  "id": "critter-1",
+  "label": "Capybara",
+  "defaultName": "Bara",
+  "theme": {
+    "id": "meadow",
+    "label": "Meadow"
+  },
+  "greetings": [
+    "Let's see what today brings.",
+    "One small step is plenty.",
+    "I'm glad we're on this trail together.",
+    "A little progress looks good on you.",
+    "I saved you a sunny spot.",
+    "Ready when you are.",
+    "Let's take the scenic route today.",
+    "I've got my listening ears on.",
+    "A calm start makes a good day.",
+    "You bring the plan; I'll bring the calm.",
+    "We can take this one step at a time.",
+    "I'm right here beside you."
+  ],
+  "defaultCoat": "ember",
+  "defaultOutfit": "bandana",
+  "parameters": {
+    "width": {
+      "label": "Width",
+      "value": 0.98,
+      "min": 0.68,
+      "max": 1.12,
+      "step": 0.01,
+      "group": "Proportions",
+      "description": "Narrows or widens the whole character."
+    },
+    "height": {
+      "label": "Height",
+      "value": 0.95,
+      "min": 0.92,
+      "max": 1.05,
+      "step": 0.01,
+      "group": "Proportions",
+      "description": "Makes the character taller or shorter."
+    },
+    "stance": {
+      "label": "Stance width",
+      "value": 0.93,
+      "min": 0.65,
+      "max": 1.35,
+      "step": 0.01,
+      "group": "Proportions",
+      "description": "Spreads or narrows the legs and feet."
+    },
+    "head": {
+      "label": "Head width",
+      "value": 0.82,
+      "min": 0.82,
+      "max": 1.18,
+      "step": 0.01,
+      "group": "Proportions",
+      "description": "Widens or narrows the head and ears."
+    },
+    "body_girth": {
+      "label": "Body girth",
+      "value": 0.96,
+      "min": 0.8,
+      "max": 1.3,
+      "step": 0.02,
+      "group": "Proportions",
+      "description": "Makes the barrel body rounder or slimmer."
+    },
+    "snout_length": {
+      "label": "Snout length",
+      "value": 0.46,
+      "min": 0.4,
+      "max": 1.2,
+      "step": 0.02,
+      "group": "Features",
+      "description": "Lengthens or shortens the blunt snout."
+    },
+    "snout_thickness": {
+      "label": "Snout thickness",
+      "value": 0.85,
+      "min": 0.6,
+      "max": 1.2,
+      "step": 0.05,
+      "group": "Features",
+      "description": "Makes the snout slimmer or deeper front to back."
+    },
+    "ear_size": {
+      "label": "Ear size",
+      "value": 0.7,
+      "min": 0.2,
+      "max": 1.4,
+      "step": 0.05,
+      "group": "Features",
+      "description": "Makes the small rounded ears bigger or smaller."
+    },
+    "leg_length": {
+      "label": "Leg length",
+      "value": 0.76,
+      "min": 0.5,
+      "max": 1.2,
+      "step": 0.02,
+      "group": "Features",
+      "description": "Lengthens or shortens the stubby legs."
+    },
+    "leg_thickness": {
+      "label": "Leg thickness",
+      "value": 0.6,
+      "min": 0.6,
+      "max": 1.3,
+      "step": 0.05,
+      "group": "Features",
+      "description": "Makes the legs and feet thinner or chunkier."
+    },
+    "tail_size": {
+      "label": "Tail nub",
+      "value": 0.3,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "group": "Features",
+      "description": "Sizes the tiny vestigial tail nub."
+    }
+  },
+  "palette": {
+    "belly0": "#8a6a45",
+    "belly1": "#b08a5c",
+    "belly2": "#d3b184",
+    "belly3": "#ecd3a8",
+    "hair0": "#4a3524",
+    "hair1": "#6b4d33",
+    "hair2": "#8a6642",
+    "hair3": "#a8825a"
+  },
+  "coats": [
+    {
+      "id": "ember",
+      "label": "Cinnamon",
+      "colors": {
+        "coat0": "#5a3a24",
+        "coat1": "#8a5a34",
+        "coat2": "#b07a45",
+        "coat3": "#d3a068"
+      }
+    },
+    {
+      "id": "fern",
+      "label": "Moss",
+      "colors": {
+        "coat0": "#234a3a",
+        "coat1": "#34704e",
+        "coat2": "#5a9a5e",
+        "coat3": "#8bc47a"
+      }
+    },
+    {
+      "id": "harbor",
+      "label": "River",
+      "colors": {
+        "coat0": "#1f4157",
+        "coat1": "#2e6b82",
+        "coat2": "#4c9bb0",
+        "coat3": "#83c5d4"
+      }
+    },
+    {
+      "id": "dusk",
+      "label": "Dusk",
+      "colors": {
+        "coat0": "#3d2c4f",
+        "coat1": "#62457a",
+        "coat2": "#8e6a9f",
+        "coat3": "#b99ac4"
+      }
+    }
+  ],
+  "outfits": [
+    {
+      "id": "bandana",
+      "label": "Trail bandana"
+    },
+    {
+      "id": "beanie",
+      "label": "Camp beanie"
+    },
+    {
+      "id": "scarf",
+      "label": "Pine scarf"
+    },
+    {
+      "id": "none",
+      "label": "No outfit"
+    }
+  ],
+  "emotions": [
+    {
+      "id": "neutral",
+      "label": "Neutral"
+    },
+    {
+      "id": "happy",
+      "label": "Happy"
+    },
+    {
+      "id": "curious",
+      "label": "Curious"
+    },
+    {
+      "id": "sleepy",
+      "label": "Sleepy"
+    },
+    {
+      "id": "surprised",
+      "label": "Surprised"
+    }
+  ],
+  "shapes": [
+    {
+      "type": "ellipse",
+      "bbox": [
+        "10 - 2*tail_size",
+        "34 - 2*tail_size",
+        "14 + 4*tail_size",
+        "38 + 4*tail_size"
+      ],
+      "fill": "coat1",
+      "outline": "selective",
+      "part": "tail"
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          "19 - 4*leg_thickness",
+          44
+        ],
+        [
+          "19 + 4*leg_thickness",
+          44
+        ],
+        [
+          "18 - 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ],
+        [
+          "18 + 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ]
+      ],
+      "fill": "coat1",
+      "outline": "selective",
+      "part": "leg_l"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "18 - 5.5*leg_thickness",
+        "42 + 14*leg_length",
+        "18 + 5.5*leg_thickness",
+        "47 + 14*leg_length"
+      ],
+      "fill": "coat0",
+      "outline": "selective",
+      "part": "leg_l"
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          "23 - 4*leg_thickness",
+          44
+        ],
+        [
+          "23 + 4*leg_thickness",
+          44
+        ],
+        [
+          "22 - 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ],
+        [
+          "22 + 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ]
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "leg_r"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "22 - 5.5*leg_thickness",
+        "42 + 14*leg_length",
+        "22 + 5.5*leg_thickness",
+        "47 + 14*leg_length"
+      ],
+      "fill": "coat0",
+      "outline": "selective",
+      "part": "leg_r"
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          "39 - 4*leg_thickness",
+          44
+        ],
+        [
+          "39 + 4*leg_thickness",
+          44
+        ],
+        [
+          "38 - 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ],
+        [
+          "38 + 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ]
+      ],
+      "fill": "coat1",
+      "outline": "selective",
+      "part": "leg_l"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "38 - 5.5*leg_thickness",
+        "42 + 14*leg_length",
+        "38 + 5.5*leg_thickness",
+        "47 + 14*leg_length"
+      ],
+      "fill": "coat0",
+      "outline": "selective",
+      "part": "leg_l"
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          "43 - 4*leg_thickness",
+          44
+        ],
+        [
+          "43 + 4*leg_thickness",
+          44
+        ],
+        [
+          "42 - 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ],
+        [
+          "42 + 3.5*leg_thickness",
+          "46 + 14*leg_length"
+        ]
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "leg_r"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "42 - 5.5*leg_thickness",
+        "42 + 14*leg_length",
+        "42 + 5.5*leg_thickness",
+        "47 + 14*leg_length"
+      ],
+      "fill": "coat0",
+      "outline": "selective",
+      "part": "leg_r"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "30 - 18*body_girth",
+        "28",
+        "30 + 18*body_girth",
+        "52"
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "body"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "30 - 15*body_girth",
+        "29",
+        "30 + 12*body_girth",
+        "40"
+      ],
+      "fill": "coat3",
+      "outline": "none",
+      "part": "body"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "30 - 12*body_girth",
+        "40",
+        "30 + 12*body_girth",
+        "52"
+      ],
+      "fill": "belly2",
+      "outline": "none",
+      "part": "body"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "30 - 8*body_girth",
+        "42",
+        "30 + 6*body_girth",
+        "50"
+      ],
+      "fill": "belly3",
+      "outline": "none",
+      "part": "body"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "41 - ear_size*2",
+        "18 - ear_size*2",
+        "46 + ear_size*2",
+        "25 + ear_size*2"
+      ],
+      "fill": "coat1",
+      "outline": "selective",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "42 - ear_size",
+        "20 - ear_size",
+        "45 + ear_size",
+        "24 + ear_size"
+      ],
+      "fill": "berry1",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "49 - ear_size*2",
+        "17 - ear_size*2",
+        "54 + ear_size*2",
+        "24 + ear_size*2"
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "50 - ear_size",
+        "19 - ear_size",
+        "53 + ear_size",
+        "23 + ear_size"
+      ],
+      "fill": "berry1",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "34 - (head - 1)*8",
+        "20",
+        "58 + (head - 1)*8",
+        "42"
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "36 - (head - 1)*6",
+        "21",
+        "54 + (head - 1)*6",
+        "30"
+      ],
+      "fill": "coat3",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "46 + (head - 1)*6",
+        "27",
+        "50 + 13*snout_length",
+        "27 + 15*snout_thickness"
+      ],
+      "fill": "coat2",
+      "outline": "selective",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "48 + (head - 1)*6",
+        "27",
+        "48 + 13*snout_length",
+        "27 + 7*snout_thickness"
+      ],
+      "fill": "coat3",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "41 + 13*snout_length",
+        "27 + 7*snout_thickness",
+        "49 + 13*snout_length",
+        "27 + 14*snout_thickness"
+      ],
+      "fill": "coat1",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "44 + 13*snout_length",
+        "27 + 8*snout_thickness",
+        "46 + 13*snout_length",
+        "27 + 10*snout_thickness"
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "47 + 13*snout_length",
+        "27 + 8*snout_thickness",
+        "49 + 13*snout_length",
+        "27 + 10*snout_thickness"
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head"
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        43,
+        25,
+        46,
+        28
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": [
+          "neutral",
+          "curious"
+        ],
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        50,
+        24,
+        53,
+        27
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": [
+          "neutral",
+          "curious"
+        ],
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        43,
+        25,
+        44,
+        26
+      ],
+      "fill": "white",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": [
+          "neutral",
+          "curious"
+        ],
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        50,
+        24,
+        51,
+        25
+      ],
+      "fill": "white",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": [
+          "neutral",
+          "curious"
+        ],
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        42,
+        24,
+        47,
+        29
+      ],
+      "fill": "white",
+      "outline": "selective",
+      "part": "head",
+      "when": {
+        "emotion": "surprised",
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        49,
+        23,
+        54,
+        28
+      ],
+      "fill": "white",
+      "outline": "selective",
+      "part": "head",
+      "when": {
+        "emotion": "surprised",
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        44,
+        26,
+        46,
+        28
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "surprised",
+        "blink": false
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        51,
+        25,
+        53,
+        27
+      ],
+      "fill": "ink0",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "surprised",
+        "blink": false
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          43,
+          27
+        ],
+        [
+          46,
+          27
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "sleepy",
+        "blink": false
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          50,
+          26
+        ],
+        [
+          53,
+          26
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "sleepy",
+        "blink": false
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          43,
+          27
+        ],
+        [
+          45,
+          25
+        ],
+        [
+          47,
+          27
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "happy",
+        "blink": false
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          50,
+          26
+        ],
+        [
+          52,
+          24
+        ],
+        [
+          54,
+          26
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "happy",
+        "blink": false
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          43,
+          27
+        ],
+        [
+          46,
+          27
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "blink": true
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          50,
+          26
+        ],
+        [
+          53,
+          26
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "blink": true
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          42,
+          22
+        ],
+        [
+          46,
+          22
+        ]
+      ],
+      "fill": "ink1",
+      "part": "head",
+      "when": {
+        "emotion": "curious"
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          49,
+          21
+        ],
+        [
+          53,
+          21
+        ]
+      ],
+      "fill": "ink1",
+      "part": "head",
+      "when": {
+        "emotion": "curious"
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          "43 + 13*snout_length",
+          "27 + 12*snout_thickness"
+        ],
+        [
+          "48 + 13*snout_length",
+          "27 + 12*snout_thickness"
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "neutral"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "42 + 13*snout_length",
+        "27 + 10*snout_thickness",
+        "48 + 13*snout_length",
+        "27 + 14*snout_thickness"
+      ],
+      "fill": "ink1",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "happy"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "44 + 13*snout_length",
+        "27 + 12*snout_thickness",
+        "47 + 13*snout_length",
+        "27 + 14*snout_thickness"
+      ],
+      "fill": "berry1",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "happy"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "44 + 13*snout_length",
+        "27 + 10*snout_thickness",
+        "47 + 13*snout_length",
+        "27 + 13*snout_thickness"
+      ],
+      "fill": "ink1",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "curious"
+      }
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          "44 + 13*snout_length",
+          "27 + 12*snout_thickness"
+        ],
+        [
+          "48 + 13*snout_length",
+          "27 + 12*snout_thickness"
+        ]
+      ],
+      "fill": "ink0",
+      "part": "head",
+      "when": {
+        "emotion": "sleepy"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        "43 + 13*snout_length",
+        "27 + 10*snout_thickness",
+        "47 + 13*snout_length",
+        "27 + 14*snout_thickness"
+      ],
+      "fill": "ink1",
+      "outline": "none",
+      "part": "head",
+      "when": {
+        "emotion": "surprised"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          32,
+          38
+        ],
+        [
+          50,
+          38
+        ],
+        [
+          41,
+          50
+        ]
+      ],
+      "fill": "teal1",
+      "outline": "selective",
+      "part": "body",
+      "when": {
+        "outfit": "bandana"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          36,
+          39
+        ],
+        [
+          44,
+          39
+        ],
+        [
+          40,
+          45
+        ]
+      ],
+      "fill": "teal2",
+      "outline": "none",
+      "part": "body",
+      "when": {
+        "outfit": "bandana"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        39,
+        44,
+        43,
+        48
+      ],
+      "fill": "gold_hi",
+      "outline": "none",
+      "part": "body",
+      "when": {
+        "outfit": "bandana"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        36,
+        10,
+        56,
+        22
+      ],
+      "fill": "saffron2",
+      "outline": "selective",
+      "part": "head",
+      "when": {
+        "outfit": "beanie"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          35,
+          18
+        ],
+        [
+          57,
+          18
+        ],
+        [
+          56,
+          24
+        ],
+        [
+          36,
+          24
+        ]
+      ],
+      "fill": "saffron1",
+      "outline": "selective",
+      "part": "head",
+      "when": {
+        "outfit": "beanie"
+      }
+    },
+    {
+      "type": "ellipse",
+      "bbox": [
+        44,
+        6,
+        50,
+        12
+      ],
+      "fill": "cream2",
+      "outline": "selective",
+      "part": "head",
+      "when": {
+        "outfit": "beanie"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          32,
+          36
+        ],
+        [
+          50,
+          36
+        ],
+        [
+          50,
+          42
+        ],
+        [
+          32,
+          43
+        ]
+      ],
+      "fill": "rust1",
+      "outline": "selective",
+      "part": "body",
+      "when": {
+        "outfit": "scarf"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          42,
+          40
+        ],
+        [
+          50,
+          40
+        ],
+        [
+          52,
+          52
+        ],
+        [
+          45,
+          54
+        ],
+        [
+          42,
+          46
+        ]
+      ],
+      "fill": "rust1",
+      "outline": "selective",
+      "part": "body",
+      "when": {
+        "outfit": "scarf"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          44,
+          43
+        ],
+        [
+          50,
+          43
+        ],
+        [
+          51,
+          45
+        ],
+        [
+          44,
+          45
+        ]
+      ],
+      "fill": "cream2",
+      "outline": "none",
+      "part": "body",
+      "when": {
+        "outfit": "scarf"
+      }
+    },
+    {
+      "type": "poly",
+      "points": [
+        [
+          46,
+          49
+        ],
+        [
+          51,
+          49
+        ],
+        [
+          51,
+          51
+        ],
+        [
+          46,
+          51
+        ]
+      ],
+      "fill": "rust0",
+      "outline": "none",
+      "part": "body",
+      "when": {
+        "outfit": "scarf"
+      }
+    }
+  ],
+  "animations": {
+    "idle": {
+      "loop": true,
+      "frames": [
+        {
+          "durationMs": 520,
+          "emotion": "neutral"
+        },
+        {
+          "durationMs": 220,
+          "emotion": "neutral",
+          "parts": {
+            "body": [
+              0,
+              -1
+            ],
+            "head": [
+              0,
+              -1
+            ],
+            "tail": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "durationMs": 460,
+          "emotion": "neutral",
+          "parts": {
+            "body": [
+              0,
+              -1
+            ],
+            "head": [
+              0,
+              -1
+            ],
+            "tail": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "durationMs": 160,
+          "emotion": "neutral",
+          "blink": true
+        }
+      ]
+    },
+    "greet": {
+      "loop": false,
+      "frames": [
+        {
+          "durationMs": 180,
+          "emotion": "happy",
+          "parts": {
+            "head": [
+              0,
+              -2
+            ],
+            "tail": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "durationMs": 180,
+          "emotion": "happy",
+          "parts": {
+            "head": [
+              1,
+              -3
+            ],
+            "tail": [
+              -1,
+              0
+            ]
+          }
+        },
+        {
+          "durationMs": 180,
+          "emotion": "happy",
+          "parts": {
+            "head": [
+              0,
+              -2
+            ],
+            "tail": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "durationMs": 220,
+          "emotion": "happy"
+        }
+      ]
+    },
+    "dance": {
+      "loop": false,
+      "frames": [
+        {
+          "durationMs": 120,
+          "emotion": "happy",
+          "offset": [
+            0,
+            1
+          ]
+        },
+        {
+          "durationMs": 110,
+          "emotion": "happy",
+          "offset": [
+            0,
+            -2
+          ],
+          "parts": {
+            "head": [
+              0,
+              -1
+            ],
+            "tail": [
+              1,
+              -1
+            ]
+          }
+        },
+        {
+          "durationMs": 150,
+          "emotion": "happy",
+          "offset": [
+            0,
+            -4
+          ],
+          "parts": {
+            "head": [
+              0,
+              -2
+            ],
+            "tail": [
+              1,
+              -2
+            ]
+          }
+        },
+        {
+          "durationMs": 120,
+          "emotion": "happy",
+          "offset": [
+            0,
+            -2
+          ],
+          "parts": {
+            "head": [
+              0,
+              -1
+            ],
+            "tail": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "durationMs": 130,
+          "emotion": "happy",
+          "offset": [
+            0,
+            1
+          ],
+          "parts": {
+            "tail": [
+              -1,
+              0
+            ]
+          }
+        },
+        {
+          "durationMs": 230,
+          "emotion": "neutral"
+        }
+      ]
+    }
+  }
+}

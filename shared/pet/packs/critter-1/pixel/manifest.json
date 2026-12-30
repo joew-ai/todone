@@ -1,0 +1,2299 @@
+{
+  "schemaVersion": 1,
+  "kind": "declarative",
+  "species": "critter-1",
+  "label": "Capybara",
+  "style": "pixel",
+  "characterFile": "../../../characters/critter-1.json",
+  "grid": {
+    "cellWidth": 72,
+    "cellHeight": 72,
+    "scaleHint": "Use whole-number nearest-neighbor scaling only (1x, 2x, 3x, 4x)."
+  },
+  "palette": "../../../palette.json",
+  "paletteOverrides": {
+    "belly0": "#8a6a45",
+    "belly1": "#b08a5c",
+    "belly2": "#d3b184",
+    "belly3": "#ecd3a8",
+    "hair0": "#4a3524",
+    "hair1": "#6b4d33",
+    "hair2": "#8a6642",
+    "hair3": "#a8825a"
+  },
+  "rig": {
+    "width": 0.98,
+    "height": 0.95,
+    "stance": 0.93,
+    "head": 0.82
+  },
+  "atlas": {
+    "file": "spritesheet.png",
+    "columns": 6,
+    "rows": 48,
+    "width": 432,
+    "height": 3456
+  },
+  "coats": [
+    {
+      "id": "ember",
+      "label": "Cinnamon",
+      "colors": {
+        "coat0": "#5a3a24",
+        "coat1": "#8a5a34",
+        "coat2": "#b07a45",
+        "coat3": "#d3a068"
+      }
+    },
+    {
+      "id": "fern",
+      "label": "Moss",
+      "colors": {
+        "coat0": "#234a3a",
+        "coat1": "#34704e",
+        "coat2": "#5a9a5e",
+        "coat3": "#8bc47a"
+      }
+    },
+    {
+      "id": "harbor",
+      "label": "River",
+      "colors": {
+        "coat0": "#1f4157",
+        "coat1": "#2e6b82",
+        "coat2": "#4c9bb0",
+        "coat3": "#83c5d4"
+      }
+    },
+    {
+      "id": "dusk",
+      "label": "Dusk",
+      "colors": {
+        "coat0": "#3d2c4f",
+        "coat1": "#62457a",
+        "coat2": "#8e6a9f",
+        "coat3": "#b99ac4"
+      }
+    }
+  ],
+  "outfits": [
+    {
+      "id": "bandana",
+      "label": "Trail bandana"
+    },
+    {
+      "id": "beanie",
+      "label": "Camp beanie"
+    },
+    {
+      "id": "scarf",
+      "label": "Pine scarf"
+    },
+    {
+      "id": "none",
+      "label": "No outfit"
+    }
+  ],
+  "emotions": [
+    {
+      "id": "neutral",
+      "label": "Neutral"
+    },
+    {
+      "id": "happy",
+      "label": "Happy"
+    },
+    {
+      "id": "curious",
+      "label": "Curious"
+    },
+    {
+      "id": "sleepy",
+      "label": "Sleepy"
+    },
+    {
+      "id": "surprised",
+      "label": "Surprised"
+    }
+  ],
+  "animations": {
+    "idle": {
+      "frameCount": 4,
+      "loop": true,
+      "durationsMs": [
+        520,
+        220,
+        460,
+        160
+      ]
+    },
+    "greet": {
+      "frameCount": 4,
+      "loop": false,
+      "durationsMs": [
+        180,
+        180,
+        180,
+        220
+      ]
+    },
+    "dance": {
+      "frameCount": 6,
+      "loop": false,
+      "durationsMs": [
+        120,
+        110,
+        150,
+        120,
+        130,
+        230
+      ]
+    }
+  },
+  "variants": [
+    {
+      "coat": "ember",
+      "outfit": "bandana",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 0,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 0,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 0,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 72,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 72,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 72,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 72,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 144,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "ember",
+      "outfit": "beanie",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 216,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 216,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 216,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 216,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 288,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 288,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 288,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 288,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 360,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "ember",
+      "outfit": "scarf",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 432,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 432,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 432,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 432,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 504,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 504,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 504,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 504,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 576,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "ember",
+      "outfit": "none",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 648,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 648,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 648,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 648,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 720,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 720,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 720,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 720,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 792,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "fern",
+      "outfit": "bandana",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 864,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 864,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 864,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 864,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 936,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 936,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 936,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 936,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 1008,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "fern",
+      "outfit": "beanie",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1080,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 1080,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 1080,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 1080,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1152,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1152,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1152,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1152,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 1224,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "fern",
+      "outfit": "scarf",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1296,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 1296,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 1296,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 1296,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1368,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1368,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1368,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1368,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 1440,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "fern",
+      "outfit": "none",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1512,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 1512,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 1512,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 1512,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1584,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1584,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1584,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1584,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 1656,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "harbor",
+      "outfit": "bandana",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1728,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 1728,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 1728,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 1728,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1800,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1800,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1800,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1800,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 1872,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "harbor",
+      "outfit": "beanie",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 1944,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 1944,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 1944,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 1944,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2016,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2016,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2016,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2016,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 2088,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "harbor",
+      "outfit": "scarf",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2160,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 2160,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 2160,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 2160,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2232,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2232,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2232,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2232,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 2304,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "harbor",
+      "outfit": "none",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2376,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 2376,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 2376,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 2376,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2448,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2448,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2448,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2448,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 2520,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "dusk",
+      "outfit": "bandana",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2592,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 2592,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 2592,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 2592,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2664,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2664,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2664,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2664,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 2736,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "dusk",
+      "outfit": "beanie",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2808,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 2808,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 2808,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 2808,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2880,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2880,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2880,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2880,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 2952,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "dusk",
+      "outfit": "scarf",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3024,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 3024,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 3024,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 3024,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3096,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 3096,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 3096,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 3096,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 3168,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "coat": "dusk",
+      "outfit": "none",
+      "animations": {
+        "idle": {
+          "loop": true,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3240,
+              "width": 72,
+              "height": 72,
+              "durationMs": 520,
+              "emotion": "neutral"
+            },
+            {
+              "x": 72,
+              "y": 3240,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "neutral"
+            },
+            {
+              "x": 144,
+              "y": 3240,
+              "width": 72,
+              "height": 72,
+              "durationMs": 460,
+              "emotion": "neutral"
+            },
+            {
+              "x": 216,
+              "y": 3240,
+              "width": 72,
+              "height": 72,
+              "durationMs": 160,
+              "emotion": "neutral",
+              "blink": true
+            }
+          ]
+        },
+        "greet": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3312,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 3312,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 3312,
+              "width": 72,
+              "height": 72,
+              "durationMs": 180,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 3312,
+              "width": 72,
+              "height": 72,
+              "durationMs": 220,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "dance": {
+          "loop": false,
+          "frames": [
+            {
+              "x": 0,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 72,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 110,
+              "emotion": "happy"
+            },
+            {
+              "x": 144,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 150,
+              "emotion": "happy"
+            },
+            {
+              "x": 216,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 120,
+              "emotion": "happy"
+            },
+            {
+              "x": 288,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 130,
+              "emotion": "happy"
+            },
+            {
+              "x": 360,
+              "y": 3384,
+              "width": 72,
+              "height": 72,
+              "durationMs": 230,
+              "emotion": "neutral"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

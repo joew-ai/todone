@@ -1,0 +1,2262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#143d2e" />
+    <title>Field Companion · interactive Todone mockup</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bark: #2e2925;
+        --muted: #6f675f;
+        --secondary: #504943;
+        --forest: #1f563f;
+        --deep: #143d2e;
+        --canvas: #f6f1e8;
+        --paper: #fffcf6;
+        --line: #dbd0c1;
+        --focus: #216f4f;
+        --profile-cap: #a95132;
+        --profile-coat: #d9793b;
+        --profile-soft: #f2bc8e;
+        --profile-wash: #f8e5d6;
+        --profile-deep: #7a3b23;
+        --font:
+          Avenir Next, Avenir, Segoe UI, Inter, system-ui, -apple-system, BlinkMacSystemFont,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background: #e9e1d3;
+        color: var(--bark);
+        font-family: var(--font);
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .app-shell :focus-visible {
+        outline-color: var(--focus);
+      }
+      .app-header :focus-visible {
+        outline-color: var(--paper);
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .app-shell {
+        position: relative;
+        display: flex;
+        min-height: 100svh;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--canvas);
+      }
+      .app-header {
+        display: flex;
+        min-height: 62px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 14px;
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 20px;
+        font-weight: 760;
+        letter-spacing: -0.025em;
+      }
+      .brand svg {
+        width: 24px;
+        height: 24px;
+        flex: none;
+      }
+      .account-btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 11px 4px 4px;
+        border: 1px solid rgb(255 252 246 / 0.36);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.09);
+        color: var(--paper);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .account-btn:active {
+        background: rgb(255 252 246 / 0.17);
+      }
+      .account-avatar {
+        display: block;
+        width: 36px;
+        height: 36px;
+        flex: none;
+        overflow: hidden;
+        border: 2px solid rgb(255 252 246 / 0.45);
+        border-radius: 50%;
+        background-color: var(--profile-wash);
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .account-chevron {
+        width: 14px;
+        height: 14px;
+        opacity: 0.8;
+      }
+      .app-main {
+        flex: 1;
+        padding: 16px 14px 22px;
+      }
+      .page-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        color: var(--deep);
+        font-size: 28px;
+        font-weight: 770;
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+      }
+      .date-line {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .count-pill {
+        flex: none;
+        min-height: 30px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--deep);
+        font-size: 12px;
+        font-weight: 750;
+        white-space: nowrap;
+      }
+      .perch {
+        position: relative;
+        display: flex;
+        min-height: 160px;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 12px;
+        padding: 8px 4px 8px 16px;
+        overflow: hidden;
+        border: 1px solid color-mix(in srgb, var(--profile-cap) 24%, var(--paper));
+        border-radius: 22px;
+        background:
+          radial-gradient(circle at 88% 18%, var(--profile-soft), transparent 44%),
+          linear-gradient(135deg, var(--profile-wash), color-mix(in srgb, var(--profile-wash) 72%, white));
+      }
+      .perch-copy {
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+        flex: 1;
+      }
+      .perch-kicker {
+        margin-bottom: 4px;
+        color: var(--profile-deep);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.085em;
+        text-transform: uppercase;
+      }
+      .perch-greeting {
+        min-height: 44px;
+        color: var(--bark);
+        font-size: 15px;
+        font-weight: 620;
+        line-height: 1.32;
+      }
+      .pixel-sprite {
+        display: block;
+        flex: none;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .perch-pet-btn {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: 144px;
+        height: 144px;
+        flex: 0 0 144px;
+        overflow: hidden;
+        padding: 0;
+        border: 0;
+        border-radius: 24px;
+        background: transparent;
+        cursor: pointer;
+      }
+      .pet-shadow {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        width: 68px;
+        height: 9px;
+        border-radius: 50%;
+        background: rgb(76 49 29 / 0.15);
+        transform: translateX(-50%);
+      }
+      .perch-pet-btn .pixel-sprite {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      .view-switch {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 12px;
+        padding: 4px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--line) 42%, transparent);
+      }
+      .view-btn {
+        display: inline-flex;
+        min-height: 44px;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 730;
+        cursor: pointer;
+      }
+      .view-btn[aria-pressed="true"] {
+        background: var(--deep);
+        color: var(--paper);
+        box-shadow: 0 2px 7px rgb(20 42 30 / 0.2);
+      }
+      .view-count {
+        display: inline-grid;
+        min-width: 19px;
+        height: 19px;
+        place-items: center;
+        padding: 0 5px;
+        border-radius: 99px;
+        background: rgb(255 252 246 / 0.17);
+        font-size: 11px;
+        line-height: 1;
+      }
+      .view-btn[aria-pressed="false"] .view-count {
+        background: rgb(46 41 37 / 0.08);
+        color: var(--secondary);
+      }
+      .todo-list {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .todo-card {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--paper);
+        box-shadow: 0 5px 15px rgb(57 43 30 / 0.08);
+        transition:
+          opacity 0.25s ease,
+          transform 0.25s ease;
+      }
+      .todo-card__cap {
+        display: flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 11px 0 8px;
+        background: var(--card-cap);
+      }
+      .cap-left {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px;
+      }
+      .cap-chip-btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+      .chip {
+        display: inline-flex;
+        min-height: 26px;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.94);
+        color: var(--bark);
+        font-size: 11px;
+        font-weight: 760;
+        letter-spacing: 0.025em;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .chip--due {
+        background: rgb(255 252 246 / 0.84);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .chip-dot {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px rgb(46 41 37 / 0.12);
+      }
+      .card-pet-mark {
+        display: block;
+        flex: none;
+        overflow: hidden;
+        border-radius: 50%;
+        background-color: rgb(255 252 246 / 0.94);
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .todo-card__body {
+        position: relative;
+        padding: 12px 12px 12px 16px;
+      }
+      .todo-card__title {
+        min-height: 22px;
+        padding-right: 56px;
+        color: var(--bark);
+        font-size: 17px;
+        font-weight: 720;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
+      }
+      .todo-card__footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 11px;
+      }
+      .done-btn {
+        display: inline-flex;
+        min-width: 92px;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--forest);
+        color: var(--paper);
+        font-size: 13px;
+        font-weight: 760;
+        cursor: pointer;
+      }
+      .done-btn svg {
+        width: 17px;
+        height: 17px;
+      }
+      .done-btn:active {
+        background: var(--deep);
+      }
+      .done-btn:disabled {
+        opacity: 0.78;
+        cursor: default;
+      }
+      .more-btn {
+        display: grid;
+        width: 44px;
+        height: 44px;
+        flex: none;
+        place-items: center;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--paper);
+        color: var(--secondary);
+        cursor: pointer;
+      }
+      .more-btn svg {
+        width: 19px;
+        height: 19px;
+      }
+      .more-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .todo-card.is-settled .more-btn {
+        visibility: hidden;
+        opacity: 0;
+      }
+      .card-stamp {
+        position: absolute;
+        top: 11px;
+        right: 14px;
+        display: grid;
+        width: 46px;
+        height: 46px;
+        place-items: center;
+        border: 2px solid var(--card-deep);
+        border-radius: 50%;
+        color: var(--card-deep);
+        opacity: 0;
+        pointer-events: none;
+        transform: rotate(var(--stamp-rotate, -7deg));
+      }
+      .card-stamp::after {
+        position: absolute;
+        inset: 3px;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        content: '';
+        opacity: 0.35;
+      }
+      .card-stamp svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+      }
+      .card-stamp.is-visible {
+        animation: stamp-press 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+      }
+      .todo-card.is-history .card-stamp {
+        opacity: 1;
+        transform: rotate(var(--stamp-rotate, -7deg));
+      }
+      @keyframes stamp-press {
+        0% {
+          opacity: 0;
+          transform: rotate(calc(var(--stamp-rotate, -7deg) - 7deg)) scale(1.55);
+        }
+        55% {
+          opacity: 1;
+          transform: rotate(var(--stamp-rotate, -7deg)) scale(0.9);
+        }
+        100% {
+          opacity: 1;
+          transform: rotate(var(--stamp-rotate, -7deg)) scale(1);
+        }
+      }
+      .todo-card.is-saving {
+        opacity: 0.92;
+      }
+      .todo-card.is-settled {
+        opacity: 0.86;
+        box-shadow: none;
+      }
+      .todo-card.is-settled .todo-card__cap {
+        filter: saturate(0.65);
+        opacity: 0.72;
+      }
+      .todo-card.is-settled .todo-card__title {
+        color: var(--secondary);
+      }
+      .todo-card.is-leaving {
+        opacity: 0;
+        transform: scale(0.985);
+      }
+      .todo-card.is-history {
+        box-shadow: none;
+      }
+      .completed-label {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 6px;
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 730;
+      }
+      .completed-label svg {
+        width: 17px;
+        height: 17px;
+        color: var(--forest);
+      }
+      .empty-state {
+        display: grid;
+        justify-items: center;
+        gap: 7px;
+        padding: 22px 18px 18px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: var(--paper);
+        text-align: center;
+      }
+      .empty-state .pixel-sprite {
+        display: block;
+      }
+      .empty-state h2 {
+        color: var(--deep);
+        font-size: 18px;
+        font-weight: 760;
+      }
+      .empty-copy {
+        max-width: 26ch;
+        color: var(--secondary);
+        font-size: 13.5px;
+        line-height: 1.45;
+      }
+      .link-btn {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 0;
+        background: transparent;
+        color: var(--deep);
+        font-size: 13px;
+        font-weight: 760;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .mock-tools {
+        width: min(100%, 430px);
+        margin: 0 auto;
+        padding: 0 14px 30px;
+      }
+      .mock-hint {
+        margin: 0 0 8px;
+        color: var(--secondary);
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+      .mock-hint strong {
+        color: var(--bark);
+      }
+      .mock-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .mock-btn {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid #c8bbaa;
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.78);
+        color: var(--deep);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .mock-btn:active {
+        background: var(--paper);
+      }
+      dialog.sheet-dialog {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        max-width: none;
+        height: 100dvh;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        overflow: hidden;
+      }
+      dialog.sheet-dialog[open] {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      dialog.sheet-dialog::backdrop {
+        background: rgb(44 38 32 / 0.48);
+      }
+      .sheet {
+        width: min(100%, 440px);
+        max-height: min(90svh, 830px);
+        padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 26px 26px 0 0;
+        background: var(--paper);
+        box-shadow: 0 -16px 44px rgb(31 24 18 / 0.24);
+      }
+      dialog[open] .sheet {
+        animation: sheet-in 0.22s ease-out;
+      }
+      @keyframes sheet-in {
+        from {
+          opacity: 0.65;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .sheet-handle {
+        width: 40px;
+        height: 4px;
+        margin: 0 auto 10px;
+        border-radius: 99px;
+        background: var(--line);
+      }
+      .sheet-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .eyebrow {
+        margin-bottom: 3px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .sheet-title {
+        color: var(--deep);
+        font-size: 23px;
+        font-weight: 780;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+      }
+      .icon-close {
+        display: grid;
+        width: 44px;
+        height: 44px;
+        flex: none;
+        place-items: center;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--paper);
+        color: var(--secondary);
+        cursor: pointer;
+      }
+      .icon-close svg {
+        width: 19px;
+        height: 19px;
+      }
+      .helper {
+        margin: 0 0 12px;
+        color: var(--secondary);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .studio-preview {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+        padding: 8px 12px 8px 4px;
+        border: 1px solid color-mix(in srgb, var(--studio-cap, var(--profile-cap)) 22%, var(--paper));
+        border-radius: 20px;
+        background:
+          radial-gradient(
+            circle at 24% 25%,
+            var(--studio-soft, var(--profile-soft)),
+            transparent 52%
+          ),
+          var(--studio-wash, var(--profile-wash));
+      }
+      .studio-pet {
+        display: block;
+        flex: none;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .studio-preview-copy {
+        min-width: 0;
+      }
+      .studio-preview-name {
+        color: var(--deep);
+        font-size: 20px;
+        font-weight: 780;
+        letter-spacing: -0.02em;
+        overflow-wrap: anywhere;
+      }
+      .studio-preview-note {
+        margin-top: 5px;
+        color: var(--secondary);
+        font-size: 12.5px;
+        line-height: 1.4;
+      }
+      .field-block {
+        margin-bottom: 14px;
+      }
+      .field-label,
+      .picker-group legend {
+        display: block;
+        margin-bottom: 6px;
+        padding: 0;
+        color: var(--bark);
+        font-size: 13px;
+        font-weight: 760;
+      }
+      .text-input {
+        width: 100%;
+        min-height: 46px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffdf9;
+        color: var(--bark);
+        font-size: 16px;
+      }
+      .text-input[aria-invalid='true'] {
+        border-color: #a44232;
+      }
+      .field-error {
+        min-height: 18px;
+        margin-top: 4px;
+        color: #9b3b2d;
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .picker-group {
+        min-width: 0;
+        margin: 0 0 14px;
+        padding: 0;
+        border: 0;
+      }
+      .species-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .species-option {
+        display: grid;
+        min-height: 78px;
+        place-items: center;
+        gap: 1px;
+        padding: 3px 2px 5px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+        color: var(--secondary);
+        font-size: 11px;
+        font-weight: 730;
+        cursor: pointer;
+      }
+      .pixel-portrait {
+        display: block;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .species-option[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: #fff;
+        color: var(--deep);
+        box-shadow: 0 0 0 2px var(--deep);
+      }
+      .coat-row,
+      .swatch-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .swatch-option {
+        position: relative;
+        display: flex;
+        min-height: 58px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 6px 4px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--paper);
+        color: var(--secondary);
+        font-size: 11px;
+        font-weight: 730;
+        cursor: pointer;
+      }
+      .swatch-option input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .swatch-option:has(input:checked) {
+        border-color: var(--deep);
+        background: #fff;
+        color: var(--deep);
+        box-shadow: 0 0 0 2px var(--deep);
+      }
+      .swatch-option:has(input:focus-visible) {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .swatch-dot {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 2px rgb(255 255 255 / 0.72),
+          0 0 0 1px rgb(46 41 37 / 0.12);
+      }
+      .chip-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .outfit-option {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .outfit-option[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .label-preview {
+        margin-bottom: 14px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--paper);
+      }
+      .label-preview__cap {
+        display: flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 4px;
+        padding: 0 9px;
+        background: var(--preview-cap, #337b8c);
+      }
+      .label-preview__body {
+        padding: 10px 14px 11px;
+      }
+      .label-preview__body p {
+        color: var(--secondary);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .sheet-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+      .btn-secondary,
+      .btn-primary {
+        min-height: 46px;
+        padding: 0 16px;
+        border-radius: 999px;
+        font-size: 13.5px;
+        font-weight: 760;
+        cursor: pointer;
+      }
+      .btn-secondary {
+        border: 1px solid var(--line);
+        background: var(--paper);
+        color: var(--secondary);
+      }
+      .btn-primary {
+        border: 1px solid var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .btn-primary:active {
+        background: var(--forest);
+      }
+      .sheet-copy {
+        color: var(--secondary);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .toast {
+        position: fixed;
+        z-index: 50;
+        right: 16px;
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        left: 16px;
+        width: fit-content;
+        max-width: calc(100vw - 32px);
+        margin-inline: auto;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: var(--deep);
+        color: var(--paper);
+        font-size: 13px;
+        font-weight: 720;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      @media (min-width: 520px) {
+        body {
+          padding: 28px 0;
+          background:
+            radial-gradient(circle at 15% 10%, rgb(255 252 246 / 0.55), transparent 34%),
+            radial-gradient(circle at 85% 90%, rgb(47 110 134 / 0.08), transparent 40%), #e9e1d3;
+        }
+        .app-shell {
+          width: 430px;
+          min-height: 860px;
+          margin: 0 auto;
+          border: 8px solid #1c352a;
+          border-radius: 38px;
+          box-shadow:
+            0 28px 70px rgb(54 43 31 / 0.22),
+            0 0 0 1px rgb(255 252 246 / 0.25);
+        }
+        .mock-tools {
+          margin-top: 14px;
+        }
+        .sheet {
+          margin-bottom: 0;
+          border-radius: 26px 26px 0 0;
+        }
+      }
+      @media (max-width: 359px) {
+        .app-main {
+          padding-inline: 10px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .account-btn {
+          padding-right: 8px;
+        }
+        .perch {
+          padding-left: 12px;
+        }
+        .perch-greeting {
+          font-size: 14px;
+        }
+        .species-option {
+          min-height: 72px;
+          font-size: 10px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+        .card-stamp.is-visible {
+          animation: none !important;
+          opacity: 1;
+          transform: rotate(var(--stamp-rotate, -7deg));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell" id="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3.2 19.5 9.1 9.4l4 5.7 2.1-3 5.6 7.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M16.1 3.8v9.2M16.1 3.8l4.4 1.8-4.4 2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>Todone</span>
+        </div>
+        <button
+          type="button"
+          class="account-btn"
+          id="account-btn"
+          aria-haspopup="dialog"
+          aria-label="Edit Maya's companion"
+        >
+          <span class="account-avatar" id="account-avatar" aria-hidden="true"></span>
+          <span id="account-name">Maya</span>
+          <svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m7 10 5 5 5-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </header>
+
+      <main class="app-main">
+        <div class="page-head">
+          <div>
+            <h1 id="page-heading" tabindex="-1">My Todos</h1>
+            <p class="date-line" id="date-line">Tuesday, May 20</p>
+          </div>
+          <span class="count-pill" id="count-pill">3 to go</span>
+        </div>
+
+        <section class="perch" aria-label="Your companion">
+          <div class="perch-copy">
+            <p class="perch-kicker" id="perch-kicker">Ember is ready</p>
+            <p class="perch-greeting" id="perch-greeting"></p>
+          </div>
+          <button
+            type="button"
+            class="perch-pet-btn"
+            id="perch-pet-btn"
+            aria-label="Make Ember dance"
+          >
+            <span class="pet-shadow" aria-hidden="true"></span>
+            <span class="pixel-sprite" id="header-pet-wrap" aria-hidden="true"></span>
+          </button>
+        </section>
+
+        <div class="view-switch" role="group" aria-label="Todo view">
+          <button type="button" class="view-btn" id="today-tab" aria-pressed="true">
+            Today <span class="view-count" id="today-count">3</span>
+          </button>
+          <button type="button" class="view-btn" id="history-tab" aria-pressed="false">
+            History <span class="view-count" id="history-count">0</span>
+          </button>
+        </div>
+
+        <p class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="todo-list-container"></div>
+      </main>
+    </div>
+
+    <aside class="mock-tools" aria-label="Mockup controls">
+      <p class="mock-hint">
+        <strong>Try it:</strong> tap Done to celebrate, tap a label chip to recolor it, tap the pet
+        to dance, or tap Maya’s avatar to edit your companion.
+      </p>
+      <div class="mock-buttons">
+        <button type="button" class="mock-btn" id="next-day-btn">Preview next day</button>
+        <button type="button" class="mock-btn" id="reset-demo-btn">Reset mockup</button>
+      </div>
+    </aside>
+
+    <dialog class="sheet-dialog" id="label-dialog" aria-labelledby="label-dialog-title">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <div>
+            <p class="eyebrow">Label color</p>
+            <h2 class="sheet-title" id="label-dialog-title" tabindex="-1">Pets</h2>
+          </div>
+          <button type="button" class="icon-close" data-close aria-label="Close label color">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m6 6 12 12M18 6 6 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="label-preview" id="label-preview" aria-hidden="true">
+          <div class="label-preview__cap" id="label-preview-cap">
+            <span class="chip" id="label-preview-chip">
+              <span class="chip-dot" id="label-preview-dot"></span>
+              <span id="label-preview-name">Pets</span>
+            </span>
+          </div>
+          <div class="label-preview__body">
+            <p>Every card using this label picks up the new color right away.</p>
+          </div>
+        </div>
+        <fieldset class="picker-group">
+          <legend>Choose a color</legend>
+          <div class="swatch-grid" id="label-swatches"></div>
+        </fieldset>
+        <div class="sheet-actions">
+          <button type="button" class="btn-secondary" data-close>Cancel</button>
+          <button type="button" class="btn-primary" id="save-label-color">Save color</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet-dialog" id="studio-dialog" aria-labelledby="studio-dialog-title">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <div>
+            <p class="eyebrow">Profile &amp; companion</p>
+            <h2 class="sheet-title" id="studio-dialog-title" tabindex="-1">Your buddy</h2>
+          </div>
+          <button type="button" class="icon-close" data-close aria-label="Close companion editor">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m6 6 12 12M18 6 6 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="studio-preview" id="studio-preview">
+          <span class="pixel-sprite studio-pet" id="studio-pet" aria-hidden="true"></span>
+          <div class="studio-preview-copy">
+            <p class="studio-preview-name" id="studio-preview-name">Ember</p>
+            <p class="studio-preview-note">
+              Profile color follows the coat.
+            </p>
+          </div>
+        </div>
+        <div class="field-block">
+          <label class="field-label" for="pet-name">Companion name</label>
+          <input
+            class="text-input"
+            id="pet-name"
+            name="pet-name"
+            type="text"
+            maxlength="24"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="pet-name-error"
+          />
+          <p class="field-error" id="pet-name-error" role="alert"></p>
+        </div>
+        <fieldset class="picker-group">
+          <legend>Companion</legend>
+          <div class="species-grid" id="species-grid"></div>
+        </fieldset>
+        <fieldset class="picker-group">
+          <legend>Coat</legend>
+          <div class="coat-row" id="coat-row"></div>
+        </fieldset>
+        <fieldset class="picker-group">
+          <legend>Outfit</legend>
+          <div class="chip-options" id="outfit-row"></div>
+        </fieldset>
+        <div class="sheet-actions">
+          <button type="button" class="btn-secondary" data-close>Cancel</button>
+          <button type="button" class="btn-primary" id="save-studio">Save companion</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <div>
+            <p class="eyebrow">Task actions</p>
+            <h2 class="sheet-title" id="task-dialog-title" tabindex="-1">Feed the dog</h2>
+          </div>
+          <button type="button" class="icon-close" data-close aria-label="Close task actions">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m6 6 12 12M18 6 6 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <p class="sheet-copy">Finish this Todo and your companion will celebrate with you.</p>
+        <div class="sheet-actions">
+          <button type="button" class="btn-secondary" data-close>Close</button>
+          <button type="button" class="btn-primary" id="task-mark-done">Mark done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const COLORS = {
+        ember: {
+          name: 'Ember',
+          cap: '#b85c3f',
+          coat: '#d9793b',
+          soft: '#f2bc8e',
+          wash: '#f8e5d6',
+          deep: '#7a3b23',
+          line: '#e5c5b0',
+        },
+        marigold: {
+          name: 'Marigold',
+          cap: '#966300',
+          coat: '#d6a039',
+          soft: '#f0d08a',
+          wash: '#f8edd2',
+          deep: '#654300',
+          line: '#e5d3a8',
+        },
+        harbor: {
+          name: 'Harbor',
+          cap: '#337b8c',
+          coat: '#4c9bb4',
+          soft: '#acd7e3',
+          wash: '#e2f0f4',
+          deep: '#1e4b5b',
+          line: '#bfd8df',
+        },
+        fern: {
+          name: 'Fern',
+          cap: '#4d7c3f',
+          coat: '#6f9c51',
+          soft: '#b9d39f',
+          wash: '#eaf1dd',
+          deep: '#315026',
+          line: '#c8d8b7',
+        },
+        dusk: {
+          name: 'Dusk',
+          cap: '#76507a',
+          coat: '#9a74a0',
+          soft: '#d2bad7',
+          wash: '#eee3f0',
+          deep: '#4c334f',
+          line: '#d3c2d5',
+        },
+        berry: {
+          name: 'Berry',
+          cap: '#983b5d',
+          coat: '#b85d7f',
+          soft: '#e3b4c4',
+          wash: '#f4e1e9',
+          deep: '#64263d',
+          line: '#d9bcc8',
+        },
+        lake: {
+          name: 'Lake',
+          cap: '#2f6e86',
+          coat: '#4e9bb0',
+          soft: '#afd8e1',
+          wash: '#e2eff3',
+          deep: '#1d4758',
+          line: '#bcd5dd',
+        },
+        pine: {
+          name: 'Pine',
+          cap: '#2f6b4f',
+          coat: '#4f8b6b',
+          soft: '#b3d1bf',
+          wash: '#e5efe8',
+          deep: '#1d4634',
+          line: '#bfd2c5',
+        },
+        cedar: {
+          name: 'Cedar',
+          cap: '#8a5a44',
+          coat: '#a56a4c',
+          soft: '#d6ad96',
+          wash: '#f2e4db',
+          deep: '#59392b',
+          line: '#d6c0b4',
+        },
+        stone: {
+          name: 'Stone',
+          cap: '#5d5c6d',
+          coat: '#838394',
+          soft: '#b0afbd',
+          wash: '#ecebf0',
+          deep: '#3b3a48',
+          line: '#cdccd5',
+        },
+      };
+
+      const LABEL_COLOR_IDS = [
+        'harbor',
+        'marigold',
+        'fern',
+        'berry',
+        'dusk',
+        'ember',
+        'lake',
+        'pine',
+      ];
+
+      const PETS = {
+        fox: {
+          label: 'Fox',
+          defaultName: 'Ember',
+          dance: 'hop',
+          stamp: 'leaf',
+          coats: ['ember', 'fern', 'harbor', 'dusk'],
+          greetings: [
+            'I saved you the sunny spot.',
+            "One thing at a time. I'll wait.",
+            "Let's take the scenic route today.",
+            "I've got my listening ears on.",
+            'A small start still counts.',
+            "You bring the plan; I'll bring the tail.",
+            'I found a nice patch of calm for us.',
+            'We can take this one step at a time.',
+            "I'm glad it's you and me today.",
+            "Let's see what today brings.",
+            'A little progress looks good on you.',
+            "I'll be right here when you're ready.",
+          ],
+        },
+        kaiju: {
+          label: 'Kaiju',
+          defaultName: 'Mossback',
+          dance: 'stomp',
+          stamp: 'footprint',
+          coats: ['fern', 'harbor', 'dusk', 'marigold'],
+          greetings: [
+            'Small steps still make big stomps.',
+            'I brought my bravest face.',
+            'We can do the next thing together.',
+            'A gentle stomp is still a stomp.',
+            "I'm saving you a seat in the sun.",
+            "Let's grow one good thing today.",
+            'Big feelings, tiny arms, steady heart.',
+            "I'm cheering in my loudest inside voice.",
+            'One thing at a time, and then a snack.',
+            'You make the day feel bigger.',
+            "I've got a pocketful of courage for you.",
+            "Let's make a little room for wonder.",
+          ],
+        },
+        cat: {
+          label: 'Cat',
+          defaultName: 'Mochi',
+          dance: 'sway',
+          stamp: 'paw',
+          coats: ['stone', 'dusk', 'harbor', 'marigold'],
+          greetings: [
+            "I'll supervise from here.",
+            'A slow start is still a start.',
+            'One small thing, then a stretch.',
+            'I found the warmest spot for us.',
+            "No rush. I've got nine lives' worth of patience.",
+            "You do the doing; I'll do the lounging.",
+            "Let's keep it simple today.",
+            "I'm curled up nearby if you need me.",
+            'A quiet win is still a win.',
+            "You're doing better than you think.",
+            "Let's take this one purr at a time.",
+            'I approve of this plan. Mostly.',
+          ],
+        },
+        dog: {
+          label: 'Dog',
+          defaultName: 'Biscuit',
+          dance: 'hop',
+          stamp: 'bone',
+          coats: ['marigold', 'ember', 'harbor', 'fern'],
+          greetings: [
+            "Tail's already wagging.",
+            "I'm right here. Let's go.",
+            'One task, then a little trot.',
+            'I believe in you—and in snacks.',
+            "Let's fetch the next thing together.",
+            "You've got this. I've got the enthusiasm.",
+            'A good day starts with a hello.',
+            "I'll carry the good mood.",
+            'Step by step, side by side.',
+            'Something good is about to happen.',
+            "I'm ready when you are.",
+            "Let's make today a good one.",
+          ],
+        },
+        bison: {
+          label: 'Bison',
+          defaultName: 'Bramble',
+          dance: 'stomp',
+          stamp: 'hoof',
+          coats: ['cedar', 'dusk', 'fern', 'harbor'],
+          greetings: [
+            'Steady and sturdy today.',
+            "No rush. We'll get there.",
+            'A calm start makes a good day.',
+            'Big things are built one small step at a time.',
+            "I'll stand right here beside you.",
+            'Quiet strength counts too.',
+            "Let's take the long way if it's nicer.",
+            "You don't have to carry it all at once.",
+            'A warm heart and a slow breath.',
+            "We've got plenty of room to grow.",
+            'One steady step is enough for now.',
+            "I'm glad to share the trail with you.",
+          ],
+        },
+      };
+
+      const OUTFIT_OPTIONS = [
+        { id: 'bandana', label: 'Trail bandana' },
+        { id: 'beanie', label: 'Camp beanie' },
+        { id: 'scarf', label: 'Pine scarf' },
+        { id: 'none', label: 'No outfit' },
+      ];
+
+      const INITIAL_LABELS = [
+        { id: 'pets', name: 'Pets', color: 'harbor' },
+        { id: 'home', name: 'Home', color: 'marigold' },
+      ];
+
+      const INITIAL_TODOS = [
+        { id: 'feed-dog', title: 'Feed the dog', labelId: 'pets', due: 'Today', status: 'active' },
+        {
+          id: 'recycling',
+          title: 'Take out recycling',
+          labelId: 'home',
+          due: 'Today',
+          status: 'active',
+        },
+        {
+          id: 'piano',
+          title: 'Practice piano',
+          labelId: null,
+          due: 'Routines · Daily',
+          status: 'active',
+        },
+      ];
+
+      const state = {
+        pet: { species: 'fox', name: 'Ember', coat: 'ember', outfit: 'bandana' },
+        memberName: 'Maya',
+        labels: INITIAL_LABELS.map((label) => ({ ...label })),
+        todos: INITIAL_TODOS.map((todo) => ({ ...todo })),
+        view: 'today',
+        dayOffset: 0,
+      };
+
+      const completing = new Set();
+      let labelDialogState = null;
+      let studioDraft = null;
+      let taskDialogTodoId = null;
+      let toastTimer = null;
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function hashNumber(value) {
+        let hash = 0;
+        for (const char of String(value)) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+        return hash;
+      }
+
+      const PIXEL_OUTFITS = OUTFIT_OPTIONS.map((option) => option.id);
+      const PIXEL_ANIM_ROW = { idle: 0, greet: 1, dance: 2 };
+      const PIXEL_ATLAS = { width: 432, height: 3456, cell: 72, rowsPerVariant: 3 };
+      const PORTRAIT_CROP = { x: 18, y: 4, size: 36 };
+      const THUMB_CROP = { x: 16, y: 4, size: 40 };
+      const SPRITE_DURATIONS = {
+        fox: {
+          idle: [520, 220, 460, 160],
+          greet: [180, 180, 180, 220],
+          dance: [110, 100, 140, 110, 120, 220],
+        },
+        kaiju: {
+          idle: [520, 220, 460, 160],
+          greet: [180, 180, 180, 220],
+          dance: [140, 110, 150, 130, 120, 230],
+        },
+        cat: {
+          idle: [520, 220, 460, 160],
+          greet: [180, 180, 180, 220],
+          dance: [130, 120, 140, 120, 120, 220],
+        },
+        dog: {
+          idle: [520, 220, 460, 160],
+          greet: [180, 180, 180, 220],
+          dance: [110, 100, 140, 110, 120, 220],
+        },
+        bison: {
+          idle: [520, 220, 460, 160],
+          greet: [180, 180, 180, 220],
+          dance: [140, 110, 150, 130, 120, 230],
+        },
+      };
+      let headerAnimator = null;
+      let studioAnimator = null;
+      const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+      function atlasUrl(species) {
+        return `../../../shared/pet/packs/${species}/pixel/spritesheet.png`;
+      }
+
+      function spriteStyle(spec) {
+        const pet = PETS[spec.species] || PETS.fox;
+        let coatIndex = pet.coats.indexOf(spec.coat);
+        if (coatIndex < 0) coatIndex = 0;
+        let outfitIndex = PIXEL_OUTFITS.indexOf(spec.outfit);
+        if (outfitIndex < 0) outfitIndex = PIXEL_OUTFITS.length - 1;
+        const anim = spec.anim || 'idle';
+        const frame = spec.frame || 0;
+        const variant = coatIndex * PIXEL_OUTFITS.length + outfitIndex;
+        const row = variant * PIXEL_ATLAS.rowsPerVariant + PIXEL_ANIM_ROW[anim];
+        const sourceX = frame * PIXEL_ATLAS.cell;
+        const sourceY = row * PIXEL_ATLAS.cell;
+        const crop = spec.crop || null;
+        if (crop) {
+          return {
+            width: crop.size,
+            height: crop.size,
+            backgroundImage: `url('${atlasUrl(spec.species)}')`,
+            backgroundSize: `${PIXEL_ATLAS.width}px ${PIXEL_ATLAS.height}px`,
+            backgroundPosition: `-${sourceX + crop.x}px -${sourceY + crop.y}px`,
+          };
+        }
+        const scale = spec.scale || 1;
+        return {
+          width: PIXEL_ATLAS.cell * scale,
+          height: PIXEL_ATLAS.cell * scale,
+          backgroundImage: `url('${atlasUrl(spec.species)}')`,
+          backgroundSize: `${PIXEL_ATLAS.width * scale}px ${PIXEL_ATLAS.height * scale}px`,
+          backgroundPosition: `-${sourceX * scale}px -${sourceY * scale}px`,
+        };
+      }
+
+      function applySprite(element, spec) {
+        if (!element) return;
+        const style = spriteStyle(spec);
+        element.style.width = `${style.width}px`;
+        element.style.height = `${style.height}px`;
+        element.style.backgroundImage = style.backgroundImage;
+        element.style.backgroundSize = style.backgroundSize;
+        element.style.backgroundPosition = style.backgroundPosition;
+      }
+
+      function spriteMarkup(spec, extraClass = '') {
+        const style = spriteStyle(spec);
+        return `<span class="pixel-sprite ${extraClass}" aria-hidden="true" style="width:${style.width}px;height:${style.height}px;background-image:${style.backgroundImage};background-size:${style.backgroundSize};background-position:${style.backgroundPosition}"></span>`;
+      }
+
+      function createSpriteAnimator(element, spec) {
+        let timer = null;
+        let token = 0;
+        function stop() {
+          token += 1;
+          if (timer !== null) {
+            globalThis.clearTimeout(timer);
+            timer = null;
+          }
+        }
+        function play(anim, options = {}) {
+          stop();
+          const myToken = token;
+          const frames = SPRITE_DURATIONS[spec.species][anim];
+          const loop = options.loop === true;
+          const frameAt = (index) => {
+            if (myToken !== token) return;
+            applySprite(element, { ...spec, anim, frame: index });
+            timer = globalThis.setTimeout(
+              () => {
+                if (myToken !== token) return;
+                const next = index + 1;
+                if (next < frames.length) frameAt(next);
+                else if (loop) frameAt(0);
+                else play('idle', { loop: true });
+              },
+              frames[index],
+            );
+          };
+          if (reducedMotion?.matches) {
+            applySprite(element, { ...spec, anim: 'idle', frame: 0 });
+            return;
+          }
+          frameAt(0);
+        }
+        return { play, stop };
+      }
+
+      function stampSvg(type) {
+        const marks = {
+          leaf: `<path d="M20 4.5C12.9 4.4 7.4 7.8 5.4 13.2c-1 2.7-.5 5 .1 6.2 1.2.5 3.6 1.1 6.3.1 5.5-2 8.6-7.5 8.5-14.4-.2-.4-.2-.6-.3-.6Z"/><path d="M4.8 20.5c2.5-4.9 5.9-8 10.9-10.2" fill="none" stroke="var(--paper)" stroke-width="1.7" stroke-linecap="round" opacity=".9"/>`,
+          footprint: `<path d="M12 10c3.2 0 5.5 2.3 5.5 5.3 0 2.7-2.2 4.2-5.5 4.2s-5.5-1.5-5.5-4.2C6.5 12.3 8.8 10 12 10Z"/><path d="M5 8.2c0-1.6 1.2-2.8 2.4-2.8 1 0 1.7.9 1.5 2.1-.2 1.5-1.2 2.6-2.3 2.6C5.6 10.1 5 9.3 5 8.2Z"/><path d="M9.5 4.6c.2-1.5 1.3-2.4 2.5-2.4 1.2 0 2.2 1 2.3 2.5.1 1.5-.8 2.7-2.2 2.7-1.2 0-2.4-1.2-2.6-2.8Z"/><path d="M14.7 8.2c-.2-1.2.5-2.1 1.5-2.1 1.2 0 2.4 1.2 2.4 2.8 0 1.1-.6 1.9-1.6 1.9-1.1 0-2.1-1.1-2.3-2.6Z"/>`,
+          paw: `<path d="M12 10.4c3 0 5.2 2.1 5.2 4.8 0 2.5-2.1 4-5.2 4s-5.2-1.5-5.2-4c0-2.7 2.2-4.8 5.2-4.8Z"/><circle cx="5.9" cy="8.3" r="2.1"/><circle cx="10" cy="5.2" r="2.2"/><circle cx="14.7" cy="5.4" r="2.2"/><circle cx="18.3" cy="8.8" r="2.1"/>`,
+          bone: `<path d="M7.4 8.2a2.4 2.4 0 1 0-2.5 4.2 2.4 2.4 0 1 0 3.3 2.4l7.7-2.1a2.4 2.4 0 1 0 3.1-3.7 2.4 2.4 0 1 0-4.2-2.4L7.4 8.2Z"/>`,
+          hoof: `<path d="M7.2 5.5C4.3 10 4.3 16.5 8.4 19.2c1 .7 2.1.4 2.4-.8.4-1.8.4-4.7 0-6.8-.3-1.6-1.3-4.4-2-5.7-.5-.8-1.2-.9-1.6-.4Z"/><path d="M16.8 5.5c2.9 4.5 2.9 11 1.2 13.7-1 .7-2.1.4-2.4-.8-.4-1.8-.4-4.7 0-6.8.3-1.6 1.3-4.4 2-5.7.5-.8 1.2-.9 1.6-.4Z"/>`,
+        };
+        return marks[type] || marks.paw;
+      }
+
+      function currentDate() {
+        const date = new Date();
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + state.dayOffset);
+        return date;
+      }
+
+      function dateLabel(date = currentDate()) {
+        return new Intl.DateTimeFormat('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+        }).format(date);
+      }
+
+      function dailyGreeting() {
+        const deck = PETS[state.pet.species].greetings;
+        const date = currentDate();
+        const dayNumber = Math.floor(
+          Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000,
+        );
+        const memberOffset = 3;
+        const index = ((dayNumber + memberOffset) % deck.length + deck.length) % deck.length;
+        return deck[index];
+      }
+
+      function applyProfileTone() {
+        const c = COLORS[state.pet.coat];
+        const shell = $('#app-shell');
+        shell.style.setProperty('--profile-cap', c.cap);
+        shell.style.setProperty('--profile-coat', c.coat);
+        shell.style.setProperty('--profile-soft', c.soft);
+        shell.style.setProperty('--profile-wash', c.wash);
+        shell.style.setProperty('--profile-deep', c.deep);
+      }
+
+      function renderHeader() {
+        applySprite($('#account-avatar'), {
+          species: state.pet.species,
+          coat: state.pet.coat,
+          outfit: state.pet.outfit,
+          crop: PORTRAIT_CROP,
+        });
+        $('#account-btn').setAttribute('aria-label', `Edit ${state.memberName}'s companion`);
+        $('#account-name').textContent = state.memberName;
+
+        const petLabel = PETS[state.pet.species].label;
+        $('#perch-kicker').textContent = `${state.pet.name} is ready`;
+        $('#perch-greeting').textContent = dailyGreeting();
+        const petButton = $('#perch-pet-btn');
+        petButton.setAttribute('aria-label', `Make ${state.pet.name} the ${petLabel.toLowerCase()} dance`);
+        const petElement = $('#header-pet-wrap');
+        if (headerAnimator) headerAnimator.stop();
+        headerAnimator = createSpriteAnimator(petElement, {
+          species: state.pet.species,
+          coat: state.pet.coat,
+          outfit: state.pet.outfit,
+          scale: 2,
+        });
+        headerAnimator.play('idle', { loop: true });
+        $('#date-line').textContent = dateLabel();
+      }
+
+      function countActive() {
+        return state.todos.filter((todo) => todo.status === 'active').length;
+      }
+
+      function countDone() {
+        return state.todos.filter((todo) => todo.status === 'done').length;
+      }
+
+      function renderTabsAndCounts() {
+        const active = countActive();
+        const done = countDone();
+        $('#today-tab').setAttribute('aria-pressed', String(state.view === 'today'));
+        $('#history-tab').setAttribute('aria-pressed', String(state.view === 'history'));
+        $('#today-count').textContent = active;
+        $('#history-count').textContent = done;
+        $('#count-pill').textContent = active === 0 ? 'All clear' : `${active} to go`;
+      }
+
+      function resolveCardColor(todo) {
+        if (todo.labelId) {
+          const label = state.labels.find((item) => item.id === todo.labelId);
+          if (label && COLORS[label.color]) return COLORS[label.color];
+        }
+        return COLORS[state.pet.coat];
+      }
+
+      function stampRotation(todoId) {
+        const hash = hashNumber(todoId);
+        return (hash % 11) - 6;
+      }
+
+      function todoCardHtml(todo, history = false) {
+        const label = todo.labelId ? state.labels.find((item) => item.id === todo.labelId) : null;
+        const color = resolveCardColor(todo);
+        const species = state.pet.species;
+        const stamp = PETS[species].stamp;
+        const rotation = stampRotation(todo.id);
+        const style = [
+          `--card-cap:${color.cap}`,
+          `--card-deep:${color.deep}`,
+          `--card-wash:${color.wash}`,
+          `--stamp-rotate:${rotation}deg`,
+        ].join(';');
+        const capLeft = [];
+        if (label) {
+          capLeft.push(`
+            <button type="button" class="cap-chip-btn" data-label-id="${escapeHtml(label.id)}" aria-haspopup="dialog" aria-label="Change color for label ${escapeHtml(label.name)}">
+              <span class="chip">
+                <span class="chip-dot" style="background:${COLORS[label.color].coat}"></span>
+                <span>${escapeHtml(label.name)}</span>
+              </span>
+            </button>`);
+        }
+        capLeft.push(`<span class="chip chip--due">${escapeHtml(todo.due)}</span>`);
+        const footer = history
+          ? `<span class="completed-label">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+               Completed
+             </span>
+             <span></span>`
+          : `<button type="button" class="done-btn" data-done-id="${escapeHtml(todo.id)}" aria-label="Mark ${escapeHtml(todo.title)} done">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+               <span>Done</span>
+             </button>
+             <button type="button" class="more-btn" data-more-id="${escapeHtml(todo.id)}" aria-label="More actions for ${escapeHtml(todo.title)}" aria-haspopup="dialog">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+             </button>`;
+        const stampVisible = history ? ' is-visible' : '';
+        return `
+          <li class="todo-card${history ? ' is-history' : ''}" data-card-id="${escapeHtml(todo.id)}" style="${style}">
+            <div class="todo-card__cap">
+              <div class="cap-left">${capLeft.join('')}</div>
+              ${spriteMarkup({species, coat: state.pet.coat, outfit: state.pet.outfit, crop: PORTRAIT_CROP}, "card-pet-mark")}
+            </div>
+            <div class="todo-card__body">
+              <h2 class="todo-card__title">${escapeHtml(todo.title)}</h2>
+              <span class="card-stamp${stampVisible}" data-stamp aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true">${stampSvg(stamp)}</svg>
+              </span>
+              <div class="todo-card__footer">${footer}</div>
+            </div>
+          </li>`;
+      }
+
+      function renderEmptyState() {
+        const active = state.view === 'today';
+        if (!active) {
+          return `
+            <div class="empty-state">
+              <h2>Nothing finished yet</h2>
+              <p class="empty-copy">Tap Done on a task and it will show up here with its little stamp.</p>
+              <button type="button" class="link-btn" data-switch-today>Back to today’s list</button>
+            </div>`;
+        }
+        return `
+          <div class="empty-state">
+            ${spriteMarkup({species: state.pet.species, coat: state.pet.coat, outfit: state.pet.outfit, scale: 2})}
+            <h2>All clear</h2>
+            <p class="empty-copy">${escapeHtml(state.pet.name)} is pleased. Nothing left on today’s list.</p>
+            <button type="button" class="link-btn" id="empty-reset">Bring the list back</button>
+          </div>`;
+      }
+
+      function renderTodos() {
+        const container = $('#todo-list-container');
+        if (state.view === 'today') {
+          const active = state.todos.filter((todo) => todo.status === 'active');
+          if (!active.length) {
+            container.innerHTML = renderEmptyState();
+            return;
+          }
+          container.innerHTML = `<ul class="todo-list">${active.map((todo) => todoCardHtml(todo)).join('')}</ul>`;
+          return;
+        }
+        const completed = state.todos
+          .filter((todo) => todo.status === 'done')
+          .sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+        if (!completed.length) {
+          container.innerHTML = renderEmptyState();
+          return;
+        }
+        container.innerHTML = `<ul class="todo-list">${completed.map((todo) => todoCardHtml(todo, true)).join('')}</ul>`;
+      }
+
+      function renderAll() {
+        applyProfileTone();
+        renderHeader();
+        renderTabsAndCounts();
+        renderTodos();
+      }
+
+      function announce(message) {
+        const region = $('#live-region');
+        region.textContent = '';
+        requestAnimationFrame(() => {
+          region.textContent = message;
+        });
+      }
+
+      function showToast(message) {
+        const toast = $('#toast');
+        toast.textContent = message;
+        toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2200);
+      }
+
+      function focusHeading() {
+        $('#page-heading').focus();
+      }
+
+      function dancePet() {
+        if (!headerAnimator) return;
+        headerAnimator.play('dance', { loop: false });
+      }
+
+      function findTodo(todoId) {
+        return state.todos.find((todo) => todo.id === todoId);
+      }
+
+      function nextEnabledDoneButton(todoId) {
+        const buttons = $$('.done-btn');
+        const index = buttons.findIndex((button) => button.dataset.doneId === todoId);
+        return (
+          buttons.slice(index + 1).find((button) => !button.disabled) ||
+          buttons
+            .slice(0, Math.max(index, 0))
+            .reverse()
+            .find((button) => !button.disabled) ||
+          null
+        );
+      }
+
+      function completeTodo(todoId) {
+        const todo = findTodo(todoId);
+        if (!todo || todo.status !== 'active' || completing.has(todoId)) return;
+        const card = $(`[data-card-id="${CSS.escape(todoId)}"]`);
+        if (!card) return;
+        const doneButton = $('.done-btn', card);
+        const moreButton = $('.more-btn', card);
+        completing.add(todoId);
+        card.classList.add('is-saving');
+        card.setAttribute('aria-busy', 'true');
+        if (doneButton) {
+          doneButton.disabled = true;
+          doneButton.innerHTML = `<span>Saving…</span>`;
+        }
+        if (moreButton) moreButton.disabled = true;
+
+        setTimeout(() => {
+          completing.delete(todoId);
+          if (todo.status !== 'active') return;
+          todo.status = 'done';
+          todo.doneAt = Date.now();
+          card.classList.remove('is-saving');
+          card.classList.add('is-settled');
+          card.setAttribute('aria-busy', 'false');
+          const stamp = $('[data-stamp]', card);
+          if (stamp) stamp.classList.add('is-visible');
+          if (doneButton) {
+            doneButton.innerHTML = `
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Done</span>`;
+          }
+          renderTabsAndCounts();
+          dancePet();
+          announce(`${todo.title} completed.`);
+          const nextButton = nextEnabledDoneButton(todoId);
+          if (nextButton) nextButton.focus();
+          else focusHeading();
+
+          setTimeout(() => {
+            if (todo.status === 'done') {
+              const currentCard = $(`[data-card-id="${CSS.escape(todoId)}"]`);
+              if (currentCard) currentCard.classList.add('is-leaving');
+            }
+            setTimeout(() => {
+              renderTodos();
+              renderTabsAndCounts();
+            }, 180);
+          }, 1420);
+        }, 300);
+      }
+
+      function openLabelDialog(labelId) {
+        const label = state.labels.find((item) => item.id === labelId);
+        if (!label) return;
+        labelDialogState = { labelId, color: label.color };
+        const color = COLORS[label.color];
+        $('#label-dialog-title').textContent = label.name;
+        $('#label-preview-name').textContent = label.name;
+        $('#label-preview-dot').style.background = color.coat;
+        $('#label-preview-cap').style.setProperty('--preview-cap', color.wash);
+        $('#label-preview-cap').style.background = color.cap;
+        $('#label-swatches').innerHTML = LABEL_COLOR_IDS.map((id) => {
+          const c = COLORS[id];
+          return `
+            <label class="swatch-option">
+              <input type="radio" name="label-color" value="${id}" ${id === label.color ? 'checked' : ''} />
+              <span class="swatch-dot" style="background:${c.cap}"></span>
+              <span>${c.name}</span>
+            </label>`;
+        }).join('');
+        updateLabelPreview();
+        const dialog = $('#label-dialog');
+        dialog.showModal();
+        $('#label-dialog-title').focus();
+      }
+
+      function updateLabelPreview() {
+        if (!labelDialogState) return;
+        const color = COLORS[labelDialogState.color];
+        $('#label-preview-cap').style.background = color.cap;
+        $('#label-preview-dot').style.background = color.coat;
+        $('#label-preview-cap').style.setProperty('--preview-cap', color.cap);
+      }
+
+      function closeDialog(dialog) {
+        if (dialog && dialog.open) dialog.close();
+      }
+
+      function openStudio() {
+        studioDraft = { ...state.pet };
+        const dialog = $('#studio-dialog');
+        renderStudio();
+        dialog.showModal();
+        $('#studio-dialog-title').focus();
+      }
+
+      function stopStudioAnimation() {
+        if (studioAnimator) {
+          studioAnimator.stop();
+          studioAnimator = null;
+        }
+      }
+
+      function renderStudio(focusSelector) {
+        if (!studioDraft) return;
+        const def = PETS[studioDraft.species];
+        if (!def.coats.includes(studioDraft.coat)) studioDraft.coat = def.coats[0];
+        const color = COLORS[studioDraft.coat];
+        const preview = $('#studio-preview');
+        preview.style.setProperty('--studio-cap', color.cap);
+        preview.style.setProperty('--studio-soft', color.soft);
+        preview.style.setProperty('--studio-wash', color.wash);
+        if (studioAnimator) studioAnimator.stop();
+        studioAnimator = createSpriteAnimator($('#studio-pet'), {
+          species: studioDraft.species,
+          coat: studioDraft.coat,
+          outfit: studioDraft.outfit,
+          scale: 2,
+        });
+        studioAnimator.play('idle', { loop: true });
+        $('#studio-preview-name').textContent = studioDraft.name || def.defaultName;
+        $('#pet-name').value = studioDraft.name;
+        $('#pet-name').setAttribute('aria-invalid', 'false');
+        $('#pet-name-error').textContent = '';
+
+        $('#species-grid').innerHTML = Object.entries(PETS)
+          .map(([id, pet]) => {
+            const coat = pet.coats.includes(studioDraft.coat) ? studioDraft.coat : pet.coats[0];
+            return `
+              <button type="button" class="species-option" data-species="${id}" aria-pressed="${id === studioDraft.species}" aria-label="${pet.label}">
+                ${spriteMarkup({ species: id, coat, outfit: studioDraft.outfit, crop: THUMB_CROP }, 'pixel-portrait')}
+                <span>${pet.label}</span>
+              </button>`;
+          })
+          .join('');
+
+        $('#coat-row').innerHTML = def.coats
+          .map((coatId) => {
+            const c = COLORS[coatId];
+            return `
+              <label class="swatch-option">
+                <input type="radio" name="coat-color" value="${coatId}" ${coatId === studioDraft.coat ? 'checked' : ''} />
+                <span class="swatch-dot" style="background:${c.cap}"></span>
+                <span>${c.name}</span>
+              </label>`;
+          })
+          .join('');
+
+        $('#outfit-row').innerHTML = OUTFIT_OPTIONS.map(
+          (option) => `
+            <button type="button" class="outfit-option" data-outfit="${option.id}" aria-pressed="${option.id === studioDraft.outfit}">
+              ${option.label}
+            </button>`,
+        ).join('');
+
+        if (focusSelector) {
+          requestAnimationFrame(() => {
+            const target = $(focusSelector, $('#studio-dialog'));
+            if (target) target.focus();
+          });
+        }
+      }
+
+      function openTaskDialog(todoId) {
+        const todo = findTodo(todoId);
+        if (!todo || todo.status !== 'active') return;
+        taskDialogTodoId = todoId;
+        $('#task-dialog-title').textContent = todo.title;
+        $('#task-dialog').showModal();
+        $('#task-dialog-title').focus();
+      }
+
+      function resetMockup() {
+        state.pet = { species: 'fox', name: 'Ember', coat: 'ember', outfit: 'bandana' };
+        state.labels = INITIAL_LABELS.map((label) => ({ ...label }));
+        state.todos = INITIAL_TODOS.map((todo) => ({ ...todo }));
+        state.view = 'today';
+        state.dayOffset = 0;
+        completing.clear();
+        renderAll();
+        announce('Mockup reset.');
+      }
+
+      function resetTodos() {
+        state.todos = INITIAL_TODOS.map((todo) => ({ ...todo }));
+        state.view = 'today';
+        renderAll();
+        announce('Today’s list is back.');
+      }
+
+      // Header controls
+      $('#account-btn').addEventListener('click', openStudio);
+      $('#perch-pet-btn').addEventListener('click', dancePet);
+
+      // View switching
+      $('#today-tab').addEventListener('click', () => {
+        if (state.view === 'today') return;
+        state.view = 'today';
+        renderTabsAndCounts();
+        renderTodos();
+      });
+      $('#history-tab').addEventListener('click', () => {
+        if (state.view === 'history') return;
+        state.view = 'history';
+        renderTabsAndCounts();
+        renderTodos();
+      });
+
+      // Todo interactions via delegation
+      $('#todo-list-container').addEventListener('click', (event) => {
+        const clickTarget = event.target instanceof Element ? event.target : null;
+        if (!clickTarget) return;
+        const done = clickTarget.closest('[data-done-id]');
+        if (done) {
+          completeTodo(done.dataset.doneId);
+          return;
+        }
+        const more = clickTarget.closest('[data-more-id]');
+        if (more) {
+          openTaskDialog(more.dataset.moreId);
+          return;
+        }
+        const labelButton = clickTarget.closest('[data-label-id]');
+        if (labelButton) {
+          openLabelDialog(labelButton.dataset.labelId);
+          return;
+        }
+        if (clickTarget.closest('[data-switch-today]')) {
+          state.view = 'today';
+          renderTabsAndCounts();
+          renderTodos();
+          return;
+        }
+        if (clickTarget.closest('#empty-reset')) resetTodos();
+      });
+
+      // Label dialog
+      $('#label-swatches').addEventListener('change', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || input.name !== 'label-color') return;
+        if (!labelDialogState) return;
+        labelDialogState.color = input.value;
+        updateLabelPreview();
+      });
+      $('#save-label-color').addEventListener('click', () => {
+        if (!labelDialogState) return;
+        const label = state.labels.find((item) => item.id === labelDialogState.labelId);
+        if (!label) return;
+        const previousLabelName = label.name;
+        label.color = labelDialogState.color;
+        closeDialog($('#label-dialog'));
+        labelDialogState = null;
+        renderTodos();
+        announce(`${previousLabelName} label color changed to ${COLORS[label.color].name}.`);
+        showToast(`${previousLabelName} label is now ${COLORS[label.color].name}.`);
+        focusHeading();
+      });
+
+      // Studio interactions
+      $('#species-grid').addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target.closest('[data-species]') : null;
+        if (!target || !studioDraft) return;
+        studioDraft.species = target.dataset.species;
+        const def = PETS[studioDraft.species];
+        if (!def.coats.includes(studioDraft.coat)) studioDraft.coat = def.coats[0];
+        renderStudio(`[data-species="${studioDraft.species}"]`);
+      });
+      $('#coat-row').addEventListener('change', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || input.name !== 'coat-color' || !studioDraft) return;
+        studioDraft.coat = input.value;
+        renderStudio(`input[name="coat-color"][value="${input.value}"]`);
+      });
+      $('#outfit-row').addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target.closest('[data-outfit]') : null;
+        if (!target || !studioDraft) return;
+        studioDraft.outfit = target.dataset.outfit;
+        renderStudio(`[data-outfit="${studioDraft.outfit}"]`);
+      });
+      $('#pet-name').addEventListener('input', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !studioDraft) return;
+        studioDraft.name = input.value;
+        $('#studio-preview-name').textContent = input.value.trim() || PETS[studioDraft.species].defaultName;
+        input.setAttribute('aria-invalid', 'false');
+        $('#pet-name-error').textContent = '';
+      });
+      $('#save-studio').addEventListener('click', () => {
+        if (!studioDraft) return;
+        const input = $('#pet-name');
+        const trimmedName = studioDraft.name.trim();
+        if (!trimmedName) {
+          input.setAttribute('aria-invalid', 'true');
+          $('#pet-name-error').textContent = 'Give your companion a name.';
+          input.focus();
+          return;
+        }
+        state.pet = { ...studioDraft, name: trimmedName };
+        const speciesLabel = PETS[state.pet.species].label;
+        stopStudioAnimation();
+        closeDialog($('#studio-dialog'));
+        studioDraft = null;
+        renderAll();
+        announce(`${trimmedName} the ${speciesLabel} saved.`);
+        showToast(`${trimmedName}’s look is saved.`);
+        $('#account-btn').focus();
+      });
+
+      // Task dialog
+      $('#task-mark-done').addEventListener('click', () => {
+        const todoId = taskDialogTodoId;
+        closeDialog($('#task-dialog'));
+        taskDialogTodoId = null;
+        if (todoId) {
+          requestAnimationFrame(() => completeTodo(todoId));
+        }
+      });
+
+      // Close/backdrop handlers
+      $$('dialog.sheet-dialog').forEach((dialog) => {
+        dialog.addEventListener('close', () => {
+          if (dialog.id === 'studio-dialog') {
+            stopStudioAnimation();
+            studioDraft = null;
+          }
+          if (dialog.id === 'label-dialog') labelDialogState = null;
+          if (dialog.id === 'task-dialog') taskDialogTodoId = null;
+        });
+        dialog.addEventListener('click', (event) => {
+          if (event.target !== dialog) return;
+          closeDialog(dialog);
+          if (dialog.id === 'studio-dialog') {
+            stopStudioAnimation();
+            studioDraft = null;
+          }
+          if (dialog.id === 'label-dialog') labelDialogState = null;
+          if (dialog.id === 'task-dialog') taskDialogTodoId = null;
+        });
+        $$('[data-close]', dialog).forEach((button) => {
+          button.addEventListener('click', () => {
+            closeDialog(dialog);
+            if (dialog.id === 'studio-dialog') {
+              stopStudioAnimation();
+              studioDraft = null;
+            }
+            if (dialog.id === 'label-dialog') labelDialogState = null;
+            if (dialog.id === 'task-dialog') taskDialogTodoId = null;
+          });
+        });
+      });
+
+      // Demo toolbar
+      $('#next-day-btn').addEventListener('click', () => {
+        state.dayOffset += 1;
+        renderHeader();
+        announce(`Next day. ${state.pet.name} says: ${dailyGreeting()}`);
+        showToast('Greeting rotated for the next day.');
+      });
+      $('#reset-demo-btn').addEventListener('click', resetMockup);
+
+      // Start
+      renderAll();
+    </script>
+  </body>
+</html>

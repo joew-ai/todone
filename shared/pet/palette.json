@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "name": "Field Companion 48",
+  "description": "One 48-color palette; every ramp shifts hue from deep purple/brown shadows toward warm yellow lights.",
+  "colors": {
+    "ink0": "#241923",
+    "ink1": "#3c2834",
+    "ink2": "#5d3d4a",
+    "white": "#fff8e6",
+    "cream0": "#a88462",
+    "cream1": "#d7b78c",
+    "cream2": "#f1d8ae",
+    "cream3": "#fff0cf",
+    "ember0": "#6f2e26",
+    "ember1": "#a9482b",
+    "ember2": "#d46a30",
+    "ember3": "#eda052",
+    "marigold0": "#6f4a1d",
+    "marigold1": "#a66c1f",
+    "marigold2": "#d89c35",
+    "marigold3": "#f2c76a",
+    "fern0": "#234a3a",
+    "fern1": "#34704e",
+    "fern2": "#5a9a5e",
+    "fern3": "#8bc47a",
+    "harbor0": "#1f4157",
+    "harbor1": "#2e6b82",
+    "harbor2": "#4c9bb0",
+    "harbor3": "#83c5d4",
+    "dusk0": "#3d2c4f",
+    "dusk1": "#62457a",
+    "dusk2": "#8e6a9f",
+    "dusk3": "#b99ac4",
+    "cedar0": "#4b2d2a",
+    "cedar1": "#744532",
+    "cedar2": "#a36544",
+    "cedar3": "#c98d63",
+    "stone0": "#3b3a48",
+    "stone1": "#5d5c6d",
+    "stone2": "#838394",
+    "stone3": "#b0afbd",
+    "teal0": "#174a4e",
+    "teal1": "#23716f",
+    "teal2": "#4c9d92",
+    "rust0": "#6e2d28",
+    "rust1": "#a84b37",
+    "rust2": "#d57958",
+    "berry0": "#8f3e59",
+    "berry1": "#d58595",
+    "saffron0": "#7b4a12",
+    "saffron1": "#b77820",
+    "saffron2": "#e2aa4a",
+    "gold_hi": "#ffd77a"
+  },
+  "coatRamps": {
+    "ember": [
+      "ember0",
+      "ember1",
+      "ember2",
+      "ember3"
+    ],
+    "marigold": [
+      "marigold0",
+      "marigold1",
+      "marigold2",
+      "marigold3"
+    ],
+    "fern": [
+      "fern0",
+      "fern1",
+      "fern2",
+      "fern3"
+    ],
+    "harbor": [
+      "harbor0",
+      "harbor1",
+      "harbor2",
+      "harbor3"
+    ],
+    "dusk": [
+      "dusk0",
+      "dusk1",
+      "dusk2",
+      "dusk3"
+    ],
+    "cedar": [
+      "cedar0",
+      "cedar1",
+      "cedar2",
+      "cedar3"
+    ],
+    "stone": [
+      "stone0",
+      "stone1",
+      "stone2",
+      "stone3"
+    ]
+  },
+  "coatLabels": {
+    "ember": "Ember",
+    "marigold": "Marigold",
+    "fern": "Fern",
+    "harbor": "Harbor",
+    "dusk": "Dusk",
+    "cedar": "Cedar",
+    "stone": "Stone"
+  },
+  "outfitLabels": {
+    "bandana": "Trail bandana",
+    "beanie": "Camp beanie",
+    "scarf": "Pine scarf",
+    "none": "No outfit"
+  }
+}

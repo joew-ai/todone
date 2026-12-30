@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#143d2e" />
+    <title>Field Companion · Pet Tuner</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bark: #2e2925;
+        --muted: #6f675f;
+        --secondary: #504943;
+        --forest: #1f563f;
+        --deep: #143d2e;
+        --canvas: #f6f1e8;
+        --paper: #fffcf6;
+        --line: #dbd0c1;
+        --focus: #216f4f;
+        --danger: #9b3b2d;
+        --font:
+          Avenir Next, Avenir, Segoe UI, Inter, system-ui, -apple-system, BlinkMacSystemFont,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 12% 4%, rgb(255 252 246 / 0.7), transparent 32%),
+          radial-gradient(circle at 92% 96%, rgb(47 110 134 / 0.08), transparent 38%), #ebe4d8;
+        color: var(--bark);
+        font-family: var(--font);
+        line-height: 1.45;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .tuner-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .brand-mark {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        flex: none;
+        place-items: center;
+        border: 1px solid rgb(255 252 246 / 0.28);
+        border-radius: 12px;
+        background: rgb(255 252 246 / 0.08);
+      }
+      .brand-mark svg {
+        width: 24px;
+        height: 24px;
+      }
+      .tuner-header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 780;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+      }
+      .tuner-header p {
+        margin: 2px 0 0;
+        color: rgb(255 252 246 / 0.76);
+        font-size: 12.5px;
+      }
+      .local-badge {
+        display: inline-flex;
+        min-height: 32px;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border: 1px solid rgb(255 252 246 / 0.28);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.08);
+        color: rgb(255 252 246 / 0.88);
+        font-size: 11.5px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .local-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #8bc47a;
+      }
+      .tuner-main {
+        width: min(100%, 1180px);
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+      .species-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .species-tab {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 7px;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgb(255 252 246 / 0.72);
+        color: var(--secondary);
+        font-size: 13.5px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .species-tab[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+        box-shadow: 0 4px 12px rgb(20 42 30 / 0.16);
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+      }
+      .preview-panel,
+      .panel-card {
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--paper);
+        box-shadow: 0 10px 28px rgb(54 43 31 / 0.08);
+      }
+      .preview-panel {
+        padding: 16px;
+        min-width: 0;
+      }
+      .preview-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .preview-header h2 {
+        margin: 0;
+        color: var(--deep);
+        font-size: 24px;
+        font-weight: 780;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .preview-subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .scale-switch {
+        display: inline-flex;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--line) 42%, transparent);
+      }
+      .scale-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--secondary);
+        font-size: 12px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .scale-btn[aria-pressed='true'] {
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .preview-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+      .preview-card {
+        display: flex;
+        min-width: 0;
+        flex: 0 1 auto;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 10px 12px;
+        border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+        border-radius: 18px;
+        background: #fffdf9;
+      }
+      .preview-card--draft {
+        border-color: color-mix(in srgb, var(--deep) 26%, var(--line));
+        background: #fff;
+      }
+      .preview-card-head {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 2px;
+      }
+      .preview-label {
+        color: var(--secondary);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .change-badge {
+        display: inline-flex;
+        min-height: 22px;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #f4e1e9;
+        color: #64263d;
+        font-size: 10.5px;
+        font-weight: 760;
+      }
+      .change-badge[hidden] {
+        display: none;
+      }
+      .sprite-stage {
+        display: grid;
+        width: 100%;
+        min-height: 96px;
+        place-items: center;
+        padding: 10px;
+        overflow: auto;
+        border: 1px solid color-mix(in srgb, var(--stage-color, #b85c3f) 22%, var(--line));
+        border-radius: 14px;
+        background:
+          radial-gradient(
+            circle at 78% 16%,
+            color-mix(in srgb, var(--stage-color, #b85c3f) 17%, transparent),
+            transparent 48%
+          ),
+          #fbf7ef;
+      }
+      .sprite-stage img {
+        display: block;
+        max-width: none;
+        image-rendering: pixelated;
+        background: transparent;
+      }
+      .sprite-stage img:not([src]) {
+        visibility: hidden;
+      }
+      .preview-card.is-loading .sprite-stage {
+        opacity: 0.72;
+      }
+      .preview-meta {
+        margin: 0;
+        color: var(--muted);
+        font-size: 11.5px;
+        text-align: center;
+      }
+      .playback-panel {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .anim-switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .anim-btn,
+      .chip-btn,
+      .swatch-btn {
+        min-height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fffdf9;
+        color: var(--secondary);
+        font-size: 13px;
+        font-weight: 720;
+        cursor: pointer;
+      }
+      .anim-btn {
+        padding: 0 15px;
+      }
+      .anim-btn[aria-pressed='true'],
+      .chip-btn[aria-pressed='true'],
+      .swatch-btn[aria-pressed='true'] {
+        border-color: var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .playback-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .play-btn {
+        min-width: 78px;
+        min-height: 44px;
+        padding: 0 13px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 740;
+        cursor: pointer;
+      }
+      .play-btn {
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        color: var(--deep);
+      }
+      .frame-slider {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        accent-color: var(--forest);
+        cursor: pointer;
+      }
+      .frame-label {
+        min-width: 62px;
+        color: var(--secondary);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .preview-note {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.45;
+      }
+      .control-panel {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        min-width: 0;
+      }
+      .panel-card {
+        padding: 16px;
+      }
+      .panel-card h2 {
+        margin: 0 0 4px;
+        color: var(--deep);
+        font-size: 17px;
+        font-weight: 780;
+        letter-spacing: -0.02em;
+      }
+      .panel-hint {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .slider-list {
+        display: grid;
+        gap: 11px;
+      }
+      .slider-row {
+        display: grid;
+        gap: 3px;
+      }
+      .slider-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .slider-head label {
+        color: var(--bark);
+        font-size: 13px;
+        font-weight: 740;
+      }
+      .slider-value {
+        color: var(--deep);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 760;
+      }
+      .rig-slider {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        accent-color: var(--forest);
+        cursor: pointer;
+      }
+      .slider-hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .reset-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 10px;
+      }
+      .text-btn {
+        min-height: 44px;
+        padding: 0 8px;
+        border: 0;
+        background: transparent;
+        color: var(--deep);
+        font-size: 12.5px;
+        font-weight: 740;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .text-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      fieldset + fieldset {
+        margin-top: 14px;
+      }
+      legend {
+        margin-bottom: 7px;
+        padding: 0;
+        color: var(--bark);
+        font-size: 13px;
+        font-weight: 750;
+      }
+      .option-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .swatch-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0 12px 0 8px;
+      }
+      .swatch-dot {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 2px rgb(255 255 255 / 0.7),
+          0 0 0 1px rgb(46 41 37 / 0.15);
+      }
+      .chip-btn {
+        padding: 0 14px;
+      }
+      .actions-card {
+        display: grid;
+        gap: 10px;
+      }
+      .save-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .btn-primary,
+      .btn-secondary {
+        min-height: 46px;
+        padding: 0 16px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 760;
+        cursor: pointer;
+      }
+      .btn-primary {
+        border: 1px solid var(--deep);
+        background: var(--deep);
+        color: var(--paper);
+      }
+      .btn-primary:active {
+        background: var(--forest);
+      }
+      .btn-primary:disabled,
+      .btn-secondary:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .btn-secondary {
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        color: var(--deep);
+      }
+      .status-note {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .status-note.is-dirty {
+        color: #7d5200;
+      }
+      .status-message {
+        min-height: 20px;
+        margin: 0;
+        color: var(--forest);
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .status-message.is-error {
+        color: var(--danger);
+      }
+      .toast {
+        position: fixed;
+        z-index: 50;
+        right: 16px;
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        left: 16px;
+        width: fit-content;
+        max-width: calc(100vw - 32px);
+        margin-inline: auto;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: var(--deep);
+        color: var(--paper);
+        font-size: 13px;
+        font-weight: 720;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      @media (min-width: 760px) {
+        .tuner-main {
+          padding: 22px 24px 48px;
+        }
+        .workspace {
+          grid-template-columns: minmax(0, 1fr) 350px;
+          align-items: start;
+        }
+        .preview-panel {
+          position: sticky;
+          top: 16px;
+          padding: 20px;
+        }
+        .control-panel {
+          gap: 16px;
+        }
+      }
+      @media (max-width: 520px) {
+        .tuner-header {
+          padding: 12px 14px;
+        }
+        .tuner-main {
+          padding: 14px 12px 32px;
+        }
+        .preview-panel,
+        .panel-card {
+          border-radius: 18px;
+        }
+        .preview-panel {
+          padding: 12px;
+        }
+        .panel-card {
+          padding: 14px;
+        }
+        .preview-header h2 {
+          font-size: 22px;
+        }
+        .preview-grid {
+          gap: 8px;
+        }
+        .preview-card {
+          gap: 5px;
+          padding: 6px 6px 8px;
+        }
+        .preview-label {
+          font-size: 10px;
+        }
+        .change-badge {
+          font-size: 10px;
+          padding-inline: 6px;
+        }
+        .sprite-stage {
+          min-height: 80px;
+          padding: 4px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.001ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="tuner-header">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3.2 19.5 9.1 9.4l4 5.7 2.1-3 5.6 7.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M16.1 3.8v9.2M16.1 3.8l4.4 1.8-4.4 2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <div>
+          <h1>Pet Tuner</h1>
+          <p>Field Companion pixel proportions · local workspace</p>
+        </div>
+      </div>
+      <span class="local-badge"
+        ><span class="local-dot" aria-hidden="true"></span>127.0.0.1 only</span
+      >
+    </header>
+
+    <main class="tuner-main">
+      <nav class="species-tabs" id="species-tabs" aria-label="Choose a companion"></nav>
+
+      <div class="workspace">
+        <section class="preview-panel" aria-labelledby="preview-title">
+          <div class="preview-header">
+            <div>
+              <h2 id="preview-title">Loading…</h2>
+              <p class="preview-subtitle" id="preview-subtitle">
+                One 72×72 grid · whole-number scaling only
+              </p>
+            </div>
+            <div class="scale-switch" role="group" aria-label="Preview scale">
+              <button type="button" class="scale-btn" data-scale="1" aria-pressed="false">
+                1×
+              </button>
+              <button type="button" class="scale-btn" data-scale="2" aria-pressed="false">
+                2×
+              </button>
+              <button type="button" class="scale-btn" data-scale="3" aria-pressed="false">
+                3×
+              </button>
+              <button type="button" class="scale-btn" data-scale="4" aria-pressed="false">
+                4×
+              </button>
+            </div>
+          </div>
+
+          <div class="preview-grid">
+            <article class="preview-card" id="saved-card">
+              <div class="preview-card-head">
+                <span class="preview-label">Saved</span>
+              </div>
+              <div class="sprite-stage">
+                <img id="saved-img" alt="" width="72" height="72" />
+              </div>
+              <p class="preview-meta" id="saved-meta">Saved rig</p>
+            </article>
+            <article class="preview-card preview-card--draft" id="draft-card">
+              <div class="preview-card-head">
+                <span class="preview-label">Tuning</span>
+                <span class="change-badge" id="dirty-badge" hidden>Unsaved</span>
+              </div>
+              <div class="sprite-stage">
+                <img id="draft-img" alt="" width="72" height="72" />
+              </div>
+              <p class="preview-meta" id="draft-meta">Draft rig</p>
+            </article>
+          </div>
+
+          <div class="playback-panel">
+            <div class="anim-switch" id="anim-switch" role="group" aria-label="Animation"></div>
+            <div class="playback-row">
+              <button type="button" class="play-btn" id="play-btn">Pause</button>
+              <input
+                class="frame-slider"
+                id="frame-slider"
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value="0"
+                aria-label="Animation frame"
+              />
+              <span class="frame-label" id="frame-label">1 / 4</span>
+            </div>
+            <p class="preview-note">
+              Frames step at the pack's real durations. Coat and outfit are preview controls; Save
+              rig stores proportions only.
+            </p>
+          </div>
+        </section>
+
+        <aside class="control-panel">
+          <section class="panel-card" aria-labelledby="proportions-title">
+            <h2 id="proportions-title">Proportions</h2>
+            <p class="panel-hint">
+              Drag a slider to redraw the pixel rig. Pixels stay on the 72×72 grid.
+            </p>
+            <div class="slider-list" id="slider-list"></div>
+            <div class="reset-links">
+              <button type="button" class="text-btn" id="reset-saved-btn">Reset to saved</button>
+              <button type="button" class="text-btn" id="reset-defaults-btn">
+                Use generator defaults
+              </button>
+            </div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="look-title">
+            <h2 id="look-title">Look</h2>
+            <p class="panel-hint">
+              Preview only — colors and outfits are already generated assets.
+            </p>
+            <fieldset>
+              <legend>Coat</legend>
+              <div class="option-row" id="coat-options"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Outfit</legend>
+              <div class="option-row" id="outfit-options"></div>
+            </fieldset>
+          </section>
+
+          <section class="panel-card actions-card" aria-labelledby="actions-title">
+            <h2 id="actions-title">Save &amp; bake</h2>
+            <div class="save-row">
+              <button type="button" class="btn-primary" id="save-btn" disabled>Save rig</button>
+              <span class="status-note" id="dirty-note">All changes saved</span>
+            </div>
+            <button type="button" class="btn-secondary" id="regenerate-btn">
+              Regenerate atlases, sheets &amp; GIFs
+            </button>
+            <p class="panel-hint">
+              Saved profiles live in <code>shared/pet/rigs.json</code>. Regenerate after settling a
+              batch of changes, then reload the mockup.
+            </p>
+            <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const RIG_FORMAT = (value) => Number(value).toFixed(2);
+
+      const app = {
+        meta: null,
+        species: 'fox',
+        coat: 'ember',
+        outfit: 'bandana',
+        animation: 'idle',
+        frame: 0,
+        playing: true,
+        scale: window.innerWidth < 420 ? 2 : 3,
+        savedRigs: {},
+        draftRig: {},
+        frames: {},
+        durations: [],
+        loadId: 0,
+        renderTimer: null,
+        playbackTimer: null,
+        toastTimer: null,
+        busy: false,
+      };
+
+      function showToast(message) {
+        const toast = $('#toast');
+        toast.textContent = message;
+        toast.classList.add('is-visible');
+        clearTimeout(app.toastTimer);
+        app.toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2400);
+      }
+
+      function setStatus(message, isError = false) {
+        const node = $('#status-message');
+        node.textContent = message;
+        node.classList.toggle('is-error', isError);
+      }
+
+      function currentSpecies() {
+        return app.meta.species[app.species];
+      }
+
+      function isDirty() {
+        const saved = currentSpecies().savedRig;
+        return app.meta.rigOrder.some(
+          (key) => Math.abs(Number(app.draftRig[key]) - Number(saved[key])) > 0.0001,
+        );
+      }
+
+      function updateDirtyUi() {
+        const dirty = isDirty();
+        $('#dirty-badge').hidden = !dirty;
+        $('#dirty-note').textContent = dirty ? 'Unsaved changes' : 'All changes saved';
+        $('#dirty-note').classList.toggle('is-dirty', dirty);
+        $('#save-btn').disabled = !dirty || app.busy;
+        $('#reset-saved-btn').disabled = !dirty || app.busy;
+        $('#draft-card').classList.toggle('preview-card--draft', dirty);
+      }
+
+      function updateScaleButtons() {
+        $$('.scale-btn').forEach((button) => {
+          button.setAttribute('aria-pressed', String(Number(button.dataset.scale) === app.scale));
+        });
+        const size = 72 * app.scale;
+        for (const img of [$('#saved-img'), $('#draft-img')]) {
+          img.style.width = `${size}px`;
+          img.style.height = `${size}px`;
+        }
+        const images = [
+          [$('#saved-img'), app.frames.saved],
+          [$('#draft-img'), app.frames.draft],
+        ];
+        for (const [img, frames] of images) {
+          if (frames && frames[app.frame]) img.src = frames[app.frame];
+        }
+      }
+
+      function renderSpeciesTabs() {
+        $('#species-tabs').innerHTML = app.meta.speciesOrder
+          .map((id) => {
+            const species = app.meta.species[id];
+            return `<button type="button" class="species-tab" data-species="${id}" aria-pressed="${id === app.species}">${species.label}</button>`;
+          })
+          .join('');
+        $$('#species-tabs .species-tab').forEach((button) => {
+          button.addEventListener('click', () => {
+            if (button.dataset.species === app.species) return;
+            if (isDirty() && !window.confirm('Discard unsaved proportion changes?')) return;
+            selectSpecies(button.dataset.species);
+          });
+        });
+      }
+
+      function renderSpeciesControls() {
+        const species = currentSpecies();
+        $('#preview-title').textContent = species.label;
+        $('#preview-subtitle').textContent =
+          `${species.label} · ${app.meta.rigOrder.length} proportion controls · 72×72 grid`;
+        renderSliders();
+        renderLookOptions();
+        updateScaleButtons();
+        updatePlaybackUi();
+        updateDirtyUi();
+      }
+
+      function renderSliders() {
+        const species = currentSpecies();
+        const rig = app.draftRig;
+        $('#slider-list').innerHTML = app.meta.rigOrder
+          .map((key) => {
+            const [min, max] = app.meta.rigBounds[key];
+            const step = app.meta.rigSteps[key];
+            const id = `rig-${key}`;
+            return `
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="${id}">${app.meta.rigLabels[key]}</label>
+                  <output class="slider-value" for="${id}" id="${id}-value">${RIG_FORMAT(rig[key])}</output>
+                </div>
+                <input class="rig-slider" id="${id}" type="range" data-rig="${key}" min="${min}" max="${max}" step="${step}" value="${rig[key]}" aria-describedby="${id}-hint" />
+                <p class="slider-hint" id="${id}-hint">${app.meta.rigDescriptions[key]}</p>
+              </div>`;
+          })
+          .join('');
+        $$('#slider-list .rig-slider').forEach((input) => {
+          input.addEventListener('input', () => {
+            const key = input.dataset.rig;
+            app.draftRig[key] = Number(input.value);
+            $(`#${input.id}-value`).textContent = RIG_FORMAT(input.value);
+            updateDirtyUi();
+            scheduleFrames(90);
+          });
+        });
+      }
+
+      function renderLookOptions() {
+        const species = currentSpecies();
+        $('#coat-options').innerHTML = species.coats
+          .map(
+            (coat) =>
+              `<button type="button" class="swatch-btn" data-coat="${coat.id}" aria-pressed="${coat.id === app.coat}"><span class="swatch-dot" style="background:${coat.color}"></span><span>${coat.label}</span></button>`,
+          )
+          .join('');
+        $$('#coat-options .swatch-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            app.coat = button.dataset.coat;
+            renderLookOptions();
+            updateStageTone();
+            scheduleFrames(0);
+          });
+        });
+        $('#outfit-options').innerHTML = species.outfits
+          .map(
+            (outfit) =>
+              `<button type="button" class="chip-btn" data-outfit="${outfit.id}" aria-pressed="${outfit.id === app.outfit}">${outfit.label}</button>`,
+          )
+          .join('');
+        $$('#outfit-options .chip-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            app.outfit = button.dataset.outfit;
+            renderLookOptions();
+            scheduleFrames(0);
+          });
+        });
+      }
+
+      function updateStageTone() {
+        const coat = currentSpecies().coats.find((item) => item.id === app.coat);
+        const color = coat?.color || '#b85c3f';
+        $$('.sprite-stage').forEach((stage) => stage.style.setProperty('--stage-color', color));
+      }
+
+      function renderAnimations() {
+        const species = currentSpecies();
+        $('#anim-switch').innerHTML = app.meta.species[app.species]
+          ? Object.entries(species.animations)
+              .map(
+                ([anim, info]) =>
+                  `<button type="button" class="anim-btn" data-anim="${anim}" aria-pressed="${anim === app.animation}">${anim[0].toUpperCase() + anim.slice(1)} <span aria-hidden="true">· ${info.frameCount}</span></button>`,
+              )
+              .join('')
+          : '';
+        $$('#anim-switch .anim-btn').forEach((button) => {
+          button.addEventListener('click', () => {
+            if (button.dataset.anim === app.animation) return;
+            app.animation = button.dataset.anim;
+            app.frame = 0;
+            app.frames = {};
+            app.durations = currentSpecies().animations[app.animation].durationsMs;
+            stopPlayback();
+            renderAnimations();
+            updatePlaybackUi();
+            $('#saved-card').classList.add('is-loading');
+            $('#draft-card').classList.add('is-loading');
+            scheduleFrames(0);
+          });
+        });
+      }
+
+      function updatePlaybackUi() {
+        const info = currentSpecies().animations[app.animation];
+        const count = info.frameCount;
+        $('#frame-slider').max = Math.max(0, count - 1);
+        $('#frame-slider').value = String(Math.min(app.frame, count - 1));
+        $('#frame-slider').disabled = count <= 1;
+        $('#frame-label').textContent = `${Math.min(app.frame, count - 1) + 1} / ${count}`;
+        $('#play-btn').textContent = app.playing ? 'Pause' : 'Play';
+        $('#play-btn').setAttribute('aria-pressed', String(app.playing));
+        $('#play-btn').setAttribute(
+          'aria-label',
+          app.playing ? 'Pause animation' : 'Play animation',
+        );
+      }
+
+      function applyFrameToImages() {
+        if (!app.frames.saved || !app.frames.draft) return;
+        const index = Math.min(app.frame, app.durations.length - 1);
+        $('#saved-img').src = app.frames.saved[index];
+        $('#draft-img').src = app.frames.draft[index];
+        $('#saved-img').alt = `${currentSpecies().label} saved rig, frame ${index + 1}`;
+        $('#draft-img').alt = `${currentSpecies().label} tuning rig, frame ${index + 1}`;
+        $('#frame-slider').value = String(index);
+        $('#frame-label').textContent = `${index + 1} / ${app.durations.length}`;
+      }
+
+      function stopPlayback() {
+        clearTimeout(app.playbackTimer);
+        app.playbackTimer = null;
+      }
+
+      function startPlayback() {
+        stopPlayback();
+        if (!app.playing || !app.durations.length) return;
+        const delay = app.durations[Math.min(app.frame, app.durations.length - 1)] || 220;
+        app.playbackTimer = setTimeout(() => {
+          if (!app.playing) return;
+          app.frame = (app.frame + 1) % app.durations.length;
+          applyFrameToImages();
+          startPlayback();
+        }, delay);
+      }
+
+      function scheduleFrames(delay = 0) {
+        clearTimeout(app.renderTimer);
+        app.renderTimer = setTimeout(() => void refreshFrames(), delay);
+      }
+
+      async function postJson(url, payload) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        let body = {};
+        try {
+          body = await response.json();
+        } catch {
+          body = {};
+        }
+        if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+        return body;
+      }
+
+      async function fetchFrames(rig) {
+        return postJson('/api/frames', {
+          species: app.species,
+          coat: app.coat,
+          outfit: app.outfit,
+          animation: app.animation,
+          rig,
+        });
+      }
+
+      async function refreshFrames() {
+        const loadId = ++app.loadId;
+        const species = currentSpecies();
+        const savedRig = species.savedRig;
+        const draftRig = { ...app.draftRig };
+        $('#saved-card').classList.add('is-loading');
+        $('#draft-card').classList.add('is-loading');
+        try {
+          const [saved, draft] = await Promise.all([fetchFrames(savedRig), fetchFrames(draftRig)]);
+          if (loadId !== app.loadId) return;
+          app.frames = { saved: saved.frames, draft: draft.frames };
+          app.durations = draft.durationsMs;
+          app.frame = Math.min(app.frame, draft.durationsMs.length - 1);
+          updatePlaybackUi();
+          applyFrameToImages();
+          $('#saved-meta').textContent = `Saved · ${species.label} · ${app.animation}`;
+          $('#draft-meta').textContent = `Tuning · ${species.label} · ${app.animation}`;
+          startPlayback();
+        } catch (error) {
+          if (loadId === app.loadId) setStatus(error.message, true);
+        } finally {
+          if (loadId === app.loadId) {
+            $('#saved-card').classList.remove('is-loading');
+            $('#draft-card').classList.remove('is-loading');
+          }
+        }
+      }
+
+      function selectSpecies(speciesId) {
+        app.species = speciesId;
+        const species = currentSpecies();
+        app.coat = species.coats.some((coat) => coat.id === app.coat)
+          ? app.coat
+          : species.defaultCoat;
+        app.outfit = species.outfits.some((outfit) => outfit.id === app.outfit)
+          ? app.outfit
+          : species.defaultOutfit;
+        app.draftRig = { ...species.savedRig };
+        app.frame = 0;
+        app.animation = 'idle';
+        renderSpeciesTabs();
+        renderSpeciesControls();
+        renderAnimations();
+        updateStageTone();
+        scheduleFrames(0);
+        startPlayback();
+      }
+
+      function updateDraftRigFromInputs() {
+        for (const key of app.meta.rigOrder) {
+          const input = $(`#rig-${key}`);
+          if (input) app.draftRig[key] = Number(input.value);
+        }
+      }
+
+      function setDraftRig(rig) {
+        app.draftRig = { ...rig };
+        renderSliders();
+        updateDirtyUi();
+        scheduleFrames(0);
+      }
+
+      async function init() {
+        try {
+          const response = await fetch('/api/state');
+          if (!response.ok) throw new Error('Could not load tuner state.');
+          app.meta = await response.json();
+          const initial =
+            app.meta.species[app.species] || app.meta.species[app.meta.speciesOrder[0]];
+          app.species = initial.id;
+          app.coat = initial.defaultCoat;
+          app.outfit = initial.defaultOutfit;
+          app.draftRig = { ...initial.savedRig };
+          renderSpeciesTabs();
+          renderSpeciesControls();
+          renderAnimations();
+          updateStageTone();
+          await refreshFrames();
+          startPlayback();
+        } catch (error) {
+          $('#preview-title').textContent = 'Tuner unavailable';
+          setStatus(error.message, true);
+        }
+      }
+
+      // Static event bindings
+      $$('.scale-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+          app.scale = Number(button.dataset.scale);
+          updateScaleButtons();
+        });
+      });
+      $('#play-btn').addEventListener('click', () => {
+        app.playing = !app.playing;
+        updatePlaybackUi();
+        if (app.playing) startPlayback();
+        else stopPlayback();
+      });
+      $('#frame-slider').addEventListener('input', (event) => {
+        app.frame = Number(event.target.value);
+        applyFrameToImages();
+        if (app.playing) startPlayback();
+      });
+      $('#reset-saved-btn').addEventListener('click', () => {
+        setDraftRig(currentSpecies().savedRig);
+        setStatus('Reset to saved rig.');
+      });
+      $('#reset-defaults-btn').addEventListener('click', () => {
+        setDraftRig(currentSpecies().defaultRig);
+        setStatus('Loaded generator defaults. Save to keep them.');
+      });
+      $('#save-btn').addEventListener('click', async () => {
+        if (app.busy || !isDirty()) return;
+        updateDraftRigFromInputs();
+        app.busy = true;
+        updateDirtyUi();
+        try {
+          const result = await postJson('/api/save', {
+            species: app.species,
+            rig: app.draftRig,
+          });
+          currentSpecies().savedRig = { ...result.rig };
+          app.savedRigs = result.savedRigs;
+          app.draftRig = { ...result.rig };
+          app.busy = false;
+          renderSliders();
+          updateDirtyUi();
+          await refreshFrames();
+          setStatus(`Saved ${currentSpecies().label} rig.`);
+          showToast(`${currentSpecies().label} rig saved.`);
+        } catch (error) {
+          app.busy = false;
+          updateDirtyUi();
+          setStatus(error.message, true);
+        }
+      });
+      $('#regenerate-btn').addEventListener('click', async () => {
+        if (app.busy) return;
+        if (isDirty()) {
+          setStatus('Save or reset the rig before regenerating.');
+          $('#save-btn').focus();
+          return;
+        }
+        app.busy = true;
+        updateDirtyUi();
+        $('#regenerate-btn').disabled = true;
+        setStatus('Regenerating atlases, contact sheets, and GIFs…');
+        try {
+          const result = await postJson('/api/regenerate', {});
+          setStatus('Assets regenerated. Reload the mockup to see the update.');
+          showToast('Atlases and previews regenerated.');
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          app.busy = false;
+          $('#regenerate-btn').disabled = false;
+          updateDirtyUi();
+        }
+      });
+
+      init();
+    </script>
+  </body>
+</html>

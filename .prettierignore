@@ -13,3 +13,7 @@ package-lock.json
 # including its own formatting/trailing-newline choices. It is still
 # committed for review, but format:check must not fail on tool-owned output.
 .cognito/config.json
+# Generated pixel-pet assets use deterministic Python JSON/atlas output.
+shared/pet/palette.json
+shared/pet/packs/*/pixel/manifest.json
+shared/pet/rigs.json

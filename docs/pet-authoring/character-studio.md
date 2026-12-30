@@ -41,9 +41,13 @@ Restart `pet_tuner.py` after changing `.env.local`. The Character Studio AI card
 key is configured and which model will be used. If the key is missing or rejected, the UI reports
 the error and the manual editor still works. The default model can be overridden to any
 tool-capable OpenRouter model. The local server sends the current character JSON plus the
-instruction and expects one JSON object back; it validates the result before applying it to the
-draft. The user must explicitly Save character to persist it, and Undo AI restores the previous
-draft.
+instruction, lowers reasoning effort by default, and asks the model to call a forced
+`update_character` tool with the complete updated character and summary. That avoids relying on
+free-form `message.content` JSON. If a provider rejects forced tools, the server falls back to plain
+JSON mode, then bare chat output; it also reads tool-call arguments, content parts, and
+reasoning-only responses, and retries once with a doubled token budget on `finish_reason=length`.
+The result is validated before applying it to the draft. The user must explicitly Save character to
+persist it, and Undo AI restores the previous draft.
 
 ## Character definition format
 
